@@ -1,0 +1,177 @@
+id: survival.cox_hr_unadjusted
+version: 0.2.0
+status: draft
+title: Unadjusted Cox hazard ratio
+toolkit: survival
+
+estimand:
+  concept: hazard_ratio_marginal
+  stato: null  # TODO: map
+  summary: >
+    The ratio of event hazards between each exposure level and a reference
+    level (factor exposure), or per 1-unit increase (numeric exposure), with a
+    confidence interval, from a Cox model with the exposure as the only
+    predictor.
+
+method:
+  concept: cox_proportional_hazards
+  stato: null  # TODO: map
+  name: Cox proportional hazards regression, single predictor, optionally stratified
+  package: survival
+  function: coxph
+
+description: >
+  Estimate a hazard ratio (HR) with a confidence interval comparing time to
+  event between groups, such as treatment vs. control, or per unit of a
+  continuous variable such as age, using a Cox proportional hazards model
+  with no adjustment covariates. Optionally
+  stratified (separate baseline hazards by stratum). Also gives Wald,
+  likelihood-ratio and score tests.
+
+aliases: [hazard ratio, HR, Cox model, Cox regression, proportional hazards, treatment effect survival]
+
+when_to_use:
+  - Quantifying a treatment or group effect on time to event
+  - Proportional hazards is plausible
+
+when_not_to_use:
+  - situation: Adjusting for covariates (age, ECOG, ...)
+    redirect: survival.cox_hr_adjusted
+  - situation: Proportional hazards clearly fails (crossing curves)
+    redirect: survival.rmst_difference
+  - situation: Competing events are present
+    redirect: survival.fine_gray_unadjusted
+  - situation: Only a test of difference is needed, no effect size
+    redirect: survival.logrank
+
+data_roles:
+  required: [time, event, exposure]
+  optional: [strata]
+
+arguments:
+  - name: reference
+    type: string
+    default: null
+    doc: Reference level when exposure is a factor (ignored for numeric). Defaults to the level declared in the dataset schema.
+  - name: conf_level
+    type: numeric
+    default: 0.95
+    allowed: "(0, 1)"
+  - name: ties
+    type: string
+    default: efron
+    allowed: [efron, breslow, exact]
+    doc: Handling of tied event times. R default is Efron; SAS PHREG default is Breslow.
+  - name: test
+    type: string
+    default: wald
+    allowed: [wald, lrt, score]
+    doc: Which test's p-value to report as primary. All three are returned.
+  - name: alternative
+    type: string
+    default: two.sided
+    allowed: [two.sided, less, greater]
+    doc: One-sided uses the Wald z; only allowed with a 2-level factor or a numeric exposure.
+
+na_policy:
+  time: [refuse]
+  event: [refuse]
+  exposure: [refuse, complete_case]
+  strata: [refuse, complete_case]
+
+preconditions:
+  - check: event_binary
+    on_fail: refuse
+    message: The event role must be coded 0/1 with 1 = event.
+  - check: n_levels
+    params: {role: exposure, min: 2}
+    applies_when: "is.factor(exposure)"
+    on_fail: refuse
+    message: A factor exposure needs at least 2 levels.
+  - check: n_levels
+    params: {role: exposure, max: 2}
+    applies_when: "is.factor(exposure) && alternative != 'two.sided'"
+    on_fail: refuse
+    message: A one-sided test needs a factor exposure with exactly 2 levels.
+  - check: min_events
+    params: {min: 1, per: exposure}
+    applies_when: "is.factor(exposure)"
+    on_fail: refuse
+    message: A group with no events gives an infinite or zero HR (monotone likelihood).
+
+assumptions:
+  - concept: proportional_hazards
+    checked_by: survival.ph_check
+  - concept: non_informative_censoring
+    checked_by: null
+
+call: |
+  # factor exposure only:
+  data${exposure} <- stats::relevel(factor(data${exposure}), ref = "{reference}")
+  fit <- survival::coxph(
+    survival::Surv({time}, {event}) ~ {exposure} {+ strata(strata)},
+    data = data,
+    ties = "{ties}"
+  )
+  summary(fit, conf.int = {conf_level})
+
+outputs:
+  - {name: term, type: string, doc: Exposure level compared with the reference, or the numeric exposure's name.}
+  - {name: hr, type: numeric, doc: Hazard ratio, exp(coef).}
+  - {name: lcl, type: numeric, doc: Lower confidence limit of the HR.}
+  - {name: ucl, type: numeric, doc: Upper confidence limit of the HR.}
+  - {name: coef, type: numeric, doc: Log hazard ratio.}
+  - {name: se, type: numeric, doc: Standard error of coef.}
+  - {name: z, type: numeric, doc: Wald z.}
+  - {name: p_wald, type: numeric}
+  - {name: p_lrt, type: numeric}
+  - {name: p_score, type: numeric, doc: "Equals the log-rank test for an unstratified model with ties = exact (lung by sex: 10.32674 both); close but not equal with Efron or Breslow."}
+  - {name: n_subjects, type: integer}
+  - {name: events, type: integer}
+
+interpretation:
+  guide: >
+    Report the HR with its CI and the direction against the named reference,
+    e.g. "Females had a lower hazard of death than males (HR 0.59, 95% CI
+    0.42-0.82, p = 0.001)." An HR below 1 means a lower hazard in the
+    comparison group. For a numeric exposure, the HR is per 1-unit increase:
+    state the unit (e.g. "per year of age"). State the ties method and any
+    stratification. Report the
+    proportional hazards check alongside it.
+  pitfalls:
+    - An HR is not a ratio of medians or a relative risk; do not describe it as "41% less likely to die".
+    - An HR averaged over follow-up can hide crossing hazards; check PH.
+    - Swapping the reference level inverts the HR; always name the reference.
+    - A numeric exposure assumes the log hazard is linear in it; a per-unit HR for a 1-unit change may be tiny even when the effect over the range is large. Consider reporting per a meaningful increment (e.g. per 10 years).
+
+follow_ups:
+  - tool: survival.ph_check
+    reason: The HR is only a fair summary if hazards are proportional. Mandatory before reporting.
+
+golden_tests:
+  - name: lung, Female vs Male, Efron
+    dataset: survival::lung
+    derive: {event: "status == 2", sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {time: time, event: event, exposure: sex}
+    args: {reference: Male, conf_level: 0.95, ties: efron}
+    expected:
+      - {term: Female, hr: 0.588003, lcl: 0.423718, ucl: 0.815985, coef: -0.531024, se: 0.167179,
+         z: -3.176385, p_wald: 0.0014912292, p_lrt: 0.0011105104, p_score: 0.001312297, n_subjects: 228, events: 165}
+    tolerance: 1.0e-6
+    source: self  # TODO: independent cross-check
+  - name: lung, Female vs Male, Breslow (SAS PHREG default)
+    dataset: survival::lung
+    derive: {event: "status == 2", sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {time: time, event: event, exposure: sex}
+    args: {reference: Male, conf_level: 0.95, ties: breslow}
+    expected:
+      - {term: Female, hr: 0.588372, lcl: 0.423982, ucl: 0.816500, p_wald: 0.0015108472}
+    tolerance: 1.0e-6
+    source: self  # TODO: cross-check against SAS PROC PHREG
+
+environment:
+  R: 4.5.1
+  survival: 3.8.6
+
+open_questions:
+  - Should the unadjusted Cox model refuse to report until ph_check has been run, or report with a warning?
