@@ -1,14 +1,16 @@
 # Evals
 
-StatRails checks tool selection at four levels. Splitting them tells you
+StatRails checks tool selection at several levels. Splitting them tells you
 whether a failure came from search, from the card text, from how the agent
-used the tools, or from how it interpreted the results.
+used the tools, or from how it interpreted the results. The first four run
+offline on fixed eval sets; online evals use logs from real use.
 
 | Level | Question | Status |
 | --- | --- | --- |
 | **Retrieval** | Given a question and a dataset, does `search_tools` put the right tool near the top? | v0.1: `retrieval/` |
 | **Selection** | Given the cards search returned, does the client's model pick the right tool and arguments, or correctly decline? | Planned |
 | **Trajectory** | Does the agent call the right tools, with the right arguments, in the right order? | Planned |
+| **Online** | In real use, where do searches fail, refusals stall, or follow-ups get skipped? | Planned |
 | **End-to-end** | Is the final answer, and its interpretation, right? | Planned |
 
 ## Retrieval evals
@@ -200,3 +202,80 @@ calls an agent makes:
 The cards already encode most expected trajectories in `follow_ups` and
 `when_not_to_use`. Items tagged `trajectory_seed` in the retrieval set are
 starting points.
+
+## Online evals (planned)
+
+Offline evals use questions we wrote. Online evals learn from real use. The
+limit to design around: **the server sees every tool call but none of the
+conversation.**
+
+### What the server will record
+
+One structured event per MCP tool call, linked to the provenance record for
+`run_tool` calls:
+
+| Call | Recorded |
+| --- | --- |
+| `check_status` / `register_data` | Worker and dataset state, schema version, validation failures |
+| `search_tools` | The agent's query text, dataset ID, tools removed by the data filter, ranked results with scores |
+| `run_tool` | Tool ID and version, role bindings, arguments, `na_action`, input data hash, environment, outputs, warnings, refusals (`needs_decision`, failed preconditions), errors, run time |
+| Every call | Session ID, sequence number, timestamp, user/token, worker |
+
+### What it won't see
+
+- **The user's original question.** `search_tools` receives the agent's
+  rewording.
+- **The final answer** the agent gave, and whether the user accepted it.
+- **Work done outside StatRails,** such as the agent abandoning the tools
+  and writing its own code.
+
+### Signals from the logs
+
+Implicit feedback, as search engines use click logs:
+
+| Signal | What it suggests |
+| --- | --- |
+| **Search → run conversion,** and the rank of the tool that was run | Real-world retrieval labels. A search with no run is a likely miss. |
+| **Reformulation:** several searches in quick succession with reworded queries | Search failed for the first query |
+| **Argument thrashing:** the same tool rerun with changed arguments | The card's arguments are unclear |
+| **After a refusal** (`needs_decision`, failed precondition): resolved, switched tools, or abandoned | Preconditions too strict, unclear refusal messages, or cards attracting the wrong data |
+| **Follow-up compliance:** e.g. `ph_check` run after `cox_hr_*` | Trajectory quality on real use, from the cards' `follow_ups` |
+| **Low top score or no run,** clustered by query | Unmet demand; prioritizes new cards and the wish list |
+| **Errors and run time** by tool and version | Regressions after card or environment changes |
+
+### Growing the eval set from real queries
+
+Logged queries are the "questions not written by the card author" that the
+retrieval set needs. With an LLM judge plus human review to label them, they
+become new retrieval and selection items, which also reduces the vocabulary
+overlap between the set and the cards.
+
+### Getting closer to "was the question answered correctly?"
+
+The server can't know this from tool calls alone. Three additions narrow
+the gap:
+
+1. **An optional `user_question` parameter on `search_tools`,** described
+   as the user's request, verbatim. It gives real questions instead of the
+   agent's rewording.
+2. **A way to record the interpretation:** a `record_interpretation` tool,
+   or a field on a follow-up call. The provenance design already stores the
+   AI's interpretation next to the raw results, but the server only receives
+   it if the agent sends it. With it, an offline LLM judge can check the
+   interpretation against the outputs and the card's interpretation guide:
+   groundedness, measured on real use.
+3. **Reviewer sign-off as labels.** In regulated settings a statistician
+   reviews the exported script and results anyway. Recording "approved" or
+   "corrected" turns each review into a high-quality label.
+
+### Privacy
+
+Data stays on the worker, but metadata does not: column names, filter values
+and query text can be sensitive.
+
+- Usage data reported back to the project is **opt-in and aggregated**.
+- Logs **redact or hash filter values** by default.
+- **Self-hosted servers keep their logs local.**
+
+These choices shape the `search_tools` parameters and the provenance schema,
+so they should be settled before the server API is fixed.
