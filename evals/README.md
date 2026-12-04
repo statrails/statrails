@@ -72,6 +72,43 @@ Search runs in stages, and each stage should be measured on its own:
 Also measure what is embedded: `description` only, or description +
 aliases + `when_to_use`/`when_not_to_use`.
 
+### Running
+
+```sh
+python evals/retrieval/run_eval.py          # print results
+python evals/retrieval/run_eval.py --save   # also write results/<date>-bm25.json
+python -m pytest evals/retrieval            # metric and filter tests
+```
+
+### Baseline results (2026-12-04, v0.1 set, 11 cards)
+
+Data-role filter + BM25 (`search/bm25.py`, k1 = 1.5, b = 0.75, no
+stemming). Single-tool answerable items: n = 42.
+
+| Method | R@1 | R@3 | MRR | Confusion | Abstention AUC |
+| --- | --- | --- | --- | --- | --- |
+| Filter + random order (exact) | 0.18 | 0.55 | – | – | – |
+| BM25, description only | 0.55 | 0.88 | 0.74 | 0.12 | 0.75 |
+| BM25, title + aliases + description | **0.64** | **0.95** | **0.79** | 0.25 | 0.73 |
+| BM25, + estimand + when_to_use | 0.62 | 0.90 | 0.77 | 0.25 | 0.70 |
+| BM25, + when_not_to_use | 0.57 | 0.88 | 0.75 | 0.25 | 0.70 |
+| BM25 (+ estimand + when_to_use), **no filter** | 0.57 | 0.88 | 0.73 | 0.38 | 0.65 |
+
+What it shows:
+
+- **The filter is worth having.** Without it, R@1 drops and the
+  confusion rate rises from 0.25 to 0.38.
+- **Don't index `when_not_to_use` as matching text.** It describes the
+  *other* tools' situations, so it pulls the wrong card up. It may still be
+  useful as a negative signal for a re-ranker.
+- **BM25 does well on technical wording and poorly on plain language.** R@1
+  is 0.89 on `technical` items but 0.33 on `lay` and `terse` and 0.38 on
+  `indirect`. That gap is the target for embeddings and re-ranking.
+- **The remaining confusions are within a family:** KM median / RMST /
+  survival at t, unadjusted / adjusted Cox, RMST / RMST difference.
+- Differences between the field sets are 1–4 items. Treat them as
+  suggestive.
+
 ### Caveats
 
 - **These items were written by the author of the cards.** The median item

@@ -1,0 +1,1255 @@
+{
+  "random (filter only)": {
+    "recall@1": 0.18174603174603168,
+    "recall@3": 0.5452380952380952
+  },
+  "bm25 desc": {
+    "n_single": 42,
+    "recall@1": 0.5476190476190477,
+    "recall@3": 0.8809523809523809,
+    "mrr": 0.7375,
+    "ndcg@5": 0.7991890441004058,
+    "set_recall@5": 0.8888888888888888,
+    "confusion_rate": 0.125,
+    "n_confusable": 24,
+    "abstention_auc": 0.7523809523809524,
+    "by_tag": {
+      "direct": {
+        "n": 7,
+        "recall@1": 0.5714285714285714,
+        "recall@3": 0.7142857142857143
+      },
+      "technical": {
+        "n": 9,
+        "recall@1": 0.7777777777777778,
+        "recall@3": 1.0
+      },
+      "lay": {
+        "n": 9,
+        "recall@1": 0.3333333333333333,
+        "recall@3": 0.8888888888888888
+      },
+      "terse": {
+        "n": 3,
+        "recall@1": 0.3333333333333333,
+        "recall@3": 0.6666666666666666
+      },
+      "indirect": {
+        "n": 8,
+        "recall@1": 0.625,
+        "recall@3": 0.875
+      },
+      "data_dependent": {
+        "n": 4,
+        "recall@1": 0.5,
+        "recall@3": 1.0
+      }
+    },
+    "misses_at_1": [
+      {
+        "id": "s002",
+        "rank": 2,
+        "top": [
+          "survival.rmst",
+          "survival.km_median",
+          "survival.cox_hr_unadjusted"
+        ]
+      },
+      {
+        "id": "s004",
+        "rank": 5,
+        "top": [
+          "survival.rmst",
+          "survival.km_median",
+          "survival.cox_hr_adjusted"
+        ]
+      },
+      {
+        "id": "s006",
+        "rank": 4,
+        "top": [
+          "survival.rmst",
+          "survival.cox_hr_unadjusted",
+          "survival.km_median"
+        ]
+      },
+      {
+        "id": "s007",
+        "rank": 5,
+        "top": [
+          "survival.logrank",
+          "survival.cox_hr_adjusted",
+          "survival.cox_hr_unadjusted"
+        ]
+      },
+      {
+        "id": "s008",
+        "rank": 2,
+        "top": [
+          "survival.km_median",
+          "survival.rmst",
+          "survival.km_survival_at_t"
+        ]
+      },
+      {
+        "id": "s052",
+        "rank": 2,
+        "top": [
+          "survival.km_median",
+          "survival.rmst",
+          "survival.km_survival_at_t"
+        ]
+      },
+      {
+        "id": "s011",
+        "rank": 2,
+        "top": [
+          "survival.rmst",
+          "survival.rmst_difference",
+          "survival.cox_hr_adjusted"
+        ]
+      },
+      {
+        "id": "s012",
+        "rank": 2,
+        "top": [
+          "survival.rmst",
+          "survival.rmst_difference",
+          "survival.logrank"
+        ]
+      },
+      {
+        "id": "s015",
+        "rank": 2,
+        "top": [
+          "survival.km_median",
+          "survival.logrank",
+          "survival.km_survival_at_t"
+        ]
+      },
+      {
+        "id": "s016",
+        "rank": 5,
+        "top": [
+          "survival.km_survival_at_t",
+          "survival.km_median",
+          "survival.rmst_difference"
+        ]
+      },
+      {
+        "id": "s017",
+        "rank": 2,
+        "top": [
+          "survival.rmst_difference",
+          "survival.cox_hr_unadjusted",
+          "survival.cox_hr_adjusted"
+        ]
+      },
+      {
+        "id": "s018",
+        "rank": 2,
+        "top": [
+          "survival.km_median",
+          "survival.cox_hr_unadjusted",
+          "survival.rmst_difference"
+        ]
+      },
+      {
+        "id": "s020",
+        "rank": 2,
+        "top": [
+          "survival.cox_hr_adjusted",
+          "survival.cox_hr_unadjusted",
+          "survival.km_median"
+        ]
+      },
+      {
+        "id": "s021",
+        "rank": 2,
+        "top": [
+          "survival.logrank",
+          "survival.cox_hr_unadjusted",
+          "survival.cox_hr_adjusted"
+        ]
+      },
+      {
+        "id": "s027",
+        "rank": 8,
+        "top": [
+          "survival.km_median",
+          "survival.rmst_difference",
+          "survival.cox_hr_adjusted"
+        ]
+      },
+      {
+        "id": "s030",
+        "rank": 2,
+        "top": [
+          "survival.cs_hr_unadjusted",
+          "survival.cuminc_at_t",
+          "survival.fine_gray_unadjusted"
+        ]
+      },
+      {
+        "id": "s031",
+        "rank": 2,
+        "top": [
+          "survival.cuminc_at_t",
+          "survival.fine_gray_unadjusted",
+          "survival.cs_hr_unadjusted"
+        ]
+      },
+      {
+        "id": "s038",
+        "rank": 2,
+        "top": [
+          "survival.rmst_difference",
+          "survival.cox_hr_unadjusted",
+          "survival.ph_check"
+        ]
+      },
+      {
+        "id": "s039",
+        "rank": 2,
+        "top": [
+          "survival.rmst",
+          "survival.km_survival_at_t",
+          "survival.rmst_difference"
+        ]
+      }
+    ],
+    "confusions": [
+      {
+        "id": "s004",
+        "top": [
+          "survival.rmst",
+          "survival.km_median",
+          "survival.cox_hr_adjusted"
+        ]
+      },
+      {
+        "id": "s008",
+        "top": [
+          "survival.km_median",
+          "survival.rmst",
+          "survival.km_survival_at_t"
+        ]
+      },
+      {
+        "id": "s011",
+        "top": [
+          "survival.rmst",
+          "survival.rmst_difference",
+          "survival.cox_hr_adjusted"
+        ]
+      }
+    ]
+  },
+  "bm25 title+aliases+desc": {
+    "n_single": 42,
+    "recall@1": 0.6428571428571429,
+    "recall@3": 0.9523809523809523,
+    "mrr": 0.7936507936507935,
+    "ndcg@5": 0.85900303840583,
+    "set_recall@5": 0.8888888888888888,
+    "confusion_rate": 0.25,
+    "n_confusable": 24,
+    "abstention_auc": 0.7301587301587301,
+    "by_tag": {
+      "direct": {
+        "n": 7,
+        "recall@1": 0.7142857142857143,
+        "recall@3": 0.8571428571428571
+      },
+      "technical": {
+        "n": 9,
+        "recall@1": 0.7777777777777778,
+        "recall@3": 1.0
+      },
+      "lay": {
+        "n": 9,
+        "recall@1": 0.4444444444444444,
+        "recall@3": 0.8888888888888888
+      },
+      "terse": {
+        "n": 3,
+        "recall@1": 0.6666666666666666,
+        "recall@3": 1.0
+      },
+      "indirect": {
+        "n": 8,
+        "recall@1": 0.625,
+        "recall@3": 1.0
+      },
+      "data_dependent": {
+        "n": 4,
+        "recall@1": 0.75,
+        "recall@3": 1.0
+      }
+    },
+    "misses_at_1": [
+      {
+        "id": "s002",
+        "rank": 2,
+        "top": [
+          "survival.rmst",
+          "survival.km_median",
+          "survival.cox_hr_unadjusted"
+        ]
+      },
+      {
+        "id": "s004",
+        "rank": 3,
+        "top": [
+          "survival.rmst",
+          "survival.km_median",
+          "survival.km_survival_at_t"
+        ]
+      },
+      {
+        "id": "s006",
+        "rank": 4,
+        "top": [
+          "survival.rmst",
+          "survival.cox_hr_unadjusted",
+          "survival.km_median"
+        ]
+      },
+      {
+        "id": "s007",
+        "rank": 3,
+        "top": [
+          "survival.logrank",
+          "survival.km_median",
+          "survival.km_survival_at_t"
+        ]
+      },
+      {
+        "id": "s008",
+        "rank": 2,
+        "top": [
+          "survival.km_median",
+          "survival.rmst",
+          "survival.km_survival_at_t"
+        ]
+      },
+      {
+        "id": "s011",
+        "rank": 2,
+        "top": [
+          "survival.rmst",
+          "survival.rmst_difference",
+          "survival.cox_hr_adjusted"
+        ]
+      },
+      {
+        "id": "s012",
+        "rank": 2,
+        "top": [
+          "survival.rmst",
+          "survival.rmst_difference",
+          "survival.logrank"
+        ]
+      },
+      {
+        "id": "s015",
+        "rank": 2,
+        "top": [
+          "survival.km_median",
+          "survival.logrank",
+          "survival.km_survival_at_t"
+        ]
+      },
+      {
+        "id": "s016",
+        "rank": 4,
+        "top": [
+          "survival.km_median",
+          "survival.km_survival_at_t",
+          "survival.rmst_difference"
+        ]
+      },
+      {
+        "id": "s021",
+        "rank": 3,
+        "top": [
+          "survival.logrank",
+          "survival.cox_hr_adjusted",
+          "survival.cox_hr_unadjusted"
+        ]
+      },
+      {
+        "id": "s025",
+        "rank": 2,
+        "top": [
+          "survival.cox_hr_unadjusted",
+          "survival.cox_hr_adjusted",
+          "survival.logrank"
+        ]
+      },
+      {
+        "id": "s027",
+        "rank": 3,
+        "top": [
+          "survival.rmst_difference",
+          "survival.cox_hr_unadjusted",
+          "survival.ph_check"
+        ]
+      },
+      {
+        "id": "s030",
+        "rank": 2,
+        "top": [
+          "survival.cs_hr_unadjusted",
+          "survival.cuminc_at_t",
+          "survival.fine_gray_unadjusted"
+        ]
+      },
+      {
+        "id": "s031",
+        "rank": 2,
+        "top": [
+          "survival.cuminc_at_t",
+          "survival.fine_gray_unadjusted",
+          "survival.cs_hr_unadjusted"
+        ]
+      },
+      {
+        "id": "s039",
+        "rank": 2,
+        "top": [
+          "survival.rmst",
+          "survival.km_survival_at_t",
+          "survival.rmst_difference"
+        ]
+      }
+    ],
+    "confusions": [
+      {
+        "id": "s004",
+        "top": [
+          "survival.rmst",
+          "survival.km_median",
+          "survival.km_survival_at_t"
+        ]
+      },
+      {
+        "id": "s008",
+        "top": [
+          "survival.km_median",
+          "survival.rmst",
+          "survival.km_survival_at_t"
+        ]
+      },
+      {
+        "id": "s011",
+        "top": [
+          "survival.rmst",
+          "survival.rmst_difference",
+          "survival.cox_hr_adjusted"
+        ]
+      },
+      {
+        "id": "s021",
+        "top": [
+          "survival.logrank",
+          "survival.cox_hr_adjusted",
+          "survival.cox_hr_unadjusted"
+        ]
+      },
+      {
+        "id": "s048",
+        "top": [
+          "survival.km_median",
+          "survival.rmst",
+          "survival.ph_check"
+        ]
+      },
+      {
+        "id": "s049",
+        "top": [
+          "survival.cox_hr_unadjusted",
+          "survival.cox_hr_adjusted",
+          "survival.ph_check"
+        ]
+      }
+    ]
+  },
+  "bm25 +estimand+when_to_use": {
+    "n_single": 42,
+    "recall@1": 0.6190476190476191,
+    "recall@3": 0.9047619047619048,
+    "mrr": 0.7686507936507936,
+    "ndcg@5": 0.8450698032335486,
+    "set_recall@5": 0.8888888888888888,
+    "confusion_rate": 0.25,
+    "n_confusable": 24,
+    "abstention_auc": 0.6984126984126984,
+    "by_tag": {
+      "direct": {
+        "n": 7,
+        "recall@1": 0.7142857142857143,
+        "recall@3": 0.8571428571428571
+      },
+      "technical": {
+        "n": 9,
+        "recall@1": 0.8888888888888888,
+        "recall@3": 1.0
+      },
+      "lay": {
+        "n": 9,
+        "recall@1": 0.3333333333333333,
+        "recall@3": 0.8888888888888888
+      },
+      "terse": {
+        "n": 3,
+        "recall@1": 0.3333333333333333,
+        "recall@3": 0.6666666666666666
+      },
+      "indirect": {
+        "n": 8,
+        "recall@1": 0.375,
+        "recall@3": 0.875
+      },
+      "data_dependent": {
+        "n": 4,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      }
+    },
+    "misses_at_1": [
+      {
+        "id": "s002",
+        "rank": 2,
+        "top": [
+          "survival.rmst",
+          "survival.km_median",
+          "survival.cox_hr_unadjusted"
+        ]
+      },
+      {
+        "id": "s004",
+        "rank": 3,
+        "top": [
+          "survival.rmst",
+          "survival.km_median",
+          "survival.km_survival_at_t"
+        ]
+      },
+      {
+        "id": "s006",
+        "rank": 4,
+        "top": [
+          "survival.rmst",
+          "survival.cox_hr_unadjusted",
+          "survival.km_median"
+        ]
+      },
+      {
+        "id": "s007",
+        "rank": 4,
+        "top": [
+          "survival.logrank",
+          "survival.km_median",
+          "survival.ph_check"
+        ]
+      },
+      {
+        "id": "s008",
+        "rank": 2,
+        "top": [
+          "survival.km_median",
+          "survival.rmst",
+          "survival.km_survival_at_t"
+        ]
+      },
+      {
+        "id": "s052",
+        "rank": 2,
+        "top": [
+          "survival.km_median",
+          "survival.rmst",
+          "survival.rmst_difference"
+        ]
+      },
+      {
+        "id": "s011",
+        "rank": 2,
+        "top": [
+          "survival.rmst",
+          "survival.rmst_difference",
+          "survival.cox_hr_adjusted"
+        ]
+      },
+      {
+        "id": "s016",
+        "rank": 4,
+        "top": [
+          "survival.km_median",
+          "survival.km_survival_at_t",
+          "survival.rmst_difference"
+        ]
+      },
+      {
+        "id": "s018",
+        "rank": 3,
+        "top": [
+          "survival.rmst_difference",
+          "survival.logrank",
+          "survival.cox_hr_unadjusted"
+        ]
+      },
+      {
+        "id": "s020",
+        "rank": 3,
+        "top": [
+          "survival.km_median",
+          "survival.km_survival_at_t",
+          "survival.cox_hr_unadjusted"
+        ]
+      },
+      {
+        "id": "s021",
+        "rank": 2,
+        "top": [
+          "survival.cox_hr_adjusted",
+          "survival.cox_hr_unadjusted",
+          "survival.logrank"
+        ]
+      },
+      {
+        "id": "s025",
+        "rank": 3,
+        "top": [
+          "survival.cox_hr_unadjusted",
+          "survival.logrank",
+          "survival.cox_hr_adjusted"
+        ]
+      },
+      {
+        "id": "s027",
+        "rank": 5,
+        "top": [
+          "survival.cox_hr_unadjusted",
+          "survival.rmst_difference",
+          "survival.cox_hr_adjusted"
+        ]
+      },
+      {
+        "id": "s030",
+        "rank": 2,
+        "top": [
+          "survival.cs_hr_unadjusted",
+          "survival.cuminc_at_t",
+          "survival.fine_gray_unadjusted"
+        ]
+      },
+      {
+        "id": "s031",
+        "rank": 2,
+        "top": [
+          "survival.cuminc_at_t",
+          "survival.fine_gray_unadjusted",
+          "survival.cs_hr_unadjusted"
+        ]
+      },
+      {
+        "id": "s036",
+        "rank": 2,
+        "top": [
+          "survival.cuminc_at_t",
+          "survival.cs_hr_unadjusted",
+          "survival.fine_gray_unadjusted"
+        ]
+      }
+    ],
+    "confusions": [
+      {
+        "id": "s004",
+        "top": [
+          "survival.rmst",
+          "survival.km_median",
+          "survival.km_survival_at_t"
+        ]
+      },
+      {
+        "id": "s008",
+        "top": [
+          "survival.km_median",
+          "survival.rmst",
+          "survival.km_survival_at_t"
+        ]
+      },
+      {
+        "id": "s011",
+        "top": [
+          "survival.rmst",
+          "survival.rmst_difference",
+          "survival.cox_hr_adjusted"
+        ]
+      },
+      {
+        "id": "s018",
+        "top": [
+          "survival.rmst_difference",
+          "survival.logrank",
+          "survival.cox_hr_unadjusted"
+        ]
+      },
+      {
+        "id": "s021",
+        "top": [
+          "survival.cox_hr_adjusted",
+          "survival.cox_hr_unadjusted",
+          "survival.logrank"
+        ]
+      },
+      {
+        "id": "s049",
+        "top": [
+          "survival.cox_hr_unadjusted",
+          "survival.cox_hr_adjusted",
+          "survival.ph_check"
+        ]
+      }
+    ]
+  },
+  "bm25 +when_not_to_use": {
+    "n_single": 42,
+    "recall@1": 0.5714285714285714,
+    "recall@3": 0.8809523809523809,
+    "mrr": 0.7468253968253968,
+    "ndcg@5": 0.8296942191765482,
+    "set_recall@5": 0.8888888888888888,
+    "confusion_rate": 0.25,
+    "n_confusable": 24,
+    "abstention_auc": 0.7047619047619048,
+    "by_tag": {
+      "direct": {
+        "n": 7,
+        "recall@1": 0.7142857142857143,
+        "recall@3": 0.8571428571428571
+      },
+      "technical": {
+        "n": 9,
+        "recall@1": 0.8888888888888888,
+        "recall@3": 1.0
+      },
+      "lay": {
+        "n": 9,
+        "recall@1": 0.2222222222222222,
+        "recall@3": 0.8888888888888888
+      },
+      "terse": {
+        "n": 3,
+        "recall@1": 0.3333333333333333,
+        "recall@3": 0.3333333333333333
+      },
+      "indirect": {
+        "n": 8,
+        "recall@1": 0.5,
+        "recall@3": 0.875
+      },
+      "data_dependent": {
+        "n": 4,
+        "recall@1": 0.75,
+        "recall@3": 1.0
+      }
+    },
+    "misses_at_1": [
+      {
+        "id": "s002",
+        "rank": 2,
+        "top": [
+          "survival.rmst",
+          "survival.km_median",
+          "survival.cox_hr_unadjusted"
+        ]
+      },
+      {
+        "id": "s004",
+        "rank": 3,
+        "top": [
+          "survival.rmst",
+          "survival.km_median",
+          "survival.km_survival_at_t"
+        ]
+      },
+      {
+        "id": "s006",
+        "rank": 4,
+        "top": [
+          "survival.rmst",
+          "survival.cox_hr_unadjusted",
+          "survival.km_median"
+        ]
+      },
+      {
+        "id": "s007",
+        "rank": 4,
+        "top": [
+          "survival.logrank",
+          "survival.ph_check",
+          "survival.km_median"
+        ]
+      },
+      {
+        "id": "s008",
+        "rank": 2,
+        "top": [
+          "survival.km_median",
+          "survival.rmst",
+          "survival.km_survival_at_t"
+        ]
+      },
+      {
+        "id": "s051",
+        "rank": 2,
+        "top": [
+          "survival.km_median",
+          "survival.rmst",
+          "survival.ph_check"
+        ]
+      },
+      {
+        "id": "s011",
+        "rank": 2,
+        "top": [
+          "survival.rmst",
+          "survival.rmst_difference",
+          "survival.cox_hr_adjusted"
+        ]
+      },
+      {
+        "id": "s012",
+        "rank": 2,
+        "top": [
+          "survival.rmst",
+          "survival.rmst_difference",
+          "survival.logrank"
+        ]
+      },
+      {
+        "id": "s015",
+        "rank": 2,
+        "top": [
+          "survival.km_median",
+          "survival.logrank",
+          "survival.km_survival_at_t"
+        ]
+      },
+      {
+        "id": "s016",
+        "rank": 4,
+        "top": [
+          "survival.km_survival_at_t",
+          "survival.km_median",
+          "survival.rmst_difference"
+        ]
+      },
+      {
+        "id": "s018",
+        "rank": 3,
+        "top": [
+          "survival.km_median",
+          "survival.rmst_difference",
+          "survival.cox_hr_unadjusted"
+        ]
+      },
+      {
+        "id": "s020",
+        "rank": 4,
+        "top": [
+          "survival.km_median",
+          "survival.km_survival_at_t",
+          "survival.cox_hr_adjusted"
+        ]
+      },
+      {
+        "id": "s025",
+        "rank": 2,
+        "top": [
+          "survival.cox_hr_unadjusted",
+          "survival.cox_hr_adjusted",
+          "survival.logrank"
+        ]
+      },
+      {
+        "id": "s027",
+        "rank": 5,
+        "top": [
+          "survival.cox_hr_unadjusted",
+          "survival.rmst_difference",
+          "survival.cox_hr_adjusted"
+        ]
+      },
+      {
+        "id": "s030",
+        "rank": 2,
+        "top": [
+          "survival.cs_hr_unadjusted",
+          "survival.cuminc_at_t",
+          "survival.fine_gray_unadjusted"
+        ]
+      },
+      {
+        "id": "s031",
+        "rank": 2,
+        "top": [
+          "survival.cuminc_at_t",
+          "survival.fine_gray_unadjusted",
+          "survival.cs_hr_unadjusted"
+        ]
+      },
+      {
+        "id": "s033",
+        "rank": 2,
+        "top": [
+          "survival.cs_hr_unadjusted",
+          "survival.fine_gray_unadjusted",
+          "survival.cuminc_at_t"
+        ]
+      },
+      {
+        "id": "s039",
+        "rank": 2,
+        "top": [
+          "survival.rmst",
+          "survival.km_survival_at_t",
+          "survival.km_median"
+        ]
+      }
+    ],
+    "confusions": [
+      {
+        "id": "s004",
+        "top": [
+          "survival.rmst",
+          "survival.km_median",
+          "survival.km_survival_at_t"
+        ]
+      },
+      {
+        "id": "s008",
+        "top": [
+          "survival.km_median",
+          "survival.rmst",
+          "survival.km_survival_at_t"
+        ]
+      },
+      {
+        "id": "s051",
+        "top": [
+          "survival.km_median",
+          "survival.rmst",
+          "survival.ph_check"
+        ]
+      },
+      {
+        "id": "s011",
+        "top": [
+          "survival.rmst",
+          "survival.rmst_difference",
+          "survival.cox_hr_adjusted"
+        ]
+      },
+      {
+        "id": "s033",
+        "top": [
+          "survival.cs_hr_unadjusted",
+          "survival.fine_gray_unadjusted",
+          "survival.cuminc_at_t"
+        ]
+      },
+      {
+        "id": "s049",
+        "top": [
+          "survival.cox_hr_unadjusted",
+          "survival.cox_hr_adjusted",
+          "survival.ph_check"
+        ]
+      }
+    ]
+  },
+  "bm25 +estimand+when_to_use, no filter": {
+    "n_single": 42,
+    "recall@1": 0.5714285714285714,
+    "recall@3": 0.8809523809523809,
+    "mrr": 0.7335978835978836,
+    "ndcg@5": 0.8017335682010327,
+    "set_recall@5": 0.8888888888888888,
+    "confusion_rate": 0.375,
+    "n_confusable": 24,
+    "abstention_auc": 0.6507936507936508,
+    "by_tag": {
+      "direct": {
+        "n": 7,
+        "recall@1": 0.7142857142857143,
+        "recall@3": 0.8571428571428571
+      },
+      "technical": {
+        "n": 9,
+        "recall@1": 0.8888888888888888,
+        "recall@3": 1.0
+      },
+      "lay": {
+        "n": 9,
+        "recall@1": 0.2222222222222222,
+        "recall@3": 0.7777777777777778
+      },
+      "terse": {
+        "n": 3,
+        "recall@1": 0.3333333333333333,
+        "recall@3": 0.6666666666666666
+      },
+      "indirect": {
+        "n": 8,
+        "recall@1": 0.375,
+        "recall@3": 0.875
+      },
+      "data_dependent": {
+        "n": 4,
+        "recall@1": 0.75,
+        "recall@3": 1.0
+      }
+    },
+    "misses_at_1": [
+      {
+        "id": "s002",
+        "rank": 2,
+        "top": [
+          "survival.rmst",
+          "survival.km_median",
+          "survival.cuminc_at_t"
+        ]
+      },
+      {
+        "id": "s004",
+        "rank": 3,
+        "top": [
+          "survival.rmst",
+          "survival.km_median",
+          "survival.km_survival_at_t"
+        ]
+      },
+      {
+        "id": "s006",
+        "rank": 9,
+        "top": [
+          "survival.logrank",
+          "survival.rmst",
+          "survival.cox_hr_adjusted"
+        ]
+      },
+      {
+        "id": "s007",
+        "rank": 4,
+        "top": [
+          "survival.logrank",
+          "survival.km_median",
+          "survival.ph_check"
+        ]
+      },
+      {
+        "id": "s008",
+        "rank": 2,
+        "top": [
+          "survival.km_median",
+          "survival.rmst",
+          "survival.km_survival_at_t"
+        ]
+      },
+      {
+        "id": "s052",
+        "rank": 2,
+        "top": [
+          "survival.km_median",
+          "survival.rmst",
+          "survival.rmst_difference"
+        ]
+      },
+      {
+        "id": "s011",
+        "rank": 3,
+        "top": [
+          "survival.rmst",
+          "survival.cuminc_at_t",
+          "survival.rmst_difference"
+        ]
+      },
+      {
+        "id": "s016",
+        "rank": 4,
+        "top": [
+          "survival.km_median",
+          "survival.km_survival_at_t",
+          "survival.rmst_difference"
+        ]
+      },
+      {
+        "id": "s018",
+        "rank": 5,
+        "top": [
+          "survival.cuminc_at_t",
+          "survival.rmst_difference",
+          "survival.logrank"
+        ]
+      },
+      {
+        "id": "s020",
+        "rank": 3,
+        "top": [
+          "survival.km_median",
+          "survival.km_survival_at_t",
+          "survival.cox_hr_unadjusted"
+        ]
+      },
+      {
+        "id": "s021",
+        "rank": 2,
+        "top": [
+          "survival.cox_hr_adjusted",
+          "survival.cox_hr_unadjusted",
+          "survival.logrank"
+        ]
+      },
+      {
+        "id": "s023",
+        "rank": 2,
+        "top": [
+          "survival.cuminc_at_t",
+          "survival.cox_hr_adjusted",
+          "survival.km_median"
+        ]
+      },
+      {
+        "id": "s025",
+        "rank": 3,
+        "top": [
+          "survival.cox_hr_unadjusted",
+          "survival.logrank",
+          "survival.cox_hr_adjusted"
+        ]
+      },
+      {
+        "id": "s027",
+        "rank": 6,
+        "top": [
+          "survival.cox_hr_unadjusted",
+          "survival.rmst_difference",
+          "survival.cox_hr_adjusted"
+        ]
+      },
+      {
+        "id": "s030",
+        "rank": 2,
+        "top": [
+          "survival.cs_hr_unadjusted",
+          "survival.cuminc_at_t",
+          "survival.km_survival_at_t"
+        ]
+      },
+      {
+        "id": "s031",
+        "rank": 2,
+        "top": [
+          "survival.cuminc_at_t",
+          "survival.fine_gray_unadjusted",
+          "survival.cs_hr_unadjusted"
+        ]
+      },
+      {
+        "id": "s036",
+        "rank": 2,
+        "top": [
+          "survival.cuminc_at_t",
+          "survival.cs_hr_unadjusted",
+          "survival.fine_gray_unadjusted"
+        ]
+      },
+      {
+        "id": "s039",
+        "rank": 2,
+        "top": [
+          "survival.cuminc_at_t",
+          "survival.km_survival_at_t",
+          "survival.rmst"
+        ]
+      }
+    ],
+    "confusions": [
+      {
+        "id": "s004",
+        "top": [
+          "survival.rmst",
+          "survival.km_median",
+          "survival.km_survival_at_t"
+        ]
+      },
+      {
+        "id": "s008",
+        "top": [
+          "survival.km_median",
+          "survival.rmst",
+          "survival.km_survival_at_t"
+        ]
+      },
+      {
+        "id": "s011",
+        "top": [
+          "survival.rmst",
+          "survival.cuminc_at_t",
+          "survival.rmst_difference"
+        ]
+      },
+      {
+        "id": "s018",
+        "top": [
+          "survival.cuminc_at_t",
+          "survival.rmst_difference",
+          "survival.logrank"
+        ]
+      },
+      {
+        "id": "s021",
+        "top": [
+          "survival.cox_hr_adjusted",
+          "survival.cox_hr_unadjusted",
+          "survival.logrank"
+        ]
+      },
+      {
+        "id": "s039",
+        "top": [
+          "survival.cuminc_at_t",
+          "survival.km_survival_at_t",
+          "survival.rmst"
+        ]
+      },
+      {
+        "id": "s041",
+        "top": [
+          "survival.km_median",
+          "survival.cuminc_at_t",
+          "survival.rmst"
+        ]
+      },
+      {
+        "id": "s047",
+        "top": [
+          "survival.logrank",
+          "survival.cuminc_at_t",
+          "survival.km_median"
+        ]
+      },
+      {
+        "id": "s049",
+        "top": [
+          "survival.cox_hr_unadjusted",
+          "survival.cox_hr_adjusted",
+          "survival.ph_check"
+        ]
+      }
+    ]
+  }
+}
