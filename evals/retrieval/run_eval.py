@@ -220,7 +220,9 @@ def main() -> None:
     if args.save:
         out = ROOT / "evals" / "retrieval" / "results" / f"{date.today():%Y%m%d}-bm25.json"
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps(results, indent=2), encoding="utf-8")
+        out.write_text(json.dumps(results, indent=2) + "
+", encoding="utf-8", newline="
+")
         print(f"\nwrote {out.relative_to(ROOT)}")
 
 
