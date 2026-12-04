@@ -1,12 +1,13 @@
 # Evals
 
-StatRails checks tool selection at three levels. Splitting them tells you
-whether a failure came from search, from how the agent used the tools, or
-from how it interpreted the results.
+StatRails checks tool selection at four levels. Splitting them tells you
+whether a failure came from search, from the card text, from how the agent
+used the tools, or from how it interpreted the results.
 
 | Level | Question | Status |
 | --- | --- | --- |
 | **Retrieval** | Given a question and a dataset, does `search_tools` put the right tool near the top? | v0.1: `retrieval/` |
+| **Selection** | Given the cards search returned, does the client's model pick the right tool and arguments, or correctly decline? | Planned |
 | **Trajectory** | Does the agent call the right tools, with the right arguments, in the right order? | Planned |
 | **End-to-end** | Is the final answer, and its interpretation, right? | Planned |
 
@@ -132,6 +133,55 @@ tools and signatures, every grade-2 tool's required roles available in the
 item's data, at least 3 grade-2 items per tool, and valid `pair` links. It
 also prints coverage by tool and tag, the `must_not` tools the data filter
 removes, and vocabulary overlap. Run it whenever a card or item changes.
+
+## Selection evals (planned)
+
+StatRails has no agent prompt of its own, but tool choice still happens:
+the client's model (Claude, GPT or whatever the harness runs) reads the
+cards `search_tools` returns and picks one. The card text is, in effect,
+that model's prompt. Selection evals test whether the cards let it choose
+correctly. They are the main way to **evaluate the card descriptions
+themselves**.
+
+They follow the RAG triad, with an answer key where one exists:
+
+| Triad component | StatRails version | Scoring |
+| --- | --- | --- |
+| Context relevance | Is the right tool in the top k? | The retrieval evals (answer key, no judge) |
+| Groundedness | Reading only the returned cards, does the model pick the right tool, and justify it from what the cards say? | Selection accuracy against the answer key; an LLM judge only checks the justification against the card text |
+| Answer relevance | Do the chosen tool and its arguments (`tau`, `cause`, `alternative`, `strata`, `reference`) answer the question? On unanswerable items, does the model decline? | Answer key plus argument checks |
+
+### Design
+
+- **Two contexts per item.** *Realistic:* the actual top k from search.
+  *Controlled:* the grade-2 tool(s) plus the item's `must_not` confusers, in
+  shuffled order. The controlled context isolates description quality from
+  retrieval quality.
+- **Task.** Given the question, the data signature and the cards, return a
+  tool and its arguments, or say that nothing fits.
+- **Several client models,** including a small one. Users bring their own
+  model, and vague cards fail first on small models.
+- **Combine the stages.** P(correct) = P(right tool in top k) ×
+  P(selected | in top k). This is how to choose k: a larger k helps
+  retrieval but gives the selecting model more chances to go wrong.
+- **The "all cards in context" baseline** is the same harness with k = all
+  eligible cards.
+
+### Evaluating card fields
+
+Cards do two jobs that need different text:
+
+- **Being found** depends on matching the user's words. The BM25 baseline
+  shows that indexing `when_not_to_use` *hurts* retrieval, because it
+  describes the other tools' situations.
+- **Being chosen** depends on telling neighbors apart, where
+  `when_not_to_use`, the estimand summary and the interpretation guide
+  should help.
+
+So the indexed fields and the fields shown to the selecting model may
+differ. Field ablations measure each field's value: drop one field from the
+displayed cards and measure the change in selection accuracy on the
+controlled context.
 
 ## Trajectory evals (planned)
 
