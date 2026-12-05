@@ -24,5 +24,8 @@ statrails = "statrails.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+"statrails.worker" = ["datasets.yaml"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests", "evals/retrieval"]
