@@ -1,0 +1,364 @@
+"""StatRails server: MCP tools (streamable HTTP at /mcp) + worker WebSocket (/worker).
+
+One process, one ASGI app. The server holds metadata only; rows stay on the
+worker.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+import secrets
+import time
+from pathlib import Path
+from typing import Any
+
+from mcp.server.mcpserver import MCPServer
+from starlette.applications import Starlette
+from starlette.routing import WebSocketRoute
+from starlette.websockets import WebSocket, WebSocketDisconnect
+
+from statrails.paths import TOOLKITS_DIR, load_cards
+from statrails.search import BM25Search, filter_reasons, signature_from_metadata
+from statrails.server.eventlog import EventLog
+from statrails.server.registry import JOB_TIMEOUT, Registry, WorkerConn
+from statrails.server.validation import ValidationError, validate_run
+
+log = logging.getLogger("statrails.server")
+
+SEARCH_FIELDS = ["title", "aliases", "description"]
+DEFAULT_TOKEN = "statrails-dev"
+
+WORKER_HINT = (
+    "Start a worker in another terminal: "
+    "`statrails worker connect --server ws://127.0.0.1:8000/worker --token <STATRAILS_TOKEN> --name laptop`."
+)
+
+INSTRUCTIONS = """\
+StatRails runs validated statistical tools on datasets that stay on the user's machine.
+You never see rows; you see column metadata and tool outputs.
+
+Flow:
+1. check_status: which datasets are available and their columns (types, levels,
+   column roles such as time/event/event_type, missing counts).
+2. search_tools(query, dataset_id): find candidate tools for the question. Read
+   when_to_use / when_not_to_use, the estimand and the required data roles.
+   Tools that can't run on the dataset are listed under filtered_out with a reason.
+3. run_tool(tool_id, dataset_id, roles, args): bind roles to column names, e.g.
+   {"time": "time", "event": "event", "group": "sex"}. Column roles (time, event,
+   event_type) must use the columns the dataset marks with that role.
+
+Results:
+- status "ok": report the outputs following interpretation.guide and pitfalls;
+  consider follow_ups.
+- status "needs_decision": the bound columns have missing values. Tell the user the
+  counts (n_missing, n_missing_by_group) and ask whether to drop those rows; only
+  then re-call with na_action="complete_case". Never choose for the user silently.
+- status "refused": a precondition failed or the data can't support the tool;
+  explain the message and suggest the alternative it names.
+- status "error": fix the call (the message says what is wrong) or call check_status.
+Always report n_used / n_dropped alongside results.
+"""
+
+
+def _card_summary(card: dict, score: float | None = None) -> dict:
+    out = {
+        "id": card["id"],
+        "version": card["version"],
+        "title": card["title"],
+        "description": " ".join(str(card.get("description", "")).split()),
+        "estimand": " ".join(str((card.get("estimand") or {}).get("summary", "")).split()),
+        "data_roles": card["data_roles"],
+        "arguments": [
+            {k: a.get(k) for k in ("name", "type", "default", "allowed", "required", "doc") if a.get(k) is not None}
+            for a in card.get("arguments") or []
+        ],
+        "when_to_use": card.get("when_to_use") or [],
+        "when_not_to_use": card.get("when_not_to_use") or [],
+    }
+    if score is not None:
+        out["score"] = round(score, 4)
+    return out
+
+
+def _dataset_summary(worker: str, meta: dict) -> dict:
+    return {
+        "id": meta["id"],
+        "worker": worker,
+        "description": meta.get("description", ""),
+        "n_rows": meta.get("n_rows"),
+        "hash": meta.get("hash"),
+        "columns": [
+            {k: c.get(k) for k in ("name", "type", "role", "levels", "n_missing", "integer_valued") if c.get(k) is not None}
+            for c in meta["columns"]
+        ],
+    }
+
+
+class StatRailsServer:
+    def __init__(
+        self,
+        token: str,
+        cards_dir: Path = TOOLKITS_DIR,
+        log_path: Path | None = None,
+        trace_path: Path | None = None,
+        job_timeout: float = JOB_TIMEOUT,
+    ):
+        self.token = token
+        self.cards = load_cards(cards_dir)
+        self.search_index = BM25Search(self.cards, SEARCH_FIELDS)
+        self.registry = Registry(trace_path=trace_path)
+        self.events = EventLog(log_path)
+        self.job_timeout = job_timeout
+        self.mcp = MCPServer(name="statrails", instructions=INSTRUCTIONS, version="0.1.0")
+        self._register_tools()
+
+    # ------------------------------------------------------------- MCP tools
+
+    def _register_tools(self) -> None:
+        mcp = self.mcp
+
+        @mcp.tool()
+        async def check_status() -> dict:
+            """Show connected workers and the datasets they serve (column names, types, levels,
+            column roles, missing counts). Call this first."""
+            return self.check_status()
+
+        @mcp.tool()
+        async def search_tools(query: str, dataset_id: str, k: int = 5, user_question: str | None = None) -> dict:
+            """Search the validated tools for an analysis question on a dataset. Returns the top-k
+            tool cards that can run on the dataset (with estimand, data roles, arguments, when to
+            use and when not to use) and the tools filtered out because the dataset can't supply
+            their data roles. `query` is a short analysis description; pass the user's own words
+            as `user_question` when they differ."""
+            return self.search_tools(query, dataset_id, k, user_question)
+
+        @mcp.tool()
+        async def run_tool(
+            tool_id: str,
+            dataset_id: str,
+            roles: dict[str, str | list[str]],
+            args: dict[str, Any] | None = None,
+            na_action: str = "refuse",
+        ) -> dict:
+            """Run a tool on a dataset. `roles` binds the tool's data roles to column names, e.g.
+            {"time": "time", "event": "event", "group": "sex"}; covariate and strata take a list.
+            `args` are the tool's arguments (see search_tools). `na_action` is "refuse" (default)
+            or "complete_case"; only use "complete_case" after the user agreed to drop rows with
+            missing values."""
+            return await self.run_tool(tool_id, dataset_id, roles, args, na_action)
+
+    def check_status(self) -> dict:
+        workers = [
+            {"name": w.name, "connected_at": w.connected_at, "datasets": sorted(w.datasets)}
+            for w in self.registry.workers.values()
+        ]
+        datasets = [_dataset_summary(worker, meta) for worker, meta in self.registry.all_datasets()]
+        if not workers:
+            next_steps = f"No worker is connected, so no datasets are available. {WORKER_HINT}"
+        else:
+            next_steps = "Call search_tools(query, dataset_id) with the analysis question, then run_tool."
+        self.events.append({"mcp_tool": "check_status", "status": "ok", "n_workers": len(workers),
+                            "datasets": [d["id"] for d in datasets]})
+        return {"workers": workers, "datasets": datasets, "n_tools": len(self.cards), "next_steps": next_steps}
+
+    def _dataset_or_error(self, dataset_id: str) -> tuple[WorkerConn, dict] | dict:
+        found = self.registry.dataset(dataset_id)
+        if found is not None:
+            return found
+        if not self.registry.workers:
+            return {
+                "status": "error",
+                "reason": "no_worker",
+                "message": f"No worker is connected, so dataset '{dataset_id}' is not available. "
+                f"Call check_status to see connected workers and datasets. {WORKER_HINT}",
+            }
+        available = sorted(self.registry.dataset_owner)
+        return {
+            "status": "error",
+            "reason": "unknown_dataset",
+            "message": f"Dataset '{dataset_id}' is not served by any connected worker. "
+            f"Available: {', '.join(available) or 'none'}. Call check_status for details.",
+        }
+
+    def search_tools(self, query: str, dataset_id: str, k: int = 5, user_question: str | None = None) -> dict:
+        event = {"mcp_tool": "search_tools", "query": query, "dataset_id": dataset_id, "k": k,
+                 "user_question": user_question}
+        found = self._dataset_or_error(dataset_id)
+        if isinstance(found, dict):
+            self.events.append({**event, "status": "error", "reason": found["reason"]})
+            return found
+        _, meta = found
+        signature = signature_from_metadata(meta)
+        ranked = self.search_index.search(query, signature)[: max(1, int(k))]
+        reasons = filter_reasons(self.cards, signature)
+        result = {
+            "status": "ok",
+            "dataset_id": dataset_id,
+            "query": query,
+            "results": [_card_summary(self.cards[t], s) for t, s in ranked],
+            "filtered_out": [{"id": t, "title": self.cards[t]["title"], "reason": r} for t, r in sorted(reasons.items())],
+            "next_steps": "Pick the tool whose estimand matches the question, then call run_tool with roles bound to column names.",
+        }
+        self.events.append({**event, "status": "ok", "results": [r["id"] for r in result["results"]],
+                            "scores": [r["score"] for r in result["results"]],
+                            "filtered_out": [f["id"] for f in result["filtered_out"]]})
+        return result
+
+    async def run_tool(self, tool_id: str, dataset_id: str, roles: dict | None, args: dict | None, na_action: str | None) -> dict:
+        started = time.perf_counter()
+        event: dict[str, Any] = {
+            "event_id": self.events.new_id(),
+            "mcp_tool": "run_tool",
+            "tool_id": tool_id,
+            "dataset_id": dataset_id,
+            "roles": roles,
+            "args": args,
+            "na_action": na_action,
+            "dispatched": False,
+        }
+        response: dict[str, Any] = {"status": "error", "reason": "internal_error", "message": "Unexpected server error."}
+        try:
+            response = await self._run_tool(event, tool_id, dataset_id, roles, args, na_action)
+        except Exception as e:  # logged below; the event is still written
+            log.exception("run_tool failed")
+            response = {"status": "error", "reason": "internal_error", "message": f"{type(e).__name__}: {e}"}
+        finally:
+            event["status"] = response.get("status")
+            if response.get("reason"):
+                event["reason"] = response["reason"]
+            if response.get("message"):
+                event["message"] = response["message"]
+            event.setdefault("timings", {})["server_seconds"] = round(time.perf_counter() - started, 3)
+            self.events.append(event)
+        response["provenance_id"] = event["event_id"]
+        return response
+
+    async def _run_tool(self, event: dict, tool_id: str, dataset_id: str, roles, args, na_action) -> dict:
+        card = self.cards.get(tool_id)
+        if card is None:
+            return {"status": "error", "reason": "unknown_tool",
+                    "message": f"No tool '{tool_id}'. Use search_tools to find tool ids."}
+        found = self._dataset_or_error(dataset_id)
+        if isinstance(found, dict):
+            return found
+        conn, meta = found
+        try:
+            roles_n = validate_run(card, meta, roles, args, na_action)
+        except ValidationError as e:
+            return {"status": "error", "reason": e.reason, "message": " ".join(e.messages), "errors": e.messages}
+
+        job = {
+            "type": "job",
+            "tool_id": tool_id,
+            "card_version": card["version"],
+            "dataset_id": dataset_id,
+            "roles": {r: (c if r in ("covariate", "strata") else c[0]) for r, c in roles_n.items()},
+            "args": args or {},
+            "na_action": na_action or "refuse",
+        }
+        event.update({"dispatched": True, "worker": conn.name, "card_version": card["version"],
+                      "dataset_hash": meta.get("hash")})
+        try:
+            result, seconds = await self.registry.dispatch(conn, job, self.job_timeout)
+        except asyncio.TimeoutError:
+            return {"status": "error", "reason": "timeout",
+                    "message": f"The worker did not answer within {self.job_timeout:.0f} s."}
+        except ConnectionError as e:
+            return {"status": "error", "reason": "worker_disconnected", "message": str(e)}
+
+        r = result.get("response") or {}
+        event["timings"] = {"roundtrip_seconds": round(seconds, 3), **(result.get("timing") or {}),
+                            **(r.get("timing") or {})}
+        event.update({k: r.get(k) for k in ("versions", "outputs", "warnings", "n_used", "n_dropped", "checks")})
+
+        response = {k: r.get(k) for k in ("status", "reason", "message") if r.get(k) is not None}
+        response.update({
+            "tool_id": tool_id,
+            "card_version": card["version"],
+            "dataset_id": dataset_id,
+            "dataset_hash": meta.get("hash"),
+            "roles": job["roles"],
+            "args": job["args"],
+            "na_action": job["na_action"],
+            "outputs": r.get("outputs") or [],
+            "warnings": r.get("warnings") or [],
+            "checks": r.get("checks") or [],
+            "n_used": r.get("n_used"),
+            "n_dropped": r.get("n_dropped"),
+        })
+        for key in ("n_missing", "n_missing_by_group", "group_column", "allowed_na_actions", "check"):
+            if r.get(key) is not None:
+                response[key] = r[key]
+        if r.get("status") == "ok":
+            interp = card.get("interpretation") or {}
+            response["interpretation_guide"] = " ".join(str(interp.get("guide", "")).split())
+            response["pitfalls"] = interp.get("pitfalls") or []
+            response["follow_ups"] = card.get("follow_ups") or []
+        return response
+
+    # ------------------------------------------------------------ WebSocket
+
+    async def worker_endpoint(self, ws: WebSocket) -> None:
+        await ws.accept()
+        try:
+            hello = await asyncio.wait_for(ws.receive_json(), 15)
+        except (asyncio.TimeoutError, WebSocketDisconnect, ValueError):
+            await ws.close(code=1008)
+            return
+        name = str(hello.get("worker") or "worker")
+        self.registry.trace("from_worker", name, {**hello, "token": "***"})
+        if hello.get("type") != "hello" or not secrets.compare_digest(str(hello.get("token", "")), self.token):
+            msg = {"type": "error", "message": "Invalid hello or token."}
+            self.registry.trace("to_worker", name, msg)
+            await ws.send_json(msg)
+            await ws.close(code=1008)
+            return
+
+        async def send(message: dict) -> None:
+            await ws.send_json(message)
+
+        conn = WorkerConn(
+            name=name,
+            send=send,
+            datasets={d["id"]: d for d in hello.get("datasets") or []},
+            cards=hello.get("cards") or {},
+        )
+        self.registry.add_worker(conn)
+        welcome = {"type": "welcome"}
+        self.registry.trace("to_worker", name, welcome)
+        await ws.send_json(welcome)
+        log.info("worker %s connected with datasets %s", name, sorted(conn.datasets))
+        try:
+            while True:
+                message = await ws.receive_json()
+                self.registry.trace("from_worker", name, message)
+                if message.get("type") == "result":
+                    self.registry.resolve(conn, message)
+        except WebSocketDisconnect:
+            pass
+        finally:
+            self.registry.remove_worker(conn)
+            log.info("worker %s disconnected", name)
+
+    def asgi_app(self) -> Starlette:
+        app = self.mcp.streamable_http_app()
+        app.router.routes.append(WebSocketRoute("/worker", self.worker_endpoint))
+        return app
+
+
+def server_token() -> str:
+    token = os.environ.get("STATRAILS_TOKEN")
+    if not token:
+        log.warning("STATRAILS_TOKEN is not set; using the development token '%s'.", DEFAULT_TOKEN)
+        token = DEFAULT_TOKEN
+    return token
+
+
+def create_server(**kwargs) -> StatRailsServer:
+    trace = os.environ.get("STATRAILS_WS_TRACE")
+    kwargs.setdefault("token", server_token())
+    if trace:
+        kwargs.setdefault("trace_path", Path(trace))
+    return StatRailsServer(**kwargs)
