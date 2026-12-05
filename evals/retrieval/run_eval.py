@@ -19,8 +19,8 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "search"))
-from bm25 import BM25Search, eligible_tools, load_cards  # noqa: E402
+sys.path.insert(0, str(ROOT / "src"))  # works without `pip install -e .`
+from statrails.search import BM25Search, eligible_tools, load_cards  # noqa: E402
 
 EVAL_FILE = ROOT / "evals" / "retrieval" / "survival.yaml"
 TOOLKIT_DIR = ROOT / "toolkits" / "survival"

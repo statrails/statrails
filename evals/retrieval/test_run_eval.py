@@ -8,9 +8,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(HERE.parents[1] / "search"))
+sys.path.insert(0, str(HERE.parents[1] / "src"))
 
-from bm25 import available_roles  # noqa: E402
+from statrails.search import available_roles  # noqa: E402
 from run_eval import auc, confused, first_hit_rank, ndcg_at, random_recall_at  # noqa: E402
 
 G = {"a": 2, "b": 1}

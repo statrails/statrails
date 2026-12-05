@@ -1,8 +1,11 @@
-"""Baseline tool search: data-role filter + BM25 over tool-card text.
+"""Tool search: data-role filter + BM25 over tool-card text.
+
+Module: src/statrails/search.py (moved from search/bm25.py). Used by the
+server's search_tools and by evals/retrieval/run_eval.py.
 
 Dependency-free on purpose (only PyYAML), so tokenization and field choices
-are easy to inspect. This is an experiment baseline, not the server's
-search implementation.
+are easy to inspect. The server uses the title + aliases + description
+fields, the best baseline in evals/retrieval.
 """
 
 from __future__ import annotations
@@ -78,6 +81,40 @@ def eligible_tools(cards: dict[str, dict], signature: dict) -> list[str]:
         for tool_id, card in cards.items()
         if set(card["data_roles"]["required"]) <= roles
     ]
+
+
+def filter_reasons(cards: dict[str, dict], signature: dict) -> dict[str, str]:
+    """Why each ineligible tool was filtered out: tool id -> reason."""
+    roles = available_roles(signature)
+    reasons = {}
+    for tool_id, card in cards.items():
+        missing = [r for r in card["data_roles"]["required"] if r not in roles]
+        if missing:
+            reasons[tool_id] = (
+                f"needs role(s) the dataset cannot supply: {', '.join(missing)}"
+            )
+    return reasons
+
+
+def signature_from_metadata(metadata: dict) -> dict:
+    """Worker dataset metadata -> the filter signature used above.
+
+    Metadata columns carry `name`, `type` (factor, numeric, integer,
+    character, logical), an optional column `role` (time, event,
+    event_type) and, for factors, `levels`. The signature keeps the
+    column role and type and counts levels.
+    """
+    columns = []
+    for col in metadata["columns"]:
+        entry = {"name": col["name"]}
+        if col.get("role"):
+            entry["role"] = col["role"]
+        else:
+            entry["type"] = col.get("type")
+            if col.get("levels") is not None:
+                entry["levels"] = len(col["levels"])
+        columns.append(entry)
+    return {"description": metadata.get("description", ""), "columns": columns}
 
 
 # --------------------------------------------------------------------- BM25

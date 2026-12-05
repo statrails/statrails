@@ -85,7 +85,7 @@ python -m pytest evals/retrieval            # metric and filter tests
 
 ### Baseline results (2026-12-04, v0.1 set, 11 cards)
 
-Data-role filter + BM25 (`search/bm25.py`, k1 = 1.5, b = 0.75, no
+Data-role filter + BM25 (`src/statrails/search.py`, k1 = 1.5, b = 0.75, no
 stemming). Single-tool answerable items: n = 42.
 
 | Method | R@1 | R@3 | MRR | Confusion | Abstention AUC |
