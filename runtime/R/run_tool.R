@@ -1,0 +1,46 @@
+# StatRails R entrypoint.
+#
+# CLI:  Rscript runtime/R/run_tool.R < request.json > response.json
+#
+# Request JSON: {tool_id, roles, args, na_action, data_path, cards_dir?}
+# `data_path` is a parquet file prepared by prepare_dataset.R. The response is
+# the JSON built by run_request() in common.R.
+#
+# When sourced (e.g. by tests/run_golden.R), only the functions are defined;
+# callers use run_request_json(req_json, data).
+
+if (!exists("STATRAILS_RUNTIME_DIR")) {
+  local({
+    file_arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
+    dir <- if (length(file_arg)) dirname(normalizePath(sub("^--file=", "", file_arg[1]))) else getwd()
+    assign("STATRAILS_RUNTIME_DIR", dir, envir = globalenv())
+  })
+}
+
+source(file.path(STATRAILS_RUNTIME_DIR, "common.R"))
+for (f in sort(list.files(file.path(STATRAILS_RUNTIME_DIR, "tools"), pattern = "\\.R$", full.names = TRUE))) {
+  source(f)
+}
+
+read_dataset <- function(path) {
+  if (is.null(path) || !file.exists(path)) {
+    stop_runtime("data_unavailable", sprintf("Data file not found: %s", path %||% "<none>"))
+  }
+  as.data.frame(arrow::read_parquet(path))
+}
+
+main <- function() {
+  input <- paste(readLines(file("stdin"), warn = FALSE), collapse = "\n")
+  resp <- tryCatch({
+    req <- jsonlite::fromJSON(input, simplifyVector = FALSE)
+    data <- read_dataset(req$data_path)
+    run_request(req, data)
+  }, statrails_stop = function(e) {
+    list(status = e$status, reason = e$reason, message = conditionMessage(e))
+  }, error = function(e) {
+    list(status = "error", reason = "bad_request", message = conditionMessage(e))
+  })
+  cat(to_json(resp), "\n", sep = "")
+}
+
+if (sys.nframe() == 0L) main()
