@@ -9,7 +9,7 @@ from pathlib import Path
 
 import yaml
 
-from statrails.paths import RUNTIME_R_DIR, rscript, statrails_home
+from statrails.paths import RUNTIME_R_DIR, rscript_cmd, statrails_home
 
 DEFAULT_CONFIG = Path(__file__).with_name("datasets.yaml")
 
@@ -57,7 +57,7 @@ def prepare_dataset(ds_id: str, entry: dict, cache_dir: Path | None = None, refr
         return PreparedDataset(ds_id, data_file, json.loads(meta_file.read_text(encoding="utf-8")))
 
     proc = subprocess.run(
-        [rscript(), str(RUNTIME_R_DIR / "prepare_dataset.R")],
+        [*rscript_cmd(), str(RUNTIME_R_DIR / "prepare_dataset.R")],
         input=json.dumps(spec),
         capture_output=True,
         text=True,

@@ -6,7 +6,7 @@ import subprocess
 
 import pytest
 
-from statrails.paths import RUNTIME_R_DIR, TOOLKITS_DIR, rscript
+from statrails.paths import RUNTIME_R_DIR, TOOLKITS_DIR, rscript_cmd
 
 R_SCRIPT = r"""
 args <- commandArgs(trailingOnly = TRUE)
@@ -24,7 +24,7 @@ def run_r(tmp_path, req: dict, sex: str) -> dict:
     script = tmp_path / "coerce.R"
     script.write_text(R_SCRIPT, encoding="utf-8")
     proc = subprocess.run(
-        [rscript(), str(script), str(RUNTIME_R_DIR), str(TOOLKITS_DIR), json.dumps(req), sex],
+        [*rscript_cmd(), str(script), str(RUNTIME_R_DIR), str(TOOLKITS_DIR), json.dumps(req), sex],
         capture_output=True, text=True, timeout=120,
     )
     assert proc.returncode == 0, proc.stderr

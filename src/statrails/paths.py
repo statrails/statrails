@@ -31,6 +31,17 @@ def rscript() -> str:
     return exe
 
 
+# The user's and the site's R profiles are skipped so a run depends only on the
+# request and the data, not on whatever a profile loads or sets. .Renviron is
+# still read, so library paths (R_LIBS_USER etc.) keep working.
+RSCRIPT_FLAGS = ("--no-init-file", "--no-site-file")
+
+
+def rscript_cmd() -> list[str]:
+    """Rscript plus the isolation flags; append the script and its arguments."""
+    return [rscript(), *RSCRIPT_FLAGS]
+
+
 def load_cards(cards_dir: Path) -> dict[str, dict]:
     """All cards under <cards_dir>/<toolkit>/*.yaml, keyed by tool id."""
     cards = {}

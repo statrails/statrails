@@ -20,7 +20,7 @@ from pathlib import Path
 
 import websockets
 
-from statrails.paths import RUNTIME_R_DIR, load_cards, rscript
+from statrails.paths import RUNTIME_R_DIR, load_cards, rscript_cmd
 from statrails.worker.datasets import PreparedDataset
 
 log = logging.getLogger("statrails.worker")
@@ -146,7 +146,7 @@ async def run_r_tool(request: dict, timeout: float) -> dict:
     """Run runtime/R/run_tool.R with the request on stdin; parse the JSON on stdout."""
     started = time.perf_counter()
     proc = await asyncio.create_subprocess_exec(
-        rscript(),
+        *rscript_cmd(),
         str(RUNTIME_R_DIR / "run_tool.R"),
         stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE,

@@ -3,13 +3,13 @@
 import re
 import subprocess
 
-from statrails.paths import RUNTIME_R_DIR, TOOLKITS_DIR, load_cards, rscript
+from statrails.paths import RUNTIME_R_DIR, TOOLKITS_DIR, load_cards, rscript_cmd
 
 HARNESS = RUNTIME_R_DIR / "tests" / "run_golden.R"
 
 
 def run_harness(cards_dir=None):
-    cmd = [rscript(), str(HARNESS)]
+    cmd = [*rscript_cmd(), str(HARNESS)]
     if cards_dir is not None:
         cmd += ["--cards", str(cards_dir)]
     return subprocess.run(cmd, capture_output=True, text=True, timeout=600)
