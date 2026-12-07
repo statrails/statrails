@@ -134,17 +134,41 @@ resolve_args <- function(card, args) {
 # ---------------------------------------------------------------------------
 # Data preparation
 
-# Character group-like columns become factors; logical events become 0/1.
+# Character/logical group-like columns become factors; logical events become 0/1.
+# Returns list(data, coerced): `coerced` lists each group-like column that was
+# converted (role, column, original type), so the response can warn about the
+# alphabetical reference level. The event coercion is lossless and not reported.
 coerce_columns <- function(data, roles) {
+  coerced <- list()
   for (r in intersect(c("group", "exposure", "strata", "covariate"), names(roles))) {
     for (col in roles[[r]]) {
-      if (is.character(data[[col]]) || is.logical(data[[col]])) data[[col]] <- factor(data[[col]])
+      if (is.character(data[[col]]) || is.logical(data[[col]])) {
+        coerced <- c(coerced, list(list(role = r, column = col, from = class(data[[col]])[1])))
+        data[[col]] <- factor(data[[col]])
+      }
     }
   }
   if (!is.null(roles$event) && is.logical(data[[roles$event]])) {
     data[[roles$event]] <- as.integer(data[[roles$event]])
   }
-  data
+  list(data = data, coerced = coerced)
+}
+
+# One warning per coerced column, naming its levels and the reference level.
+# Strata have no reference level. For exposure/group, a `reference` argument
+# overrides the alphabetical default (relevel_reference, rmst_difference).
+coercion_warnings <- function(coerced, data, args) {
+  vapply(coerced, function(cc) {
+    lv <- levels(data[[cc$column]])
+    msg <- sprintf("%s '%s' was %s, not a factor, and was converted to one with levels in alphabetical order (%s)",
+                   cc$role, cc$column, cc$from, paste(lv, collapse = ", "))
+    if (cc$role %in% c("exposure", "group") && !is.null(args$reference)) {
+      msg <- sprintf("%s; the reference level '%s' comes from the reference argument", msg, args$reference)
+    } else if (cc$role != "strata" && length(lv)) {
+      msg <- sprintf("%s; '%s' is the reference level", msg, lv[1])
+    }
+    paste0(msg, ". To set the level order, derive this column as a factor in the worker's datasets.yaml.")
+  }, character(1))
 }
 
 # The single grouping column used for per-group counts, if any.
@@ -417,8 +441,8 @@ run_request <- function(req, data, cards_dir = NULL) {
       roles <- normalize_roles(req$roles %||% list())
       validate_roles(card, roles, data)
       args <- resolve_args(card, req$args)
-      data <- coerce_columns(as.data.frame(data), roles)
-      data <- data[unique(unlist(roles))]
+      co <- coerce_columns(as.data.frame(data), roles)
+      data <- co$data[unique(unlist(roles))]
       na <- apply_na_policy(card, roles, data, req$na_action %||% "refuse")
       data <- na$data
       resp$n_dropped <- as.integer(na$n_dropped)
@@ -438,7 +462,7 @@ run_request <- function(req, data, cards_dir = NULL) {
       }
       resp$status <- "ok"
       resp$outputs <- out$outputs
-      resp$warnings <- as.list(pre$warnings)
+      resp$warnings <- as.list(c(coercion_warnings(co$coerced, data, args), pre$warnings))
       resp
     }, statrails_stop = function(e) {
       resp$status <- e$status
