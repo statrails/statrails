@@ -13,3 +13,5 @@
 *.pdf binary
 *.rds binary
 *.parquet binary
+*.conda binary
+*.tar.bz2 binary
