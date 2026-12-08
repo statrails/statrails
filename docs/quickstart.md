@@ -1,35 +1,58 @@
-# Quickstart (v0.1, localhost)
+# Quickstart (v0.2, localhost)
 
-v0.1 runs the server and one worker on your machine. The server talks MCP to
+v0.2 runs the server and one worker on your machine. The server talks MCP to
 your AI client; the worker holds the data and runs the tools in R. The server
 only ever sees column metadata and tool outputs.
 
 ```
-Claude Code ──MCP (http://127.0.0.1:8000/mcp)──▶ statrails server
+Claude Code ──MCP (http://127.0.0.1:8000/mcp)──▶ statrails server ──▶ ~/.statrails/runs/<run_id>/ (audit cards, scripts)
                                                     ▲ WebSocket (ws://127.0.0.1:8000/worker)
                                                     │ the worker dials out
-                                              statrails worker ──▶ Rscript runtime/R/run_tool.R
+                                              statrails worker ──▶ R from the pixi env (isolated: runtime/R/run_tool.R)
                                                     └─ datasets.yaml → prepared parquet (data stays here)
 ```
 
 ## Requirements
 
 - Python 3.11+
-- R 4.5 with `survival`, `survRM2`, `jsonlite`, `yaml`, `arrow` and `digest`
-  (`Rscript` on `PATH`, or set `STATRAILS_RSCRIPT`)
+- [pixi](https://pixi.sh) 0.86 or later. It installs the pinned R (4.5.1) and
+  packages (`survival` 3.8-6, `survRM2` 1.0-5, `arrow`, `jsonlite`, `yaml`,
+  `digest`) from `pixi.lock`; you don't need R on `PATH`.
 
 ## Install
 
 From the repository root:
 
 ```sh
+pixi install --locked                                # the R environment, into .pixi/envs/default
 python -m venv .venv
-.venv/Scripts/python -m pip install -e ".[dev]"     # Windows
-# .venv/bin/python -m pip install -e ".[dev]"       # macOS / Linux
+.venv/Scripts/python -m pip install -e ".[dev]"      # Windows
+# .venv/bin/python -m pip install -e ".[dev]"        # macOS / Linux
 ```
 
 This installs the `statrails` command into the virtual environment (activate it, or
 call `.venv/Scripts/statrails`).
+
+`survRM2` isn't on conda-forge, so `pixi.toml` adds a second channel,
+<https://statrails.github.io/conda-addons>, which hosts a noarch build of it.
+The recipe is `recipes/r-survrm2/recipe.yaml`. To rebuild it locally:
+
+```sh
+pixi run -e build build-addons     # rattler-build + rattler-index into channels/statrails/
+```
+
+### Which R the worker uses
+
+- By default, the pixi env at `.pixi/envs/default` (a **managed** runtime).
+  `STATRAILS_R_ENV` points at another installed env.
+- `STATRAILS_RSCRIPT=<path to Rscript>` uses any other R instead (an
+  **unmanaged** runtime). It keeps that R's own library paths, and audit cards
+  record `managed: false` and no lockfile hash.
+
+Either way, the worker starts R with `--no-init-file --no-site-file
+--no-environ`, a minimal allowlisted environment, `LC_COLLATE=C`, `TZ=UTC`,
+single-threaded BLAS/OpenMP, and a fresh temporary home and working
+directory per job.
 
 ## 1. Start the server
 
@@ -40,7 +63,8 @@ statrails server                               # MCP at http://127.0.0.1:8000/mc
 
 The server binds to 127.0.0.1 only. Without `STATRAILS_TOKEN` it uses the
 development token `statrails-dev` and warns. Every MCP call is appended to
-`~/.statrails/logs/events.jsonl` (`STATRAILS_HOME` moves `~/.statrails`).
+`~/.statrails/logs/events.jsonl`, and every dispatched run writes an audit card
+to `~/.statrails/runs/<run_id>/` (`STATRAILS_HOME` moves `~/.statrails`).
 
 ## 2. Start a worker
 
@@ -50,10 +74,11 @@ In a second terminal, with the same token:
 statrails worker connect --server ws://127.0.0.1:8000/worker --token $STATRAILS_TOKEN --name laptop
 ```
 
-The worker prepares the datasets declared in
+The worker describes its R runtime, prepares the datasets declared in
 `src/statrails/worker/datasets.yaml` (`lung` and `mgus2` from the `survival`
 package) into `~/.statrails/cache/`, then connects and announces their
-metadata. It reconnects on its own if the server restarts.
+metadata and its runtime (worker protocol 2; the v0.2 server refuses v0.1
+workers). It reconnects on its own if the server restarts.
 
 Options: `--datasets <file>` for another dataset list, `--cards <dir>` (or
 `STATRAILS_CARDS`) for another card directory, `--refresh` to re-prepare.
@@ -64,12 +89,61 @@ Options: `--datasets <file>` for another dataset list, `--cards <dir>` (or
 claude mcp add --transport http statrails http://127.0.0.1:8000/mcp
 ```
 
-The server's MCP instructions tell the agent the flow: `check_status` →
-`search_tools` → `run_tool`.
+The server's MCP instructions tell the agent the flow:
+
+| Tool | What it does |
+| --- | --- |
+| `check_status` | The dataset catalog: description, rows, number of columns, hash, and the time/event/event_type columns. No column lists. |
+| `describe_dataset(dataset_id, query=, columns=, k=20)` | Columns with their labels, types, levels and missing counts. With no filter it lists all columns (up to 50); `query` searches names and labels; `columns` looks up exact names. |
+| `search_tools(query, dataset_id)` | Candidate tools for the question, each with `eligible_columns` (the columns each data role can bind), plus the tools the dataset can't support. |
+| `run_tool(tool_id, dataset_id, roles, args)` | Runs the tool. The response includes a `run_id`. |
+| `export_run(run_id)` | The run's audit card and, for ok runs, a standalone R script. |
+
+## Audit cards and exported scripts
+
+Each `run_tool` call that reaches a worker gets a `run_id` (`ev_` + 16 hex
+digits). `export_run(run_id)` returns its audit card,
+`~/.statrails/runs/<run_id>/audit.json`:
+
+| Field | Contents |
+| --- | --- |
+| `run_id`, `created_at`, `statrails` | Run id, time, StatRails version and git commit |
+| `tool` | Card id, card version and the card file's sha256 |
+| `dataset` | Dataset id, hash (sha256 over a canonical text form of the prepared data) and source |
+| `request` | The roles, args and `na_action` sent |
+| `result` | Status, reason, `n_used`, `n_dropped`, precondition checks, warnings, outputs and `outputs_sha256` |
+| `implementation` | The package functions the tool declares (`calls`), whether they were `verified`, and their citations |
+| `environment` | Runtime, R version, loaded package versions, `managed`, `.libPaths()`, the `pixi.lock` sha256, `matches_card_environment` (with any mismatches) and the isolation settings |
+| `worker`, `timings` | Worker name and timings |
+
+- **`outputs_sha256`** is the sha256 of
+  `json.dumps(outputs, sort_keys=True, separators=(",", ":"), ensure_ascii=False)`
+  encoded as UTF-8, over the `outputs` stored in the same audit card. To check
+  it, recompute it from `audit["result"]["outputs"]`.
+- **`verified: true`** means every function the tool declares (for
+  `km_median`, `survival::survfit`) was traced and actually called while the
+  tool's own code ran. Preconditions run outside that window. If a declared
+  function isn't called, the run returns `implementation_mismatch` and no
+  outputs. It does **not** mean the statistics were checked again; the golden
+  tests do that.
+
+For ok runs, `export_run` also returns `script.R`, which recomputes the result
+from the source data with no StatRails code. Save it and run it from the
+repository (so pixi finds `pixi.toml`):
+
+```sh
+pixi run Rscript script.R
+```
+
+The script stops if R or a package version differs from the run, or if the
+rebuilt data's hash differs from the run's. It writes out the factor levels
+the run used, so the result doesn't depend on the locale. `run_tool` never
+returns the script itself.
 
 ## Example questions
 
-- "What's the median survival by sex in the lung dataset?" (`survival.km_median`)
+- "What's the median survival by sex in the lung dataset?" (`survival.km_median`),
+  then "Give me the R script for that." (`export_run`)
 - "Does survival differ by sex in lung, stratified by ECOG?" (`survival.logrank`;
   `ph.ecog` has one missing value, so the agent should ask you before dropping it)
 - "What's the hazard ratio for women vs. men, adjusted for age?" (`survival.cox_hr_adjusted`)
@@ -80,12 +154,12 @@ The server's MCP instructions tell the agent the flow: `check_status` →
 ## Tests
 
 ```sh
-.venv/Scripts/python -m pytest                   # Python tests, the R golden harness and an end-to-end run
-Rscript runtime/R/tests/run_golden.R             # golden tests only; --cards <dir> for another card set
+.venv/Scripts/python -m pytest                     # Python tests, the R golden harness, scripts and an end-to-end run
+pixi run Rscript runtime/R/tests/run_golden.R      # golden tests only; --cards <dir> for another card set
 ```
 
-## Not in v0.1
+## Not in v0.2
 
 Real authentication, `register_data` (datasets come from the worker's
-`datasets.yaml`), exportable scripts, pixi environments, more than one worker
-per dataset, and anything beyond localhost.
+`datasets.yaml`), more than one worker per dataset, runtimes other than R, and
+anything beyond localhost.
