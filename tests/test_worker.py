@@ -109,3 +109,8 @@ def test_websocket_round_trip(prepared):
     assert {d["id"] for d in hello["datasets"]} == {"lung", "mgus2"}
     assert hello["cards"]["survival.km_median"] == "0.1.0"
     assert seen["result"]["response"]["status"] == "ok"
+    # Protocol 2: the hello carries each runtime's description.
+    assert hello["protocol"] == 2
+    r = hello["runtimes"]["r"]
+    assert r["name"] == "r" and r["r_version"] == "4.5.1"
+    assert set(r["isolation"]) >= {"collate", "tz", "threads", "profiles_skipped"}

@@ -19,8 +19,9 @@ import pytest
 import yaml
 from mcp import Client
 
-from statrails.paths import RUNTIME_R_DIR, rscript_cmd
 from statrails.worker.datasets import DEFAULT_CONFIG
+
+from conftest import run_r
 
 TOKEN = "e2e-token"
 
@@ -183,11 +184,9 @@ def test_websocket_messages_carry_no_row_level_data(e2e, tmp_path):
     # Per-row values of lung, dumped from the worker's own prepared parquet.
     csv_path = tmp_path / "lung.csv"
     parquet = Path(e2e["env"]["STATRAILS_HOME"]) / "cache" / "lung" / "data.parquet"
-    subprocess.run(
-        [*rscript_cmd(), "-e", "a <- commandArgs(TRUE); write.csv(arrow::read_parquet(a[1]), a[2], row.names = FALSE)",
-         str(parquet), str(csv_path)],
-        check=True, capture_output=True,
-    )
+    proc = run_r("a <- commandArgs(TRUE); write.csv(arrow::read_parquet(a[1]), a[2], row.names = FALSE)",
+                 [str(parquet), str(csv_path)], home=tmp_path, expr=True)
+    assert proc.returncode == 0, proc.stderr
     with csv_path.open(newline="") as f:
         rows = list(csv.DictReader(f))
     assert len(rows) == n_rows["lung"]

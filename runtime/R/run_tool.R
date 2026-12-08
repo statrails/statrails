@@ -9,6 +9,10 @@
 # When sourced (e.g. by tests/run_golden.R), only the functions are defined;
 # callers use run_request_json(req_json, data).
 
+# Factor levels created from text (and so reference levels) follow the
+# collation order; fix it to C (byte) order on every platform.
+invisible(Sys.setlocale("LC_COLLATE", "C"))
+
 if (!exists("STATRAILS_RUNTIME_DIR")) {
   local({
     file_arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)

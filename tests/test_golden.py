@@ -1,18 +1,20 @@
 """Runs the R golden harness (runtime/R/tests/run_golden.R) from pytest."""
 
 import re
-import subprocess
+import tempfile
+from pathlib import Path
 
-from statrails.paths import RUNTIME_R_DIR, TOOLKITS_DIR, load_cards, rscript_cmd
+from statrails.paths import RUNTIME_R_DIR, TOOLKITS_DIR, load_cards
+
+from conftest import run_r
 
 HARNESS = RUNTIME_R_DIR / "tests" / "run_golden.R"
 
 
 def run_harness(cards_dir=None):
-    cmd = [*rscript_cmd(), str(HARNESS)]
-    if cards_dir is not None:
-        cmd += ["--cards", str(cards_dir)]
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+    args = ["--cards", str(cards_dir)] if cards_dir is not None else []
+    with tempfile.TemporaryDirectory(prefix="statrails-golden-", ignore_cleanup_errors=True) as home:
+        return run_r(HARNESS, args, home=Path(home))
 
 
 def test_golden_tests_pass():

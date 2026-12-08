@@ -12,6 +12,9 @@
 # serialization of the prepared data (read back from the parquet file, so the
 # hash covers exactly what the tools see and does not depend on parquet bytes).
 
+# Same collation as run_tool.R: C (byte) order on every platform.
+invisible(Sys.setlocale("LC_COLLATE", "C"))
+
 suppressPackageStartupMessages({
   library(jsonlite)
 })

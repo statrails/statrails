@@ -62,6 +62,7 @@ guide, they are one tool.
 | `follow_ups` | no | Tool IDs the agent should consider next, with a reason |
 | `golden_tests` | yes | See below |
 | `environment` | yes | Package versions the card was validated against |
+| `runtime` | no | Runtime the worker runs the tool in; default `r`, the only one so far. A worker without the named runtime answers `error: unsupported_runtime` and starts no process |
 | `open_questions` | no | Unresolved design decisions for this card |
 
 ## Data roles (to agree with the data-onboarding work)

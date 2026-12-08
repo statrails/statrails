@@ -24,6 +24,7 @@ class WorkerConn:
     send: Callable[[dict], Awaitable[None]]
     datasets: dict[str, dict]
     cards: dict[str, str]
+    runtimes: dict[str, dict] = field(default_factory=dict)
     connected_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat(timespec="seconds"))
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     pending: set[str] = field(default_factory=set)

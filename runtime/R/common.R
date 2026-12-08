@@ -137,7 +137,7 @@ resolve_args <- function(card, args) {
 # Character/logical group-like columns become factors; logical events become 0/1.
 # Returns list(data, coerced): `coerced` lists each group-like column that was
 # converted (role, column, original type), so the response can warn about the
-# alphabetical reference level. The event coercion is lossless and not reported.
+# reference level (first in C byte order). The event coercion is lossless and not reported.
 coerce_columns <- function(data, roles) {
   coerced <- list()
   for (r in intersect(c("group", "exposure", "strata", "covariate"), names(roles))) {
@@ -156,11 +156,11 @@ coerce_columns <- function(data, roles) {
 
 # One warning per coerced column, naming its levels and the reference level.
 # Strata have no reference level. For exposure/group, a `reference` argument
-# overrides the alphabetical default (relevel_reference, rmst_difference).
+# overrides the default first level (relevel_reference, rmst_difference).
 coercion_warnings <- function(coerced, data, args) {
   vapply(coerced, function(cc) {
     lv <- levels(data[[cc$column]])
-    msg <- sprintf("%s '%s' was %s, not a factor, and was converted to one with levels in alphabetical order (%s)",
+    msg <- sprintf("%s '%s' was %s, not a factor, and was converted to one with levels in C (byte) order (%s)",
                    cc$role, cc$column, cc$from, paste(lv, collapse = ", "))
     if (cc$role %in% c("exposure", "group") && !is.null(args$reference)) {
       msg <- sprintf("%s; the reference level '%s' comes from the reference argument", msg, args$reference)

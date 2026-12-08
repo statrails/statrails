@@ -29,6 +29,7 @@ log = logging.getLogger("statrails.server")
 
 SEARCH_FIELDS = ["title", "aliases", "description"]
 DEFAULT_TOKEN = "statrails-dev"
+WORKER_PROTOCOL = 2  # oldest worker protocol this server accepts
 
 WORKER_HINT = (
     "Start a worker in another terminal: "
@@ -315,6 +316,17 @@ class StatRailsServer:
             await ws.send_json(msg)
             await ws.close(code=1008)
             return
+        protocol = hello.get("protocol") or 1
+        if not isinstance(protocol, int) or protocol < WORKER_PROTOCOL:
+            msg = {
+                "type": "error",
+                "message": f"Worker protocol {protocol} is not supported: this server needs worker protocol "
+                f"{WORKER_PROTOCOL}. Upgrade the worker to StatRails 0.2 or later.",
+            }
+            self.registry.trace("to_worker", name, msg)
+            await ws.send_json(msg)
+            await ws.close(code=1008)
+            return
 
         async def send(message: dict) -> None:
             await ws.send_json(message)
@@ -324,6 +336,7 @@ class StatRailsServer:
             send=send,
             datasets={d["id"]: d for d in hello.get("datasets") or []},
             cards=hello.get("cards") or {},
+            runtimes=hello.get("runtimes") or {},
         )
         self.registry.add_worker(conn)
         welcome = {"type": "welcome"}

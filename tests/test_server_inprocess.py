@@ -10,6 +10,7 @@ import socket
 import time
 
 import uvicorn
+import websockets
 from mcp import Client
 
 from statrails.paths import TOOLKITS_DIR
@@ -32,6 +33,7 @@ async def stack(tmp_path, prepared=None, cards_dir=TOOLKITS_DIR):
     """Start the server (and a worker if `prepared` is given); yield (client, server)."""
     port = free_port()
     srv = StatRailsServer(token=TOKEN, log_path=tmp_path / "events.jsonl")
+    srv.test_port = port
     config = uvicorn.Config(srv.asgi_app(), host="127.0.0.1", port=port, log_level="warning")
     userver = uvicorn.Server(config)
     serve_task = asyncio.create_task(userver.serve())
@@ -169,3 +171,20 @@ def test_card_version_mismatch(tmp_path, prepared, cards_copy):
 
     r = asyncio.run(go())
     assert r["status"] == "error" and r["reason"] == "card_version_mismatch"
+
+
+def test_protocol_1_worker_is_refused(tmp_path):
+    """Verification #12: a protocol-1 hello is refused with a message naming protocol 2."""
+    async def go():
+        async with stack(tmp_path) as (_client, srv):
+            port = srv.test_port
+            async with websockets.connect(f"ws://127.0.0.1:{port}/worker") as ws:
+                await ws.send(json.dumps({"type": "hello", "protocol": 1, "token": TOKEN, "worker": "old",
+                                          "datasets": [], "cards": {}}))
+                reply = json.loads(await ws.recv())
+            return reply, dict(srv.registry.workers)
+
+    reply, workers = asyncio.run(go())
+    assert reply["type"] == "error"
+    assert "protocol 2" in reply["message"]
+    assert workers == {}
