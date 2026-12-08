@@ -296,6 +296,7 @@ class StatRailsServer:
             "roles": {r: (c if r in ("covariate", "strata") else c[0]) for r, c in roles_n.items()},
             "args": args or {},
             "na_action": na_action or "refuse",
+            "run_id": event["event_id"],
         }
         event.update({"dispatched": True, "worker": conn.name, "card_version": card["version"],
                       "dataset_hash": meta.get("hash")})

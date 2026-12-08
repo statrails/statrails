@@ -562,6 +562,22 @@ run_request <- function(req, data, cards_dir = NULL) {
       resp$implementation <- list(calls = as.list(entry$calls), verified = TRUE)
       resp$loaded_namespaces <- loaded_namespace_versions()
       resp$warnings <- as.list(c(coercion_warnings(co$coerced, data, args), pre$warnings))
+      # The exported script, when the request says how the dataset was built.
+      if (!is.null(req$dataset$source) && !is.null(entry$script)) {
+        bound <- unique(unlist(roles))
+        ctx <- list(
+          run_id = req$run_id, lockfile_sha256 = req$lockfile_sha256, card = card, dataset = req$dataset,
+          roles = roles, args = args, na_action = req$na_action %||% "refuse",
+          levels = Filter(Negate(is.null), lapply(stats::setNames(bound, bound), function(col) {
+            if (is.factor(data[[col]])) levels(data[[col]])
+          })),
+          n_used = resp$n_used, n_dropped = resp$n_dropped, checks = pre$checks
+        )
+        resp$script <- tryCatch(render_script(entry, ctx), error = function(e) {
+          resp$warnings <<- c(resp$warnings, list(paste("No exported script:", conditionMessage(e))))
+          NULL
+        })
+      }
       resp
     }, statrails_stop = function(e) {
       resp$status <- e$status

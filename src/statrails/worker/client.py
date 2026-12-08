@@ -108,6 +108,8 @@ class Worker:
             "data_path": str(ds.data_path),
             "cards_dir": str(self.cards_dir),
             "dataset": ds.job_dataset(),
+            "run_id": job.get("run_id"),
+            "lockfile_sha256": (runtime.describe() or {}).get("lockfile_sha256"),
         }
         return await runtime.run(request, self.job_timeout)
 

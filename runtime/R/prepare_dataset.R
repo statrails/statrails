@@ -19,6 +19,12 @@ suppressPackageStartupMessages({
   library(jsonlite)
 })
 
+local({
+  file_arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
+  here <- if (length(file_arg)) dirname(normalizePath(sub("^--file=", "", file_arg[1]))) else getwd()
+  sys.source(file.path(here, "canonical.R"), envir = globalenv())  # column_type, canonical_text, dataset_hash
+})
+
 fail <- function(msg) {
   cat(toJSON(list(status = "error", message = msg), auto_unbox = TRUE), "\n")
   quit(status = 1, save = "no")
@@ -41,32 +47,6 @@ check_role_contracts <- function(data, roles) {
       fail(sprintf("unknown column role '%s'", role))
     )
   }
-}
-
-column_type <- function(x) {
-  if (is.factor(x)) "factor"
-  else if (is.integer(x)) "integer"
-  else if (is.numeric(x)) "numeric"
-  else if (is.logical(x)) "logical"
-  else "character"
-}
-
-canonical_text <- function(data) {
-  cols <- lapply(names(data), function(name) {
-    x <- data[[name]]
-    type <- column_type(x)
-    header <- paste(name, type, if (is.factor(x)) paste(levels(x), collapse = "|") else "", sep = "\t")
-    vals <- if (is.factor(x) || is.character(x)) {
-      as.character(x)
-    } else if (is.numeric(x) && !is.integer(x)) {
-      sprintf("%.17g", x)
-    } else {
-      as.character(x)
-    }
-    vals[is.na(x)] <- "NA"
-    paste(c(header, vals), collapse = "\n")
-  })
-  paste(c(sprintf("rows\t%d", nrow(data)), unlist(cols)), collapse = "\n")
 }
 
 main <- function() {
@@ -98,7 +78,7 @@ main <- function() {
     description = spec$description %||% "",
     source = spec$source,
     n_rows = nrow(data),
-    hash = paste0("sha256:", digest::digest(canonical_text(data), algo = "sha256", serialize = FALSE)),
+    hash = dataset_hash(data),
     columns = columns,
     prepared_with = list(R = paste(R.version$major, R.version$minor, sep = "."),
                          arrow = as.character(utils::packageVersion("arrow")))

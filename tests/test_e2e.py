@@ -9,6 +9,7 @@ import asyncio
 import csv
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -159,6 +160,9 @@ def _lists(obj):
     elif isinstance(obj, dict):
         for v in obj.values():
             yield from _lists(v)
+    elif isinstance(obj, str) and len(obj) > 200:
+        # Long text (an exported script): its numbers and quoted strings, in order.
+        yield [float(n) if n else s for n, s in re.findall(r"(?<![\w.])(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)(?![\w.])|['\"]([^'\"]*)['\"]", obj)]
 
 
 def _contains_run(haystack: list, needle: list) -> bool:
@@ -177,6 +181,8 @@ def test_websocket_messages_carry_no_row_level_data(e2e, tmp_path):
     trace = [json.loads(line) for line in (e2e["tmp"] / "ws_trace.jsonl").read_text(encoding="utf-8").splitlines()]
     kinds = {t["message"].get("type") for t in trace}
     assert {"hello", "welcome", "job", "result"} <= kinds
+    # #28: exported scripts travel in result messages, so they are checked too.
+    assert any((t["message"].get("response") or {}).get("script") for t in trace if t["message"].get("type") == "result")
 
     n_rows = {d["id"]: d["n_rows"] for d in e2e["status"]["datasets"]}
     min_rows = min(n_rows.values())
@@ -204,6 +210,10 @@ def test_websocket_messages_carry_no_row_level_data(e2e, tmp_path):
 
     # The detector itself must catch a planted leak (guards against a vacuous pass).
     planted = {"type": "result", "response": {"outputs": [{"x": columns["time"][10:40]}]}}
+    # #28: and one inside an exported script's text.
+    leak = "x <- c(" + ", ".join(f"{v:g}" for v in columns["time"][10:40]) + ")\n"
+    planted_script = {"type": "result", "response": {"script": "# exported\n" + "y <- 1\n" * 40 + leak}}
+    assert find_leaks(planted_script, columns, min_rows)
     assert find_leaks(planted, columns, min_rows)
     assert find_leaks({"type": "result", "v": list(range(min_rows))}, columns, min_rows)
 

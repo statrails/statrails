@@ -23,6 +23,7 @@ if (!exists("STATRAILS_RUNTIME_DIR")) {
 }
 
 source(file.path(STATRAILS_RUNTIME_DIR, "common.R"))
+source(file.path(STATRAILS_RUNTIME_DIR, "script.R"))
 for (f in sort(list.files(file.path(STATRAILS_RUNTIME_DIR, "tools"), pattern = "\\.R$", full.names = TRUE))) {
   source(f)
 }
