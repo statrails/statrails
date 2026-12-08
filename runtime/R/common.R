@@ -1,8 +1,8 @@
 # StatRails R runtime: shared request handling.
 #
 # run_request(req, data) applies the card's argument rules, na_policy and
-# preconditions, calls the tool function, checks the row count and builds the
-# response list. run_request_json() wraps it with JSON in/out; both the CLI
+# preconditions, calls the tool's registered function with its declared
+# package functions traced, checks the row count and builds the response list. run_request_json() wraps it with JSON in/out; both the CLI
 # entrypoint (run_tool.R) and the golden harness call run_request_json().
 
 suppressPackageStartupMessages({
@@ -16,6 +16,103 @@ MULTI_ROLES <- c("covariate", "strata")
 NA_ACTIONS <- c("refuse", "complete_case")
 
 `%||%` <- function(a, b) if (is.null(a)) b else a
+
+# ---------------------------------------------------------------------------
+# Tool registry
+#
+# Each runtime/R/tools/<tool>.R ends with register_tool(): the tool id, the
+# function that computes it, and `calls`, the package functions ("pkg::fn")
+# that compute its reported estimate. run_request() traces those functions
+# while the tool function runs and refuses the result if one was not called.
+
+TOOL_REGISTRY <- new.env(parent = emptyenv())
+
+register_tool <- function(id, fn, calls, script = NULL, replace = FALSE) {
+  stopifnot(is.character(id), length(id) == 1L, is.function(fn), is.character(calls), length(calls) >= 1L)
+  bad <- calls[!grepl("^[A-Za-z][A-Za-z0-9.]*::[A-Za-z.][A-Za-z0-9._]*$", calls)]
+  if (length(bad)) stop(sprintf("register_tool(%s): calls must be pkg::fn, got %s", id, paste(bad, collapse = ", ")))
+  if (!replace && exists(id, envir = TOOL_REGISTRY, inherits = FALSE)) {
+    stop(sprintf("register_tool(%s): the tool is already registered", id))
+  }
+  assign(id, list(id = id, fn = fn, calls = unique(calls), script = script), envir = TOOL_REGISTRY)
+  invisible(NULL)
+}
+
+registered_tool <- function(id) {
+  if (!exists(id, envir = TOOL_REGISTRY, inherits = FALSE)) {
+    stop_runtime("not_implemented", sprintf("No R implementation is registered for %s.", id))
+  }
+  get(id, envir = TOOL_REGISTRY, inherits = FALSE)
+}
+
+split_call <- function(call) list(pkg = sub("::.*$", "", call), fn = sub("^.*::", "", call))
+
+# Where to trace pkg::fn so that every call path is seen: the attached package
+# environment (unqualified calls after library(), which also updates the
+# namespace copy), or the namespace when the package is not attached
+# (pkg::fn calls). Tracing only the namespace misses unqualified calls.
+trace_where <- function(pkg) {
+  env_name <- paste0("package:", pkg)
+  if (env_name %in% search()) as.environment(env_name) else asNamespace(pkg)
+}
+
+# Run the tool function with its declared functions traced. The trace window
+# is the tool function only (preconditions run before it), and every traced
+# function is untraced on exit, also when the tool throws.
+call_traced <- function(entry, data, roles, args) {
+  seen <- new.env(parent = emptyenv())
+  traced <- character()
+  on.exit(for (call in traced) {
+    p <- split_call(call)
+    suppressMessages(untrace(p$fn, where = trace_where(p$pkg)))
+  }, add = TRUE)
+  for (call in entry$calls) {
+    p <- split_call(call)
+    loadNamespace(p$pkg)
+    assign(call, FALSE, envir = seen)
+    suppressMessages(invisible(trace(p$fn, where = trace_where(p$pkg), print = FALSE,
+                                     tracer = bquote(assign(.(call), TRUE, envir = .(seen))))))
+    traced <- c(traced, call)
+  }
+  out <- entry$fn(data, roles, args)
+  called <- vapply(entry$calls, function(call) get(call, envir = seen), logical(1))
+  list(out = out, called = called)
+}
+
+# What `run_tool.R --describe` prints: the runtime, and for each registered
+# tool its declared calls, the versions of the declaring packages and their
+# citation() text.
+describe_runtime <- function() {
+  ids <- sort(ls(TOOL_REGISTRY))
+  tools <- lapply(stats::setNames(ids, ids), function(id) {
+    calls <- get(id, envir = TOOL_REGISTRY)$calls
+    pkgs <- unique(vapply(calls, function(call) split_call(call)$pkg, character(1)))
+    pkgs <- stats::setNames(pkgs, pkgs)
+    list(
+      calls = I(calls),
+      packages = lapply(pkgs, function(p) as.character(utils::packageVersion(p))),
+      citations = lapply(pkgs, function(p) paste(format(utils::citation(p), style = "text"), collapse = "\n\n"))
+    )
+  })
+  list(
+    runtime = "r",
+    r_version = paste(R.version$major, R.version$minor, sep = "."),
+    lib_paths = I(.libPaths()),
+    collate = Sys.getlocale("LC_COLLATE"),
+    utf8 = isTRUE(l10n_info()[["UTF-8"]]),
+    tools = tools
+  )
+}
+
+loaded_namespace_versions <- function() {
+  ns <- sort(loadedNamespaces())
+  # Canonical R version form (3.8.6, as packageVersion() gives it), not the
+  # DESCRIPTION spelling (3.8-6).
+  lapply(stats::setNames(ns, ns), function(p) {
+    v <- getNamespaceVersion(p)
+    tryCatch(as.character(numeric_version(v)), error = function(e) as.character(v))
+  })
+}
 
 # ---------------------------------------------------------------------------
 # Cards
@@ -137,7 +234,7 @@ resolve_args <- function(card, args) {
 # Character/logical group-like columns become factors; logical events become 0/1.
 # Returns list(data, coerced): `coerced` lists each group-like column that was
 # converted (role, column, original type), so the response can warn about the
-# alphabetical reference level. The event coercion is lossless and not reported.
+# reference level (first in C byte order). The event coercion is lossless and not reported.
 coerce_columns <- function(data, roles) {
   coerced <- list()
   for (r in intersect(c("group", "exposure", "strata", "covariate"), names(roles))) {
@@ -156,11 +253,11 @@ coerce_columns <- function(data, roles) {
 
 # One warning per coerced column, naming its levels and the reference level.
 # Strata have no reference level. For exposure/group, a `reference` argument
-# overrides the alphabetical default (relevel_reference, rmst_difference).
+# overrides the default first level (relevel_reference, rmst_difference).
 coercion_warnings <- function(coerced, data, args) {
   vapply(coerced, function(cc) {
     lv <- levels(data[[cc$column]])
-    msg <- sprintf("%s '%s' was %s, not a factor, and was converted to one with levels in alphabetical order (%s)",
+    msg <- sprintf("%s '%s' was %s, not a factor, and was converted to one with levels in C (byte) order (%s)",
                    cc$role, cc$column, cc$from, paste(lv, collapse = ", "))
     if (cc$role %in% c("exposure", "group") && !is.null(args$reference)) {
       msg <- sprintf("%s; the reference level '%s' comes from the reference argument", msg, args$reference)
@@ -420,14 +517,6 @@ package_versions <- function(card) {
   )
 }
 
-tool_function <- function(card) {
-  fname <- paste0("run_", sub("^[^.]*\\.", "", card$id))
-  if (!exists(fname, mode = "function")) {
-    stop_runtime("not_implemented", sprintf("No R implementation for %s (%s).", card$id, fname))
-  }
-  get(fname, mode = "function")
-}
-
 run_request <- function(req, data, cards_dir = NULL) {
   resp <- list(status = "error", tool_id = req$tool_id, card_version = NULL,
                outputs = list(), warnings = list(), checks = list(),
@@ -453,7 +542,15 @@ run_request <- function(req, data, cards_dir = NULL) {
       }
       pre <- run_preconditions(card, roles, data, args)
       resp$checks <- pre$checks
-      out <- tool_function(card)(data, roles, args)
+      entry <- registered_tool(card$id)
+      traced <- call_traced(entry, data, roles, args)
+      if (!all(traced$called)) {
+        stop_runtime("implementation_mismatch", sprintf(
+          "%s declares %s, but the tool function did not call %s. The result was not returned.",
+          card$id, paste(entry$calls, collapse = ", "), paste(entry$calls[!traced$called], collapse = ", ")
+        ))
+      }
+      out <- traced$out
       if (!identical(as.integer(out$n_model), as.integer(resp$n_used))) {
         stop_runtime("row_count_mismatch", sprintf(
           "The model used %s rows but %d were passed after missing-value handling.",
@@ -462,7 +559,25 @@ run_request <- function(req, data, cards_dir = NULL) {
       }
       resp$status <- "ok"
       resp$outputs <- out$outputs
+      resp$implementation <- list(calls = as.list(entry$calls), verified = TRUE)
+      resp$loaded_namespaces <- loaded_namespace_versions()
       resp$warnings <- as.list(c(coercion_warnings(co$coerced, data, args), pre$warnings))
+      # The exported script, when the request says how the dataset was built.
+      if (!is.null(req$dataset$source) && !is.null(entry$script)) {
+        bound <- unique(unlist(roles))
+        ctx <- list(
+          run_id = req$run_id, lockfile_sha256 = req$lockfile_sha256, card = card, dataset = req$dataset,
+          roles = roles, args = args, na_action = req$na_action %||% "refuse",
+          levels = Filter(Negate(is.null), lapply(stats::setNames(bound, bound), function(col) {
+            if (is.factor(data[[col]])) levels(data[[col]])
+          })),
+          n_used = resp$n_used, n_dropped = resp$n_dropped, checks = pre$checks
+        )
+        resp$script <- tryCatch(render_script(entry, ctx), error = function(e) {
+          resp$warnings <<- c(resp$warnings, list(paste("No exported script:", conditionMessage(e))))
+          NULL
+        })
+      }
       resp
     }, statrails_stop = function(e) {
       resp$status <- e$status
@@ -482,6 +597,7 @@ run_request <- function(req, data, cards_dir = NULL) {
     }
   )
   if (length(r_warnings)) result$warnings <- c(result$warnings, as.list(paste("R warning:", r_warnings)))
+  result$lib_paths <- I(.libPaths())
   if (!is.null(card)) {
     result$versions <- package_versions(card)
     if (identical(result$status, "ok")) {

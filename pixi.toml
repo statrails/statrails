@@ -1,0 +1,39 @@
+# R runtime environment for StatRails tool runs.
+#
+# The Python app (server, worker) stays on venv/pip; pixi manages only the R
+# that executes tool scripts. R and survival are pinned exactly to the
+# versions the golden tests were computed with. Other R packages use ranges;
+# pixi.lock holds the exact builds.
+#
+# survRM2 is not on conda-forge. It is built from recipes/r-survrm2 with
+# rattler-build (`pixi run -e build build-addons`, output in channels/statrails,
+# not committed) and published by committing it to the statrails/conda-addons
+# repo, which GitHub Pages serves as a static channel (see that repo's README).
+# A hosted channel keeps pixi.lock portable: pixi records local channels by
+# absolute path.
+
+[workspace]
+name = "statrails-r"
+channels = ["conda-forge", "https://statrails.github.io/conda-addons"]
+platforms = ["win-64", "linux-64"]
+
+[dependencies]
+r-base = "==4.5.1"
+r-survival = "==3.8_6"
+r-survrm2 = "==1.0_5"
+r-arrow = ">=17"
+r-jsonlite = ">=1.8"
+r-yaml = ">=2.3"
+r-digest = ">=0.6"
+
+[feature.build.dependencies]
+rattler-build = "*"
+rattler-index = "*"
+
+[feature.build.tasks]
+# Re-index after building: a rebuild over an existing package can leave a
+# stale sha256 in the local repodata.json used for testing before publishing.
+build-addons = "rattler-build build --recipe recipes/r-survrm2/recipe.yaml --output-dir channels/statrails && rattler-index fs channels/statrails"
+
+[environments]
+build = { features = ["build"], no-default-feature = true }

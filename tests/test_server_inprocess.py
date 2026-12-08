@@ -10,6 +10,7 @@ import socket
 import time
 
 import uvicorn
+import websockets
 from mcp import Client
 
 from statrails.paths import TOOLKITS_DIR
@@ -28,10 +29,11 @@ def free_port() -> int:
 
 
 @contextlib.asynccontextmanager
-async def stack(tmp_path, prepared=None, cards_dir=TOOLKITS_DIR):
+async def stack(tmp_path, prepared=None, cards_dir=TOOLKITS_DIR, runtimes=None):
     """Start the server (and a worker if `prepared` is given); yield (client, server)."""
     port = free_port()
-    srv = StatRailsServer(token=TOKEN, log_path=tmp_path / "events.jsonl")
+    srv = StatRailsServer(token=TOKEN, log_path=tmp_path / "events.jsonl", runs_dir=tmp_path / "runs")
+    srv.test_port = port
     config = uvicorn.Config(srv.asgi_app(), host="127.0.0.1", port=port, log_level="warning")
     userver = uvicorn.Server(config)
     serve_task = asyncio.create_task(userver.serve())
@@ -39,7 +41,7 @@ async def stack(tmp_path, prepared=None, cards_dir=TOOLKITS_DIR):
         await asyncio.sleep(0.05)
     worker_task = None
     if prepared is not None:
-        worker = Worker(f"ws://127.0.0.1:{port}/worker", TOKEN, "test-worker", prepared, cards_dir)
+        worker = Worker(f"ws://127.0.0.1:{port}/worker", TOKEN, "test-worker", prepared, cards_dir, runtimes=runtimes)
         worker_task = asyncio.create_task(worker.serve_once())
         for _ in range(200):
             if srv.registry.workers:
@@ -115,6 +117,10 @@ def test_flow_with_worker(tmp_path, prepared):
     st = out["status"]
     assert [w["name"] for w in st["workers"]] == ["test-worker"]
     assert {d["id"] for d in st["datasets"]} == {"lung", "mgus2"}
+    # v0.2: a catalog (no column lists); describe_dataset has the columns.
+    lung = next(d for d in st["datasets"] if d["id"] == "lung")
+    assert "columns" not in lung and lung["role_columns"] == {"time": "time", "event": "event"}
+    assert lung["n_columns"] == 11
 
     # Verification #11, #12
     s = out["search"]
@@ -128,6 +134,7 @@ def test_flow_with_worker(tmp_path, prepared):
     assert km["status"] == "ok"
     assert {r["group"]: r["median"] for r in km["outputs"]} == {"Male": 270, "Female": 426}
     assert km["interpretation_guide"] and km["pitfalls"] and km["provenance_id"]
+    assert km["implementation"] == {"calls": ["survival::survfit"], "verified": True}
 
     # Verification #4, #5
     assert out["lr_refuse"]["status"] == "needs_decision"
@@ -169,3 +176,20 @@ def test_card_version_mismatch(tmp_path, prepared, cards_copy):
 
     r = asyncio.run(go())
     assert r["status"] == "error" and r["reason"] == "card_version_mismatch"
+
+
+def test_protocol_1_worker_is_refused(tmp_path):
+    """Verification #12: a protocol-1 hello is refused with a message naming protocol 2."""
+    async def go():
+        async with stack(tmp_path) as (_client, srv):
+            port = srv.test_port
+            async with websockets.connect(f"ws://127.0.0.1:{port}/worker") as ws:
+                await ws.send(json.dumps({"type": "hello", "protocol": 1, "token": TOKEN, "worker": "old",
+                                          "datasets": [], "cards": {}}))
+                reply = json.loads(await ws.recv())
+            return reply, dict(srv.registry.workers)
+
+    reply, workers = asyncio.run(go())
+    assert reply["type"] == "error"
+    assert "protocol 2" in reply["message"]
+    assert workers == {}

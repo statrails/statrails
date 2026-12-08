@@ -47,6 +47,31 @@ def _type_ok(role: str, col: dict) -> tuple[bool, str]:
     return True, ""
 
 
+ELIGIBLE_CAP = 20
+
+
+def eligible_columns(card: dict, metadata: dict, cap: int = ELIGIBLE_CAP) -> tuple[dict[str, list[str]], dict[str, int]]:
+    """Columns each of the card's roles can bind, by the rules validate_run applies.
+
+    Column roles (time, event, event_type) get the column the dataset marks
+    with that role. Analysis roles get the unmarked columns whose type
+    passes _type_ok (as search.available_roles, marked columns are not
+    offered for analysis roles). The level count is not a filter. Lists are
+    capped at `cap`; the second dict has the full counts.
+    """
+    roles = list(card["data_roles"].get("required") or []) + list(card["data_roles"].get("optional") or [])
+    cols = metadata["columns"]
+    eligible, counts = {}, {}
+    for role in roles:
+        if role in COLUMN_ROLES:
+            names = [c["name"] for c in cols if c.get("role") == role]
+        else:
+            names = [c["name"] for c in cols if not c.get("role") and _type_ok(role, c)[0]]
+        eligible[role] = names[:cap]
+        counts[role] = len(names)
+    return eligible, counts
+
+
 def validate_run(card: dict, metadata: dict, roles: dict | None, args: dict | None, na_action: str | None) -> dict[str, list[str]]:
     """Return normalized roles, or raise ValidationError listing every problem."""
     errors: list[str] = []  # role / column problems

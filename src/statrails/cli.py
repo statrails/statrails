@@ -34,14 +34,25 @@ def _worker_connect(args: argparse.Namespace) -> int:
     from statrails.worker.client import Worker
     from statrails.worker.datasets import prepare_all
 
+    from statrails.worker.runtimes import default_runtimes
+
     token = args.token or os.environ.get("STATRAILS_TOKEN") or DEFAULT_TOKEN
     cards = worker_cards_dir(args.cards)
+    try:
+        runtimes = default_runtimes()
+        for rt in runtimes.values():
+            d = rt.describe()
+            where = f"pixi env '{d['env_name']}'" if d["managed"] else f"{d['rscript']} (unmanaged)"
+            print(f"Runtime {d['name']}: R {d['r_version']} from {where}", flush=True)
+    except RuntimeError as e:
+        print(f"Cannot start the R runtime: {e}", file=sys.stderr)
+        return 2
     print(f"Preparing datasets from {args.datasets or 'the default datasets.yaml'} ...", flush=True)
     datasets = prepare_all(args.datasets, refresh=args.refresh)
     for ds in datasets.values():
         print(f"  {ds.id}: {ds.metadata['n_rows']} rows, {ds.metadata['hash'][:19]}...", flush=True)
     print(f"Cards: {cards}", flush=True)
-    worker = Worker(args.server, token, args.name, datasets, cards, job_timeout=args.job_timeout)
+    worker = Worker(args.server, token, args.name, datasets, cards, job_timeout=args.job_timeout, runtimes=runtimes)
     try:
         asyncio.run(worker.run_forever())
     except PermissionError:

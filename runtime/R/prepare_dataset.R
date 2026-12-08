@@ -12,8 +12,17 @@
 # serialization of the prepared data (read back from the parquet file, so the
 # hash covers exactly what the tools see and does not depend on parquet bytes).
 
+# Same collation as run_tool.R: C (byte) order on every platform.
+invisible(Sys.setlocale("LC_COLLATE", "C"))
+
 suppressPackageStartupMessages({
   library(jsonlite)
+})
+
+local({
+  file_arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
+  here <- if (length(file_arg)) dirname(normalizePath(sub("^--file=", "", file_arg[1]))) else getwd()
+  sys.source(file.path(here, "canonical.R"), envir = globalenv())  # column_type, canonical_text, dataset_hash
 })
 
 fail <- function(msg) {
@@ -40,30 +49,19 @@ check_role_contracts <- function(data, roles) {
   }
 }
 
-column_type <- function(x) {
-  if (is.factor(x)) "factor"
-  else if (is.integer(x)) "integer"
-  else if (is.numeric(x)) "numeric"
-  else if (is.logical(x)) "logical"
-  else "character"
-}
+MAX_LISTED_LEVELS <- 50
 
-canonical_text <- function(data) {
-  cols <- lapply(names(data), function(name) {
-    x <- data[[name]]
-    type <- column_type(x)
-    header <- paste(name, type, if (is.factor(x)) paste(levels(x), collapse = "|") else "", sep = "\t")
-    vals <- if (is.factor(x) || is.character(x)) {
-      as.character(x)
-    } else if (is.numeric(x) && !is.integer(x)) {
-      sprintf("%.17g", x)
-    } else {
-      as.character(x)
-    }
-    vals[is.na(x)] <- "NA"
-    paste(c(header, vals), collapse = "\n")
-  })
-  paste(c(sprintf("rows\t%d", nrow(data)), unlist(cols)), collapse = "\n")
+# Column labels: the spec's `labels:` map, else a "label" attribute (as set
+# by haven or Hmisc). Returns a named list (name -> label) of labelled columns.
+column_labels <- function(data, spec_labels) {
+  unknown <- setdiff(names(spec_labels), names(data))
+  if (length(unknown)) fail(sprintf("labels: no column named %s", paste(unknown, collapse = ", ")))
+  out <- list()
+  for (name in names(data)) {
+    label <- spec_labels[[name]] %||% attr(data[[name]], "label", exact = TRUE)
+    if (is.character(label) && length(label) == 1 && !is.na(label) && nzchar(label)) out[[name]] <- enc2utf8(label)
+  }
+  out
 }
 
 main <- function() {
@@ -72,6 +70,7 @@ main <- function() {
   for (name in names(spec$derive)) {
     data[[name]] <- eval(parse(text = spec$derive[[name]]), envir = data, enclos = baseenv())
   }
+  labels <- column_labels(data, spec$labels)  # before the attributes are stripped
   for (name in names(data)) attributes(data[[name]])[setdiff(names(attributes(data[[name]])), c("levels", "class"))] <- NULL
   roles <- spec$column_roles %||% list()
   check_role_contracts(data, roles)
@@ -85,8 +84,12 @@ main <- function() {
   columns <- lapply(names(data), function(name) {
     x <- data[[name]]
     col <- list(name = name, type = column_type(x), role = unname(role_of[name]) %||% NULL,
-                n_missing = sum(is.na(x)))
-    if (is.factor(x)) col$levels <- as.list(levels(x))
+                label = labels[[name]], n_missing = sum(is.na(x)))
+    if (is.factor(x)) {
+      # The level cap only limits what metadata lists; it never limits bindings.
+      col$n_levels <- nlevels(x)
+      if (nlevels(x) <= MAX_LISTED_LEVELS) col$levels <- as.list(levels(x)) else col$levels_truncated <- TRUE
+    }
     if (is.numeric(x)) col$integer_valued <- all(is.na(x) | x == round(x))
     col
   })
@@ -95,7 +98,7 @@ main <- function() {
     description = spec$description %||% "",
     source = spec$source,
     n_rows = nrow(data),
-    hash = paste0("sha256:", digest::digest(canonical_text(data), algo = "sha256", serialize = FALSE)),
+    hash = dataset_hash(data),
     columns = columns,
     prepared_with = list(R = paste(R.version$major, R.version$minor, sep = "."),
                          arrow = as.character(utils::packageVersion("arrow")))

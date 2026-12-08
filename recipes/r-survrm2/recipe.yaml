@@ -1,0 +1,65 @@
+# survRM2 (CRAN) as a noarch conda package for the local channel.
+# Pure R (NeedsCompilation: no), so one build serves win-64 and linux-64.
+#
+# Build with: pixi run build-addons
+#
+# The package is installed into $PREFIX/lib/R/library. R is a *build*
+# requirement only, so the host prefix has no Windows "Lib" directory and the
+# recorded paths are lowercase "lib/R/library/...", which is where conda R
+# looks on Linux and (case-insensitively) on Windows.
+
+context:
+  cran_version: "1.0-5"
+  version: "1.0_5"
+
+package:
+  name: r-survrm2
+  version: ${{ version }}
+
+source:
+  url:
+    - https://cran.r-project.org/src/contrib/survRM2_${{ cran_version }}.tar.gz
+    - https://cran.r-project.org/src/contrib/Archive/survRM2/survRM2_${{ cran_version }}.tar.gz
+  sha256: 7ab3c49798179ef394178f9f7d73bf09c2567c0adf726064da6fe3ac062a6a9a
+
+build:
+  number: 0
+  noarch: generic
+  script:
+    env:
+      # Keep the build independent of the builder's own R setup.
+      R_PROFILE_USER: nonexistent-statrails-profile
+      R_ENVIRON_USER: nonexistent-statrails-environ
+      R_LIBS_USER: nonexistent-statrails-library
+    content:
+      - if: win
+        then:
+          - if not exist "%PREFIX%\lib\R\library" mkdir "%PREFIX%\lib\R\library"
+          - '"%BUILD_PREFIX%\Lib\R\bin\x64\Rcmd.exe" INSTALL --no-multiarch --library="%PREFIX%\lib\R\library" .'
+        else:
+          - mkdir -p "$PREFIX/lib/R/library"
+          - '"$BUILD_PREFIX/bin/R" CMD INSTALL --library="$PREFIX/lib/R/library" .'
+
+requirements:
+  build:
+    - r-base ==4.5.1
+    - r-survival ==3.8_6
+  run:
+    - r-base >=4.5
+    - r-survival
+
+tests:
+  - script:
+      - if: win
+        then:
+          - '"%PREFIX%\Lib\R\bin\x64\Rscript.exe" -e "library(survRM2); stopifnot(packageVersion(''survRM2'') == ''1.0.5'')"'
+        else:
+          - Rscript -e "library(survRM2); stopifnot(packageVersion('survRM2') == '1.0.5')"
+    requirements:
+      run:
+        - r-base ==4.5.1
+
+about:
+  homepage: https://CRAN.R-project.org/package=survRM2
+  license: GPL-2.0-only
+  summary: Comparing Restricted Mean Survival Time

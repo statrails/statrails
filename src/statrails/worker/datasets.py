@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import json
-import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
 
-from statrails.paths import RUNTIME_R_DIR, rscript_cmd, statrails_home
+from statrails.paths import statrails_home
+from statrails.worker.runtimes import r_runtime
 
 DEFAULT_CONFIG = Path(__file__).with_name("datasets.yaml")
 
@@ -19,6 +19,13 @@ class PreparedDataset:
     id: str
     data_path: Path
     metadata: dict
+    # How the data was built (source, derive, labels); exported scripts repeat it.
+    spec: dict = field(default_factory=dict)
+
+    def job_dataset(self) -> dict:
+        """The dataset part of an R request."""
+        return {"id": self.id, "hash": self.metadata.get("hash"), "source": self.spec.get("source"),
+                "derive": self.spec.get("derive") or {}, "labels": self.spec.get("labels") or {}}
 
 
 def load_config(path: Path | None = None) -> dict[str, dict]:
@@ -37,6 +44,7 @@ def _spec(ds_id: str, entry: dict, out_dir: Path) -> dict:
         "description": (entry.get("description") or "").strip(),
         "source": entry["source"],
         "derive": entry.get("derive") or {},
+        "labels": entry.get("labels") or {},
         "column_roles": entry.get("column_roles") or {},
         "out_dir": str(out_dir),
     }
@@ -54,20 +62,14 @@ def prepare_dataset(ds_id: str, entry: dict, cache_dir: Path | None = None, refr
         and data_file.exists()
         and json.loads(spec_file.read_text(encoding="utf-8")) == spec
     ):
-        return PreparedDataset(ds_id, data_file, json.loads(meta_file.read_text(encoding="utf-8")))
+        return PreparedDataset(ds_id, data_file, json.loads(meta_file.read_text(encoding="utf-8")), spec)
 
-    proc = subprocess.run(
-        [*rscript_cmd(), str(RUNTIME_R_DIR / "prepare_dataset.R")],
-        input=json.dumps(spec),
-        capture_output=True,
-        text=True,
-        timeout=300,
-    )
+    proc = r_runtime().prepare(spec)
     if proc.returncode != 0:
         raise RuntimeError(f"Preparing dataset '{ds_id}' failed:\n{proc.stdout}\n{proc.stderr}")
     metadata = json.loads(meta_file.read_text(encoding="utf-8"))
     spec_file.write_text(json.dumps(spec, indent=2), encoding="utf-8")
-    return PreparedDataset(ds_id, data_file, metadata)
+    return PreparedDataset(ds_id, data_file, metadata, spec)
 
 
 def prepare_all(config_path: Path | None = None, cache_dir: Path | None = None, refresh: bool = False) -> dict[str, PreparedDataset]:

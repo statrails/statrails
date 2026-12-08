@@ -1,7 +1,8 @@
 """Worker WebSocket client.
 
-Protocol (JSON text frames):
-  worker -> server  {"type": "hello", "token", "worker", "datasets": [metadata], "cards": {tool_id: version}}
+Protocol 2 (JSON text frames):
+  worker -> server  {"type": "hello", "protocol": 2, "token", "worker", "datasets": [metadata],
+                     "cards": {tool_id: version}, "runtimes": {name: describe()}}
   server -> worker  {"type": "welcome"} | {"type": "error", "message"} (then close)
   server -> worker  {"type": "job", "job_id", "tool_id", "card_version", "dataset_id", "roles", "args", "na_action"}
   worker -> server  {"type": "result", "job_id", "response": {...}, "timing": {...}}
@@ -20,12 +21,14 @@ from pathlib import Path
 
 import websockets
 
-from statrails.paths import RUNTIME_R_DIR, load_cards, rscript_cmd
+from statrails.paths import load_cards
 from statrails.worker.datasets import PreparedDataset
+from statrails.worker.runtimes import Runtime, default_runtimes
+from statrails.worker.runtimes.r import error_response as _error
 
 log = logging.getLogger("statrails.worker")
 
-PROTOCOL_VERSION = 1
+PROTOCOL_VERSION = 2
 
 
 class Worker:
@@ -37,6 +40,7 @@ class Worker:
         datasets: dict[str, PreparedDataset],
         cards_dir: Path,
         job_timeout: float = 100.0,
+        runtimes: dict[str, Runtime] | None = None,
     ):
         self.server_url = server_url
         self.token = token
@@ -45,6 +49,7 @@ class Worker:
         self.cards_dir = Path(cards_dir)
         self.job_timeout = job_timeout
         self.cards = load_cards(self.cards_dir)
+        self.runtimes = default_runtimes() if runtimes is None else runtimes
 
     # ------------------------------------------------------------ messages
 
@@ -56,6 +61,7 @@ class Worker:
             "worker": self.name,
             "datasets": [d.metadata for d in self.datasets.values()],
             "cards": {tool_id: card["version"] for tool_id, card in self.cards.items()},
+            "runtimes": {name: rt.describe() for name, rt in self.runtimes.items()},
         }
 
     async def run_job(self, job: dict) -> dict:
@@ -82,6 +88,14 @@ class Worker:
                 f"worker has {card['version']} (cards: {self.cards_dir}). Update the worker's cards "
                 "or restart it against the same toolkits/ as the server.",
             )
+        runtime_name = card.get("runtime", "r")
+        runtime = self.runtimes.get(runtime_name)
+        if runtime is None:
+            return _error(
+                "unsupported_runtime",
+                f"Card {tool_id} needs the '{runtime_name}' runtime, which this worker does not have "
+                f"(it has: {', '.join(sorted(self.runtimes)) or 'none'}).",
+            )
         ds = self.datasets.get(job.get("dataset_id"))
         if ds is None:
             return _error("unknown_dataset", f"The worker does not serve dataset '{job.get('dataset_id')}'.")
@@ -93,8 +107,11 @@ class Worker:
             "na_action": job.get("na_action") or "refuse",
             "data_path": str(ds.data_path),
             "cards_dir": str(self.cards_dir),
+            "dataset": ds.job_dataset(),
+            "run_id": job.get("run_id"),
+            "lockfile_sha256": (runtime.describe() or {}).get("lockfile_sha256"),
         }
-        return await run_r_tool(request, self.job_timeout)
+        return await runtime.run(request, self.job_timeout)
 
     # ----------------------------------------------------------- connection
 
@@ -137,34 +154,3 @@ class Worker:
             await asyncio.sleep(backoff)
             backoff = min(backoff * 2, max_backoff)
 
-
-def _error(reason: str, message: str) -> dict:
-    return {"status": "error", "reason": reason, "message": message, "outputs": [], "warnings": []}
-
-
-async def run_r_tool(request: dict, timeout: float) -> dict:
-    """Run runtime/R/run_tool.R with the request on stdin; parse the JSON on stdout."""
-    started = time.perf_counter()
-    proc = await asyncio.create_subprocess_exec(
-        *rscript_cmd(),
-        str(RUNTIME_R_DIR / "run_tool.R"),
-        stdin=asyncio.subprocess.PIPE,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-    )
-    try:
-        stdout, stderr = await asyncio.wait_for(proc.communicate(json.dumps(request).encode()), timeout)
-    except asyncio.TimeoutError:
-        proc.kill()
-        await proc.wait()
-        return _error("timeout", f"R did not finish within {timeout:.0f} s.")
-    text = stdout.decode("utf-8", errors="replace").strip()
-    try:
-        response = json.loads(text.splitlines()[-1]) if text else None
-    except json.JSONDecodeError:
-        response = None
-    if not isinstance(response, dict):
-        tail = stderr.decode("utf-8", errors="replace")[-2000:]
-        return _error("r_failed", f"R exited with code {proc.returncode} without a JSON response. stderr:\n{tail}")
-    response.setdefault("timing", {})["r_seconds"] = round(time.perf_counter() - started, 3)
-    return response

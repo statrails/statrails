@@ -1,6 +1,7 @@
 # StatRails R entrypoint.
 #
 # CLI:  Rscript runtime/R/run_tool.R < request.json > response.json
+#       Rscript runtime/R/run_tool.R --describe    (runtime + tool declarations)
 #
 # Request JSON: {tool_id, roles, args, na_action, data_path, cards_dir?}
 # `data_path` is a parquet file prepared by prepare_dataset.R. The response is
@@ -8,6 +9,10 @@
 #
 # When sourced (e.g. by tests/run_golden.R), only the functions are defined;
 # callers use run_request_json(req_json, data).
+
+# Factor levels created from text (and so reference levels) follow the
+# collation order; fix it to C (byte) order on every platform.
+invisible(Sys.setlocale("LC_COLLATE", "C"))
 
 if (!exists("STATRAILS_RUNTIME_DIR")) {
   local({
@@ -18,6 +23,7 @@ if (!exists("STATRAILS_RUNTIME_DIR")) {
 }
 
 source(file.path(STATRAILS_RUNTIME_DIR, "common.R"))
+source(file.path(STATRAILS_RUNTIME_DIR, "script.R"))
 for (f in sort(list.files(file.path(STATRAILS_RUNTIME_DIR, "tools"), pattern = "\\.R$", full.names = TRUE))) {
   source(f)
 }
@@ -30,6 +36,10 @@ read_dataset <- function(path) {
 }
 
 main <- function() {
+  if ("--describe" %in% commandArgs(trailingOnly = TRUE)) {
+    cat(to_json(describe_runtime()), "\n", sep = "")
+    return(invisible())
+  }
   input <- paste(readLines(file("stdin"), warn = FALSE), collapse = "\n")
   resp <- tryCatch({
     req <- jsonlite::fromJSON(input, simplifyVector = FALSE)

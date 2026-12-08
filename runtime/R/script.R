@@ -1,0 +1,153 @@
+# Exported (L2) scripts: a standalone R script per ok run that recomputes the
+# result from the source data with the pinned packages only. It never sources
+# StatRails code and needs no repository files.
+#
+# render_script(entry, ctx) builds the shared parts, in this order:
+#   header -> collation (backup) -> library() -> version guard -> source data
+#   and derive steps -> inlined canonical_text() + hash check -> inlined
+#   coerce_columns() -> bound columns with explicit factor levels -> missing
+#   values, droplevels -> preconditions (as comments) -> the tool's own lines
+#   (entry$script(ctx), which must create `result`) -> print(result) ->
+#   sessionInfo() and .libPaths().
+# Each tool file defines script_<tool>(ctx) and registers it with
+# register_tool(..., script = script_<tool>). tests/test_export_scripts.py
+# checks every golden test's script against the run's outputs.
+
+# An R literal that evaluates back to exactly `x`.
+script_lit <- function(x) {
+  if (is.null(x)) return("NULL")
+  s <- paste(deparse(x), collapse = " ")
+  if (!identical(eval(parse(text = s), envir = baseenv()), x)) {
+    s <- paste(deparse(x, control = c("keepNA", "keepInteger", "niceNames", "showAttributes", "digits17")),
+               collapse = " ")
+  }
+  s
+}
+
+script_formula <- function(lhs, rhs) {
+  paste(lhs, "~", if (length(rhs)) paste(rhs, collapse = " + ") else "1")
+}
+
+# Replace {{name}} placeholders in a template.
+script_fill <- function(template, values) {
+  for (name in names(values)) template <- gsub(paste0("{{", name, "}}"), values[[name]], template, fixed = TRUE)
+  if (grepl("{{", template, fixed = TRUE)) stop("script template has an unfilled placeholder: ", template)
+  sub("^\n", "", template)
+}
+
+# Definitions of runtime helper functions, for inlining into a script.
+script_helpers <- function(names) {
+  unlist(lapply(names, function(name) {
+    lines <- deparse(get(name, mode = "function"))
+    lhs <- if (make.names(name) == name) name else paste0("`", name, "`")
+    c(paste(lhs, "<-", lines[1]), lines[-1])
+  }))
+}
+
+# Lines that relevel an exposure/group factor the way relevel_reference() does.
+script_relevel <- function(ctx, col, reference) {
+  if (is.null(col) || is.null(ctx$levels[[col]])) return(character())
+  c(sprintf("data[[%s]] <- droplevels(data[[%s]])", script_lit(col), script_lit(col)),
+    if (!is.null(reference)) {
+      sprintf("data[[%s]] <- stats::relevel(data[[%s]], ref = %s)", script_lit(col), script_lit(col), script_lit(reference))
+    })
+}
+
+script_section <- function(title) {
+  paste0("\n# ---- ", title, " ", strrep("-", max(3, 72 - nchar(title))))
+}
+
+render_script <- function(entry, ctx) {
+  tool <- entry$script(ctx)
+  pkgs <- unique(c("survival", vapply(entry$calls, function(call) split_call(call)$pkg, character(1)), "digest"))
+  pins <- c(R = paste(R.version$major, R.version$minor, sep = "."),
+            vapply(pkgs, function(p) as.character(utils::packageVersion(p)), character(1)))
+  ds <- ctx$dataset
+  cols <- unique(unlist(ctx$roles))
+  canonical <- readLines(file.path(STATRAILS_RUNTIME_DIR, "canonical.R"), encoding = "UTF-8", warn = FALSE)
+
+  derive <- vapply(names(ds$derive %||% list()), function(name) {
+    sprintf("data[[%s]] <- eval(quote(%s), envir = data, enclos = baseenv())", script_lit(name), ds$derive[[name]])
+  }, character(1))
+
+  factor_lines <- vapply(names(ctx$levels), function(col) {
+    sprintf("data[[%s]] <- factor(data[[%s]], levels = %s)", script_lit(col), script_lit(col), script_lit(ctx$levels[[col]]))
+  }, character(1))
+  droplevel_lines <- unlist(lapply(c("group", "exposure", "strata"), function(r) {
+    vapply(Filter(function(col) !is.null(ctx$levels[[col]]), ctx$roles[[r]] %||% character()), function(col) {
+      sprintf("data[[%s]] <- droplevels(data[[%s]])", script_lit(col), script_lit(col))
+    }, character(1))
+  }))
+  na_lines <- if (identical(ctx$na_action, "complete_case")) {
+    c("# na_action = complete_case: drop rows with a missing value in a bound column.",
+      "data <- data[stats::complete.cases(data), , drop = FALSE]")
+  } else {
+    c("# na_action = refuse: the run found no missing values in the bound columns.",
+      'if (anyNA(data)) stop("The bound columns have missing values; the run had none.")')
+  }
+  check_lines <- vapply(ctx$checks, function(ch) {
+    detail <- if (!is.null(ch$detail) && nzchar(ch$detail)) paste0(" (", ch$detail, ")") else ""
+    sprintf("#   %s: %s%s", ch$check, ch$status, detail)
+  }, character(1))
+
+  lines <- c(
+    "# StatRails exported run: recomputes one result from the source data.",
+    sprintf("# run:       %s", ctx$run_id %||% "(not recorded)"),
+    sprintf("# tool:      %s (card %s)", ctx$card$id, ctx$card$version),
+    sprintf("# dataset:   %s (%s)", ds$id %||% "", ds$hash),
+    sprintf("# pixi.lock: %s", ctx$lockfile_sha256 %||% "(R was not run from a pixi environment)"),
+    "# Run with:  pixi run Rscript script.R",
+    "# Needs only the R packages loaded below, at the versions pinned in the version",
+    "# guard. It does not use StatRails.",
+    "",
+    '# Factor levels are written out below; C collation is only a backup.',
+    'invisible(Sys.setlocale("LC_COLLATE", "C"))',
+    "",
+    sprintf("suppressPackageStartupMessages(library(%s))", pkgs),
+    script_section("version guard: stop if R or a package differs from the run"),
+    sprintf("pins <- %s", script_lit(pins)),
+    "local({",
+    '  got <- c(R = paste(R.version$major, R.version$minor, sep = "."),',
+    '           vapply(names(pins)[-1], function(p) as.character(utils::packageVersion(p)), character(1)))',
+    "  bad <- names(pins)[got[names(pins)] != pins]",
+    "  if (length(bad)) {",
+    '    stop("Version mismatch with the run: ",',
+    '         paste(sprintf("%s %s (the run used %s)", bad, got[bad], pins[bad]), collapse = "; "), call. = FALSE)',
+    "  }",
+    "})",
+    script_section("source data and derive steps (as the worker prepared it)"),
+    sprintf("data <- as.data.frame(%s)", ds$source),
+    unname(derive),
+    "for (name in names(data)) {",
+    '  attributes(data[[name]])[setdiff(names(attributes(data[[name]])), c("levels", "class"))] <- NULL',
+    "}",
+    script_section("hash check: the data must be the data the run used"),
+    canonical,
+    sprintf("if (!identical(dataset_hash(data), %s)) {", script_lit(ds$hash)),
+    sprintf('  stop("Data hash mismatch: got ", dataset_hash(data), ", the run used %s. ",', ds$hash),
+    '       "The source data or a derive step differs from the run.", call. = FALSE)',
+    "}",
+    script_section("bound columns"),
+    script_helpers("coerce_columns"),
+    sprintf("roles <- %s", script_lit(ctx$roles)),
+    "data <- coerce_columns(data, roles)$data",
+    sprintf("data <- data[%s]", script_lit(cols)),
+    if (length(factor_lines)) "# Factor levels in the order the run used (the first is the reference unless releveled below).",
+    unname(factor_lines),
+    script_section("missing values"),
+    na_lines,
+    unname(droplevel_lines),
+    sprintf("stopifnot(nrow(data) == %dL)  # n_used in the run (%d dropped)", as.integer(ctx$n_used), as.integer(ctx$n_dropped %||% 0L)),
+    script_section("preconditions (checked by the run)"),
+    if (length(check_lines)) unname(check_lines) else "#   (none)",
+    script_section("analysis"),
+    if (length(tool$helpers)) script_helpers(tool$helpers),
+    tool$code,
+    "",
+    "print(result)",
+    script_section("environment"),
+    "print(sessionInfo())",
+    "print(.libPaths())"
+  )
+  paste(c(lines, ""), collapse = "\n")
+}
