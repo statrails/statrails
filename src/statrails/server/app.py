@@ -21,11 +21,11 @@ from starlette.websockets import WebSocket, WebSocketDisconnect
 
 from statrails import __version__
 from statrails.paths import TOOLKITS_DIR, card_sha256s, load_cards
-from statrails.search import BM25Search, filter_reasons, signature_from_metadata
+from statrails.search import BM25, BM25Search, filter_reasons, signature_from_metadata, tokenize
 from statrails.server.eventlog import EventLog
 from statrails.server.registry import JOB_TIMEOUT, Registry, WorkerConn
 from statrails.server.runs import RunStore, build_audit_card
-from statrails.server.validation import ValidationError, validate_run
+from statrails.server.validation import ValidationError, eligible_columns, validate_run
 
 log = logging.getLogger("statrails.server")
 
@@ -43,11 +43,16 @@ StatRails runs validated statistical tools on datasets that stay on the user's m
 You never see rows; you see column metadata and tool outputs.
 
 Flow:
-1. check_status: which datasets are available and their columns (types, levels,
-   column roles such as time/event/event_type, missing counts).
+1. check_status: the catalog of available datasets (description, rows, number of
+   columns, and the columns marked time/event/event_type). It lists no other columns.
 2. search_tools(query, dataset_id): find candidate tools for the question. Read
-   when_to_use / when_not_to_use, the estimand and the required data roles.
-   Tools that can't run on the dataset are listed under filtered_out with a reason.
+   when_to_use / when_not_to_use, the estimand and the required data roles; each
+   result's eligible_columns lists the columns each role can bind. Tools that can't
+   run on the dataset are listed under filtered_out with a reason.
+   To find a column the user names in their own words, call
+   describe_dataset(dataset_id, query="...") (searches column names and labels), or
+   describe_dataset(dataset_id, columns=[...]) for exact names. It gives each
+   column's label, type, levels and missing count.
 3. run_tool(tool_id, dataset_id, roles, args): bind roles to column names, e.g.
    {"time": "time", "event": "event", "group": "sex"}. Column roles (time, event,
    event_type) must use the columns the dataset marks with that role.
@@ -91,17 +96,24 @@ def _card_summary(card: dict, score: float | None = None) -> dict:
 
 
 def _dataset_summary(worker: str, meta: dict) -> dict:
+    """check_status catalog entry: no column list (describe_dataset has those)."""
     return {
         "id": meta["id"],
         "worker": worker,
         "description": meta.get("description", ""),
         "n_rows": meta.get("n_rows"),
+        "n_columns": len(meta["columns"]),
         "hash": meta.get("hash"),
-        "columns": [
-            {k: c.get(k) for k in ("name", "type", "role", "levels", "n_missing", "integer_valued") if c.get(k) is not None}
-            for c in meta["columns"]
-        ],
+        "role_columns": {c["role"]: c["name"] for c in meta["columns"] if c.get("role")},
     }
+
+
+COLUMN_FIELDS = ("name", "label", "type", "role", "n_levels", "levels", "levels_truncated", "n_missing", "integer_valued")
+DESCRIBE_ALL_MAX = 50  # describe_dataset lists every column up to this many
+
+
+def _column_summary(col: dict) -> dict:
+    return {k: col.get(k) for k in COLUMN_FIELDS if col.get(k) is not None}
 
 
 class StatRailsServer:
@@ -132,15 +144,27 @@ class StatRailsServer:
 
         @mcp.tool()
         async def check_status() -> dict:
-            """Show connected workers and the datasets they serve (column names, types, levels,
-            column roles, missing counts). Call this first."""
+            """Show connected workers and the catalog of datasets they serve (description, rows,
+            number of columns, hash, and the time/event/event_type columns). Call this first; use
+            describe_dataset for a dataset's columns."""
             return self.check_status()
+
+        @mcp.tool()
+        async def describe_dataset(dataset_id: str, query: str | None = None, columns: list[str] | None = None,
+                                   k: int = 20) -> dict:
+            """Describe a dataset's columns: name, label, type, column role, levels, missing
+            counts. With no filter it lists every column of a dataset with up to 50 columns
+            (only the role columns for larger ones). `query` searches column names and labels
+            (e.g. "hemoglobin", "time to progression") and returns the best k; `columns` looks
+            up exact column names."""
+            return self.describe_dataset(dataset_id, query, columns, k)
 
         @mcp.tool()
         async def search_tools(query: str, dataset_id: str, k: int = 5, user_question: str | None = None) -> dict:
             """Search the validated tools for an analysis question on a dataset. Returns the top-k
-            tool cards that can run on the dataset (with estimand, data roles, arguments, when to
-            use and when not to use) and the tools filtered out because the dataset can't supply
+            tool cards that can run on the dataset (with estimand, data roles, the columns each
+            role can bind, arguments, when to use and when not to use) and the tools filtered out
+            because the dataset can't supply
             their data roles. `query` is a short analysis description; pass the user's own words
             as `user_question` when they differ."""
             return self.search_tools(query, dataset_id, k, user_question)
@@ -195,10 +219,44 @@ class StatRailsServer:
         if not workers:
             next_steps = f"No worker is connected, so no datasets are available. {WORKER_HINT}"
         else:
-            next_steps = "Call search_tools(query, dataset_id) with the analysis question, then run_tool."
+            next_steps = ("Call search_tools(query, dataset_id) with the analysis question, then run_tool. "
+                          "Use describe_dataset(dataset_id, query=...) to find columns.")
         self.events.append({"mcp_tool": "check_status", "status": "ok", "n_workers": len(workers),
                             "datasets": [d["id"] for d in datasets]})
         return {"workers": workers, "datasets": datasets, "n_tools": len(self.cards), "next_steps": next_steps}
+
+    def describe_dataset(self, dataset_id: str, query: str | None = None, columns: list[str] | None = None,
+                         k: int = 20) -> dict:
+        event = {"mcp_tool": "describe_dataset", "dataset_id": dataset_id, "query": query, "columns": columns, "k": k}
+        found = self._dataset_or_error(dataset_id)
+        if isinstance(found, dict):
+            self.events.append({**event, "status": "error", "reason": found["reason"]})
+            return found
+        _, meta = found
+        cols = meta["columns"]
+        by_name = {c["name"]: c for c in cols}
+        out = {"status": "ok", "dataset_id": dataset_id, "n_columns": len(cols)}
+        if columns:
+            out["columns"] = [_column_summary(by_name[n]) for n in columns if n in by_name]
+            out["unknown"] = [n for n in columns if n not in by_name]
+        elif query:
+            docs = {c["name"]: tokenize(f"{c['name']} {c.get('label') or ''}") for c in cols}
+            bm25, q = BM25(docs), tokenize(query)
+            scored = sorted(((bm25.score(q, n), i, n) for i, n in enumerate(docs)), key=lambda x: (-x[0], x[1]))
+            hits = [(s, n) for s, _, n in scored if s > 0][: max(1, int(k))]
+            out["columns"] = [{**_column_summary(by_name[n]), "score": round(s, 4)} for s, n in hits]
+            if not hits:
+                out["message"] = f"No column name or label matches '{query}'. Try other words, or `columns` with exact names."
+        elif len(cols) <= DESCRIBE_ALL_MAX:
+            out["columns"] = [_column_summary(c) for c in cols]
+        else:
+            out["columns"] = [_column_summary(c) for c in cols if c.get("role")]
+            out["message"] = (
+                f"{dataset_id} has {len(cols)} columns; only the role columns are listed. Pass `query` "
+                "(words from a column name or label) or `columns` (exact names) to see others."
+            )
+        self.events.append({**event, "status": "ok", "returned": [c["name"] for c in out["columns"]]})
+        return out
 
     def _dataset_or_error(self, dataset_id: str) -> tuple[WorkerConn, dict] | dict:
         found = self.registry.dataset(dataset_id)
@@ -219,6 +277,13 @@ class StatRailsServer:
             f"Available: {', '.join(available) or 'none'}. Call check_status for details.",
         }
 
+    @staticmethod
+    def _search_result(card: dict, score: float, meta: dict) -> dict:
+        out = _card_summary(card, score)
+        out["eligible_columns"], counts = eligible_columns(card, meta)
+        out["n_eligible"] = counts
+        return out
+
     def search_tools(self, query: str, dataset_id: str, k: int = 5, user_question: str | None = None) -> dict:
         event = {"mcp_tool": "search_tools", "query": query, "dataset_id": dataset_id, "k": k,
                  "user_question": user_question}
@@ -234,7 +299,7 @@ class StatRailsServer:
             "status": "ok",
             "dataset_id": dataset_id,
             "query": query,
-            "results": [_card_summary(self.cards[t], s) for t, s in ranked],
+            "results": [self._search_result(self.cards[t], s, meta) for t, s in ranked],
             "filtered_out": [{"id": t, "title": self.cards[t]["title"], "reason": r} for t, r in sorted(reasons.items())],
             "next_steps": "Pick the tool whose estimand matches the question, then call run_tool with roles bound to column names.",
         }

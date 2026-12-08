@@ -89,6 +89,41 @@ The roles below are a first proposal:
 | `covariate` | Adjustment variable(s) | numeric or factor |
 | `subject_id` | Unit of analysis | unique per row for single-record survival data |
 
+## Dataset metadata v2 (pending Tucker's review)
+
+> **Status: pending review by Tucker** (data onboarding owns this contract).
+> Added in v0.2 so that datasets with hundreds of columns stay usable.
+
+Each column in a worker's dataset metadata (`metadata.json`, sent in the
+worker hello) has, in addition to v1's `name`, `type`, `role`, `n_missing`
+and `integer_valued`:
+
+| Field | When | Meaning |
+| --- | --- | --- |
+| `label` | when known | A human description of the column. It comes from the dataset spec's `labels:` map, or else from a `label` attribute on the source column (as set by haven or Hmisc). It is read before attributes are stripped, so it does not change the data hash. |
+| `n_levels` | every factor | The number of levels. |
+| `levels` | factors with `n_levels <= 50` | The levels, in order. |
+| `levels_truncated` | factors with `n_levels > 50` | `true`; `levels` is left out. |
+
+The 50-level cap only limits what metadata lists. No check refuses a
+binding because of its level count; cards that need a level limit keep
+their own `n_levels` precondition.
+
+How the server uses it:
+
+- `check_status` returns a catalog only: per dataset its id, worker,
+  description, `n_rows`, `n_columns`, hash and `role_columns`
+  (role → column). It lists no other columns.
+- `describe_dataset(dataset_id, query=None, columns=None, k=20)` gives
+  columns. With no filter it lists all columns of a dataset with up to 50
+  of them, and only the role columns above that, with a message. `query`
+  ranks columns by BM25 over name + label (the tokenizer `search_tools`
+  uses). `columns` looks up exact names and reports `unknown` ones.
+- `search_tools` results carry `eligible_columns` (role → up to 20 column
+  names that pass the same type rules as `run_tool`) and `n_eligible`
+  (role → full count). Column roles list the column marked with that role;
+  marked columns are not offered for analysis roles.
+
 ## Check library (preconditions)
 
 Preconditions use named checks so they are testable and readable by the

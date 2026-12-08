@@ -1,9 +1,10 @@
 # Datasets this worker serves. Data stays on the worker; only metadata
-# (columns, types, levels, column roles, n_missing, row count, hash) is sent
-# to the server.
+# (columns, types, labels, levels, column roles, n_missing, row count, hash)
+# is sent to the server.
 #
 # Each dataset: source (pkg::name), derive (column: R expression, applied in
-# order, evaluated with the dataset's columns in scope) and column_roles
+# order, evaluated with the dataset's columns in scope), labels (column:
+# description, used by describe_dataset's search; optional) and column_roles
 # (time, event, event_type -> column). Analysis roles (group, strata,
 # exposure, covariate) are bound per run_tool call.
 
@@ -18,6 +19,18 @@ datasets:
       event: "as.integer(status == 2)"      # survival::lung codes 1 = censored, 2 = dead
       sex: "factor(sex, 1:2, c('Male', 'Female'))"  # Male is the reference
       # ph.ecog is kept numeric (integer-valued 0-3, 1 NA): usable as strata, not as group.
+    labels:  # from ?survival::lung
+      inst: Institution code
+      time: Survival time in days
+      status: Censoring status (1 = censored, 2 = dead)
+      event: Death (1) or censored (0), derived from status
+      age: Age in years
+      sex: Sex
+      ph.ecog: ECOG performance score as rated by the physician (0 = asymptomatic to 4 = bedbound)
+      ph.karno: Karnofsky performance score (bad = 0 to good = 100) rated by physician
+      pat.karno: Karnofsky performance score as rated by patient
+      meal.cal: Calories consumed at meals
+      wt.loss: Weight loss in last six months (pounds)
     column_roles:
       time: time
       event: event
@@ -32,6 +45,20 @@ datasets:
     derive:
       etime: "ifelse(pstat == 0, futime, ptime)"
       event_type: "factor(ifelse(pstat == 0, 2 * death, 1), 0:2, c('censor', 'pcm', 'death'))"
+    labels:  # from ?survival::mgus2
+      id: Subject identifier
+      age: Age at diagnosis, in years
+      sex: Sex
+      dxyr: Year of diagnosis
+      hgb: Hemoglobin
+      creat: Creatinine
+      mspike: Size of the monoclonal serum spike
+      ptime: Time until progression to a plasma cell malignancy (PCM) or last contact, in months
+      pstat: Occurrence of PCM (0 = no, 1 = yes)
+      futime: Time until death or last contact, in months
+      death: Occurrence of death (0 = no, 1 = yes)
+      etime: Time to PCM, death or last contact, in months, derived from ptime and futime
+      event_type: First event (censor, pcm or death), derived from pstat and death
     column_roles:
       time: etime
       event_type: event_type

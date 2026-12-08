@@ -117,6 +117,10 @@ def test_flow_with_worker(tmp_path, prepared):
     st = out["status"]
     assert [w["name"] for w in st["workers"]] == ["test-worker"]
     assert {d["id"] for d in st["datasets"]} == {"lung", "mgus2"}
+    # v0.2: a catalog (no column lists); describe_dataset has the columns.
+    lung = next(d for d in st["datasets"] if d["id"] == "lung")
+    assert "columns" not in lung and lung["role_columns"] == {"time": "time", "event": "event"}
+    assert lung["n_columns"] == 11
 
     # Verification #11, #12
     s = out["search"]

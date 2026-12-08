@@ -49,12 +49,28 @@ check_role_contracts <- function(data, roles) {
   }
 }
 
+MAX_LISTED_LEVELS <- 50
+
+# Column labels: the spec's `labels:` map, else a "label" attribute (as set
+# by haven or Hmisc). Returns a named list (name -> label) of labelled columns.
+column_labels <- function(data, spec_labels) {
+  unknown <- setdiff(names(spec_labels), names(data))
+  if (length(unknown)) fail(sprintf("labels: no column named %s", paste(unknown, collapse = ", ")))
+  out <- list()
+  for (name in names(data)) {
+    label <- spec_labels[[name]] %||% attr(data[[name]], "label", exact = TRUE)
+    if (is.character(label) && length(label) == 1 && !is.na(label) && nzchar(label)) out[[name]] <- enc2utf8(label)
+  }
+  out
+}
+
 main <- function() {
   spec <- fromJSON(paste(readLines(file("stdin"), warn = FALSE), collapse = "\n"), simplifyVector = FALSE)
   data <- load_source(spec$source)
   for (name in names(spec$derive)) {
     data[[name]] <- eval(parse(text = spec$derive[[name]]), envir = data, enclos = baseenv())
   }
+  labels <- column_labels(data, spec$labels)  # before the attributes are stripped
   for (name in names(data)) attributes(data[[name]])[setdiff(names(attributes(data[[name]])), c("levels", "class"))] <- NULL
   roles <- spec$column_roles %||% list()
   check_role_contracts(data, roles)
@@ -68,8 +84,12 @@ main <- function() {
   columns <- lapply(names(data), function(name) {
     x <- data[[name]]
     col <- list(name = name, type = column_type(x), role = unname(role_of[name]) %||% NULL,
-                n_missing = sum(is.na(x)))
-    if (is.factor(x)) col$levels <- as.list(levels(x))
+                label = labels[[name]], n_missing = sum(is.na(x)))
+    if (is.factor(x)) {
+      # The level cap only limits what metadata lists; it never limits bindings.
+      col$n_levels <- nlevels(x)
+      if (nlevels(x) <= MAX_LISTED_LEVELS) col$levels <- as.list(levels(x)) else col$levels_truncated <- TRUE
+    }
     if (is.numeric(x)) col$integer_valued <- all(is.na(x) | x == round(x))
     col
   })

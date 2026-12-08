@@ -44,6 +44,7 @@ def _spec(ds_id: str, entry: dict, out_dir: Path) -> dict:
         "description": (entry.get("description") or "").strip(),
         "source": entry["source"],
         "derive": entry.get("derive") or {},
+        "labels": entry.get("labels") or {},
         "column_roles": entry.get("column_roles") or {},
         "out_dir": str(out_dir),
     }
