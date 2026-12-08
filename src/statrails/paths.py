@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 from pathlib import Path
 
@@ -30,3 +31,12 @@ def load_cards(cards_dir: Path) -> dict[str, dict]:
         card = yaml.safe_load(path.read_text(encoding="utf-8"))
         cards[card["id"]] = card
     return cards
+
+
+def card_sha256s(cards_dir: Path) -> dict[str, str]:
+    """sha256 of each card file's bytes, keyed by tool id (for audit cards)."""
+    out = {}
+    for path in sorted(Path(cards_dir).glob("*/*.yaml")):
+        raw = path.read_bytes()
+        out[yaml.safe_load(raw.decode("utf-8"))["id"]] = "sha256:" + hashlib.sha256(raw).hexdigest()
+    return out

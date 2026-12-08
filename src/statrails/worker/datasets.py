@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
@@ -19,6 +19,13 @@ class PreparedDataset:
     id: str
     data_path: Path
     metadata: dict
+    # How the data was built (source, derive, labels); exported scripts repeat it.
+    spec: dict = field(default_factory=dict)
+
+    def job_dataset(self) -> dict:
+        """The dataset part of an R request."""
+        return {"id": self.id, "hash": self.metadata.get("hash"), "source": self.spec.get("source"),
+                "derive": self.spec.get("derive") or {}, "labels": self.spec.get("labels") or {}}
 
 
 def load_config(path: Path | None = None) -> dict[str, dict]:
@@ -54,14 +61,14 @@ def prepare_dataset(ds_id: str, entry: dict, cache_dir: Path | None = None, refr
         and data_file.exists()
         and json.loads(spec_file.read_text(encoding="utf-8")) == spec
     ):
-        return PreparedDataset(ds_id, data_file, json.loads(meta_file.read_text(encoding="utf-8")))
+        return PreparedDataset(ds_id, data_file, json.loads(meta_file.read_text(encoding="utf-8")), spec)
 
     proc = r_runtime().prepare(spec)
     if proc.returncode != 0:
         raise RuntimeError(f"Preparing dataset '{ds_id}' failed:\n{proc.stdout}\n{proc.stderr}")
     metadata = json.loads(meta_file.read_text(encoding="utf-8"))
     spec_file.write_text(json.dumps(spec, indent=2), encoding="utf-8")
-    return PreparedDataset(ds_id, data_file, metadata)
+    return PreparedDataset(ds_id, data_file, metadata, spec)
 
 
 def prepare_all(config_path: Path | None = None, cache_dir: Path | None = None, refresh: bool = False) -> dict[str, PreparedDataset]:

@@ -581,6 +581,7 @@ run_request <- function(req, data, cards_dir = NULL) {
     }
   )
   if (length(r_warnings)) result$warnings <- c(result$warnings, as.list(paste("R warning:", r_warnings)))
+  result$lib_paths <- I(.libPaths())
   if (!is.null(card)) {
     result$versions <- package_versions(card)
     if (identical(result$status, "ok")) {

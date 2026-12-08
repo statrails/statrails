@@ -107,6 +107,7 @@ class Worker:
             "na_action": job.get("na_action") or "refuse",
             "data_path": str(ds.data_path),
             "cards_dir": str(self.cards_dir),
+            "dataset": ds.job_dataset(),
         }
         return await runtime.run(request, self.job_timeout)
 

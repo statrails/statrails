@@ -29,10 +29,10 @@ def free_port() -> int:
 
 
 @contextlib.asynccontextmanager
-async def stack(tmp_path, prepared=None, cards_dir=TOOLKITS_DIR):
+async def stack(tmp_path, prepared=None, cards_dir=TOOLKITS_DIR, runtimes=None):
     """Start the server (and a worker if `prepared` is given); yield (client, server)."""
     port = free_port()
-    srv = StatRailsServer(token=TOKEN, log_path=tmp_path / "events.jsonl")
+    srv = StatRailsServer(token=TOKEN, log_path=tmp_path / "events.jsonl", runs_dir=tmp_path / "runs")
     srv.test_port = port
     config = uvicorn.Config(srv.asgi_app(), host="127.0.0.1", port=port, log_level="warning")
     userver = uvicorn.Server(config)
@@ -41,7 +41,7 @@ async def stack(tmp_path, prepared=None, cards_dir=TOOLKITS_DIR):
         await asyncio.sleep(0.05)
     worker_task = None
     if prepared is not None:
-        worker = Worker(f"ws://127.0.0.1:{port}/worker", TOKEN, "test-worker", prepared, cards_dir)
+        worker = Worker(f"ws://127.0.0.1:{port}/worker", TOKEN, "test-worker", prepared, cards_dir, runtimes=runtimes)
         worker_task = asyncio.create_task(worker.serve_once())
         for _ in range(200):
             if srv.registry.workers:

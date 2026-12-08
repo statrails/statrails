@@ -19,10 +19,12 @@ from starlette.applications import Starlette
 from starlette.routing import WebSocketRoute
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
-from statrails.paths import TOOLKITS_DIR, load_cards
+from statrails import __version__
+from statrails.paths import TOOLKITS_DIR, card_sha256s, load_cards
 from statrails.search import BM25Search, filter_reasons, signature_from_metadata
 from statrails.server.eventlog import EventLog
 from statrails.server.registry import JOB_TIMEOUT, Registry, WorkerConn
+from statrails.server.runs import RunStore, build_audit_card
 from statrails.server.validation import ValidationError, validate_run
 
 log = logging.getLogger("statrails.server")
@@ -49,6 +51,11 @@ Flow:
 3. run_tool(tool_id, dataset_id, roles, args): bind roles to column names, e.g.
    {"time": "time", "event": "event", "group": "sex"}. Column roles (time, event,
    event_type) must use the columns the dataset marks with that role.
+
+4. export_run(run_id): when the user asks how a result was computed or wants to
+   rerun it, pass the run_id from run_tool. It returns the run's audit card (tool and
+   card version, dataset hash, package functions called, environment) and, for ok
+   runs, a standalone R script that recomputes the result from the source data.
 
 Results:
 - status "ok": report the outputs following interpretation.guide and pitfalls;
@@ -105,14 +112,17 @@ class StatRailsServer:
         log_path: Path | None = None,
         trace_path: Path | None = None,
         job_timeout: float = JOB_TIMEOUT,
+        runs_dir: Path | None = None,
     ):
         self.token = token
         self.cards = load_cards(cards_dir)
+        self.card_sha256 = card_sha256s(cards_dir)
+        self.runs = RunStore(runs_dir)
         self.search_index = BM25Search(self.cards, SEARCH_FIELDS)
         self.registry = Registry(trace_path=trace_path)
         self.events = EventLog(log_path)
         self.job_timeout = job_timeout
-        self.mcp = MCPServer(name="statrails", instructions=INSTRUCTIONS, version="0.1.0")
+        self.mcp = MCPServer(name="statrails", instructions=INSTRUCTIONS, version=__version__)
         self._register_tools()
 
     # ------------------------------------------------------------- MCP tools
@@ -149,6 +159,32 @@ class StatRailsServer:
             or "complete_case"; only use "complete_case" after the user agreed to drop rows with
             missing values."""
             return await self.run_tool(tool_id, dataset_id, roles, args, na_action)
+
+        @mcp.tool()
+        async def export_run(run_id: str, include_script: bool = True) -> dict:
+            """Get the audit card of an earlier run_tool call and, for ok runs, a standalone R
+            script that recomputes its result from the source data (no StatRails needed). Use it
+            when the user asks how a result was computed or wants to rerun it. `run_id` is the
+            run_id returned by run_tool."""
+            return self.export_run(run_id, include_script)
+
+    def export_run(self, run_id: str, include_script: bool = True) -> dict:
+        event = {"mcp_tool": "export_run", "run_id": run_id, "include_script": include_script}
+        run = self.runs.load(run_id)
+        if run is None:
+            self.events.append({**event, "status": "error", "reason": "unknown_run"})
+            return {"status": "error", "reason": "unknown_run",
+                    "message": f"No run '{run_id}'. Use the run_id returned by run_tool."}
+        out = {"status": "ok", "run_id": run_id, "audit": run["audit"], "paths": run["paths"]}
+        if include_script:
+            out["script"] = run["script"]
+            if run["script"] is None:
+                out["script_note"] = "Only runs with status ok have an exported script."
+            else:
+                out["script_usage"] = ("Save as script.R and run it from the StatRails repo root with "
+                                       "`pixi run Rscript script.R`; it needs only the pinned R packages.")
+        self.events.append({**event, "status": "ok", "has_script": run["script"] is not None})
+        return out
 
     def check_status(self) -> dict:
         workers = [
@@ -233,7 +269,9 @@ class StatRailsServer:
                 event["message"] = response["message"]
             event.setdefault("timings", {})["server_seconds"] = round(time.perf_counter() - started, 3)
             self.events.append(event)
-        response["provenance_id"] = event["event_id"]
+        if event["dispatched"]:
+            response["run_id"] = event["event_id"]  # export_run(run_id) returns its audit card
+        response["provenance_id"] = event["event_id"]  # deprecated alias of run_id
         return response
 
     async def _run_tool(self, event: dict, tool_id: str, dataset_id: str, roles, args, na_action) -> dict:
@@ -261,17 +299,28 @@ class StatRailsServer:
         }
         event.update({"dispatched": True, "worker": conn.name, "card_version": card["version"],
                       "dataset_hash": meta.get("hash")})
+        started = time.perf_counter()
         try:
-            result, seconds = await self.registry.dispatch(conn, job, self.job_timeout)
+            result, _ = await self.registry.dispatch(conn, job, self.job_timeout)
         except asyncio.TimeoutError:
-            return {"status": "error", "reason": "timeout",
-                    "message": f"The worker did not answer within {self.job_timeout:.0f} s."}
+            result = {"response": {"status": "error", "reason": "timeout",
+                                   "message": f"The worker did not answer within {self.job_timeout:.0f} s."}}
         except ConnectionError as e:
-            return {"status": "error", "reason": "worker_disconnected", "message": str(e)}
+            result = {"response": {"status": "error", "reason": "worker_disconnected", "message": str(e)}}
+        seconds = time.perf_counter() - started
 
         r = result.get("response") or {}
         event["timings"] = {"roundtrip_seconds": round(seconds, 3), **(result.get("timing") or {}),
                             **(r.get("timing") or {})}
+        # Every dispatched run gets an audit card; ok runs also get the script.
+        # The script is stored, not returned: export_run hands it out.
+        audit = build_audit_card(
+            run_id=event["event_id"], card=card, card_sha256=self.card_sha256.get(tool_id), dataset_meta=meta,
+            job=job, worker=conn.name, runtime=conn.runtimes.get(card.get("runtime", "r")) or {},
+            response=r, timings=event["timings"],
+        )
+        script = r.get("script") if r.get("status") == "ok" else None
+        event["run_files"] = self.runs.write(audit, script)
         event.update({k: r.get(k) for k in ("versions", "outputs", "warnings", "n_used", "n_dropped", "checks")})
 
         response = {k: r.get(k) for k in ("status", "reason", "message") if r.get(k) is not None}
