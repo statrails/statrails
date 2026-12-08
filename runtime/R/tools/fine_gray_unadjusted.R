@@ -30,3 +30,5 @@ run_fine_gray_unadjusted <- function(data, roles, args) {
   # fit$n counts the expanded rows; the subjects used are those in `data`.
   list(outputs = out, n_model = length(unique(fg$.row_id[fg$fgwt > 0])))
 }
+
+register_tool("survival.fine_gray_unadjusted", run_fine_gray_unadjusted, calls = c("survival::finegray", "survival::coxph"))

@@ -12,3 +12,5 @@ run_rmst <- function(data, roles, args) {
                     lcl = rm - q * se, ucl = rm + q * se, stringsAsFactors = FALSE)
   list(outputs = out, n_model = sum(fit$n))
 }
+
+register_tool("survival.rmst", run_rmst, calls = "survival::survfit")

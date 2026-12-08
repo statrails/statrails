@@ -1,6 +1,7 @@
 # StatRails R entrypoint.
 #
 # CLI:  Rscript runtime/R/run_tool.R < request.json > response.json
+#       Rscript runtime/R/run_tool.R --describe    (runtime + tool declarations)
 #
 # Request JSON: {tool_id, roles, args, na_action, data_path, cards_dir?}
 # `data_path` is a parquet file prepared by prepare_dataset.R. The response is
@@ -34,6 +35,10 @@ read_dataset <- function(path) {
 }
 
 main <- function() {
+  if ("--describe" %in% commandArgs(trailingOnly = TRUE)) {
+    cat(to_json(describe_runtime()), "\n", sep = "")
+    return(invisible())
+  }
   input <- paste(readLines(file("stdin"), warn = FALSE), collapse = "\n")
   resp <- tryCatch({
     req <- jsonlite::fromJSON(input, simplifyVector = FALSE)

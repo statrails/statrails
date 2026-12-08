@@ -17,3 +17,5 @@ run_km_median <- function(data, roles, args) {
   )
   list(outputs = out, n_model = sum(tab[, "n.start"]))
 }
+
+register_tool("survival.km_median", run_km_median, calls = "survival::survfit")

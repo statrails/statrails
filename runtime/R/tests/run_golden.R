@@ -162,6 +162,11 @@ run_test <- function(card, test, cards_dir) {
     results <- c(results, list(list(ok = FALSE, numeric = FALSE,
       msg = sprintf("response %s/%s: %s", resp$status, resp$reason %||% "", resp$message %||% ""))))
   }
+  # An ok result must come from the declared package functions (register_tool).
+  if (identical(resp$status, "ok") && !isTRUE(resp$implementation$verified)) {
+    results <- c(results, list(list(ok = FALSE, numeric = FALSE,
+      msg = "implementation not verified: the declared package functions were not all called")))
+  }
   list(
     ok = all(vapply(results, function(r) isTRUE(r$ok), logical(1))),
     n_numeric = sum(vapply(results, function(r) isTRUE(r$numeric), logical(1))),

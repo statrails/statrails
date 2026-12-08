@@ -130,6 +130,7 @@ def test_flow_with_worker(tmp_path, prepared):
     assert km["status"] == "ok"
     assert {r["group"]: r["median"] for r in km["outputs"]} == {"Male": 270, "Female": 426}
     assert km["interpretation_guide"] and km["pitfalls"] and km["provenance_id"]
+    assert km["implementation"] == {"calls": ["survival::survfit"], "verified": True}
 
     # Verification #4, #5
     assert out["lr_refuse"]["status"] == "needs_decision"

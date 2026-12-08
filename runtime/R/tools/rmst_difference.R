@@ -27,3 +27,5 @@ run_rmst_difference <- function(data, roles, args) {
   )
   list(outputs = out, n_model = length(arm))
 }
+
+register_tool("survival.rmst_difference", run_rmst_difference, calls = "survRM2::rmst2")

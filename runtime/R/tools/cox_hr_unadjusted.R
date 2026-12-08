@@ -17,3 +17,5 @@ run_cox_hr_unadjusted <- function(data, roles, args) {
   out$events <- as.integer(fit$nevent)
   list(outputs = out, n_model = fit$n)
 }
+
+register_tool("survival.cox_hr_unadjusted", run_cox_hr_unadjusted, calls = "survival::coxph")

@@ -17,3 +17,5 @@ run_cuminc_at_t <- function(data, roles, args) {
                     stringsAsFactors = FALSE)
   list(outputs = out, n_model = sum(fit$n))
 }
+
+register_tool("survival.cuminc_at_t", run_cuminc_at_t, calls = "survival::survfit")

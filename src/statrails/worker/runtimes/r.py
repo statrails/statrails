@@ -129,17 +129,14 @@ class RRuntime:
 
     @cached_property
     def _r_info(self) -> dict:
+        """`run_tool.R --describe`: R version, library paths, locale and each
+        registered tool's declared calls, package versions and citations."""
         with tempfile.TemporaryDirectory(prefix="statrails-describe-", ignore_cleanup_errors=True) as home:
-            spec = self.launch_spec_expr(
-                "cat(jsonlite::toJSON(list(r_version = paste(R.version$major, R.version$minor, sep = '.'), "
-                "lib_paths = I(.libPaths()), collate = Sys.getlocale('LC_COLLATE'), utf8 = l10n_info()[['UTF-8']]), "
-                "auto_unbox = TRUE))",
-                home=Path(home),
-            )
+            spec = self.launch_spec(RUNTIME_R_DIR / "run_tool.R", ["--describe"], home=Path(home))
             proc = subprocess.run(spec.argv, env=spec.env, cwd=spec.cwd, capture_output=True, timeout=120)
         if proc.returncode != 0:
             raise RuntimeError(f"R at {self.rscript} failed to start:\n{proc.stderr.decode('utf-8', 'replace')[-2000:]}")
-        return json.loads(proc.stdout.decode("utf-8"))
+        return json.loads(proc.stdout.decode("utf-8").strip().splitlines()[-1])
 
     def lockfile(self) -> Path | None:
         """pixi.lock of the workspace that owns the env (<ws>/.pixi/envs/<name>)."""
@@ -167,6 +164,7 @@ class RRuntime:
                 "threads": int(FIXED_ENV["OMP_NUM_THREADS"]),
                 "profiles_skipped": True,
             },
+            "tools": info["tools"],
         }
 
     # ------------------------------------------------------------ jobs

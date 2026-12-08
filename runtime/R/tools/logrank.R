@@ -27,3 +27,5 @@ run_logrank <- function(data, roles, args) {
   )
   list(outputs = out, n_model = sum(fit$n))
 }
+
+register_tool("survival.logrank", run_logrank, calls = "survival::survdiff")

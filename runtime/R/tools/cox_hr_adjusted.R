@@ -15,3 +15,5 @@ run_cox_hr_adjusted <- function(data, roles, args) {
   out$lrt_global <- unname(summary(fit)$logtest["test"])
   list(outputs = out, n_model = fit$n)
 }
+
+register_tool("survival.cox_hr_adjusted", run_cox_hr_adjusted, calls = "survival::coxph")

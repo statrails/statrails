@@ -11,3 +11,5 @@ run_ph_check <- function(data, roles, args) {
                     stringsAsFactors = FALSE)
   list(outputs = out, n_model = fit$n)
 }
+
+register_tool("survival.ph_check", run_ph_check, calls = c("survival::coxph", "survival::cox.zph"))

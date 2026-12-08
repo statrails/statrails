@@ -114,3 +114,4 @@ def test_websocket_round_trip(prepared):
     r = hello["runtimes"]["r"]
     assert r["name"] == "r" and r["r_version"] == "4.5.1"
     assert set(r["isolation"]) >= {"collate", "tz", "threads", "profiles_skipped"}
+    assert r["tools"]["survival.km_median"]["calls"] == ["survival::survfit"]

@@ -19,3 +19,5 @@ run_km_survival_at_t <- function(data, roles, args) {
                     stringsAsFactors = FALSE)
   list(outputs = out, n_model = sum(fit$n))
 }
+
+register_tool("survival.km_survival_at_t", run_km_survival_at_t, calls = "survival::survfit")
