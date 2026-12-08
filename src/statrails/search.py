@@ -1,0 +1,166 @@
+"""Tool search: data-role filter + BM25 over tool-card text.
+
+Module: src/statrails/search.py (moved from search/bm25.py). Used by the
+server's search_tools and by evals/retrieval/run_eval.py.
+
+Dependency-free on purpose (only PyYAML), so tokenization and field choices
+are easy to inspect. The server uses the title + aliases + description
+fields, the best baseline in evals/retrieval.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from collections import Counter
+from pathlib import Path
+
+import yaml
+
+STOP_WORDS = frozenset(
+    """a an the of in to for and or is are be was were it its this that these
+    those with by on at as from into than then there what what's whats how
+    does do did i my me we our you your can could would should will just
+    only need want give get each between some any all not no so if when which
+    who whom whose also still once over up""".split()
+)
+
+# Card fields that can be indexed. Values are functions card -> text.
+FIELD_GETTERS = {
+    "title": lambda c: c.get("title", ""),
+    "aliases": lambda c: " ".join(c.get("aliases") or []),
+    "description": lambda c: c.get("description", ""),
+    "estimand": lambda c: (c.get("estimand") or {}).get("summary", ""),
+    "when_to_use": lambda c: " ".join(c.get("when_to_use") or []),
+    "when_not_to_use": lambda c: " ".join(
+        w.get("situation", "") for w in (c.get("when_not_to_use") or [])
+    ),
+}
+
+
+def tokenize(text: str) -> list[str]:
+    tokens = re.findall(r"[a-z0-9]+", text.lower())
+    return [t for t in tokens if t not in STOP_WORDS and len(t) > 1]
+
+
+def load_cards(toolkit_dir: Path) -> dict[str, dict]:
+    cards = {}
+    for path in sorted(toolkit_dir.glob("*.yaml")):
+        card = yaml.safe_load(path.read_text(encoding="utf-8"))
+        cards[card["id"]] = card
+    return cards
+
+
+# ---------------------------------------------------------------- filtering
+
+
+def available_roles(signature: dict) -> set[str]:
+    """Roles a dataset can supply.
+
+    Column roles (time, event, event_type) come from the schema. Analysis
+    roles are bound per call from the remaining columns: any factor can be a
+    group or stratum, any column an exposure, and a second column a
+    covariate. Must match evals/retrieval/check_evals.R.
+    """
+    cols = signature["columns"]
+    roles = {c["role"] for c in cols if c.get("role")}
+    other = [c for c in cols if not c.get("role")]
+    if any(c.get("type") == "factor" for c in other):
+        roles |= {"group", "strata"}
+    if other:
+        roles.add("exposure")
+    if len(other) >= 2:
+        roles.add("covariate")
+    return roles
+
+
+def eligible_tools(cards: dict[str, dict], signature: dict) -> list[str]:
+    roles = available_roles(signature)
+    return [
+        tool_id
+        for tool_id, card in cards.items()
+        if set(card["data_roles"]["required"]) <= roles
+    ]
+
+
+def filter_reasons(cards: dict[str, dict], signature: dict) -> dict[str, str]:
+    """Why each ineligible tool was filtered out: tool id -> reason."""
+    roles = available_roles(signature)
+    reasons = {}
+    for tool_id, card in cards.items():
+        missing = [r for r in card["data_roles"]["required"] if r not in roles]
+        if missing:
+            reasons[tool_id] = (
+                f"needs role(s) the dataset cannot supply: {', '.join(missing)}"
+            )
+    return reasons
+
+
+def signature_from_metadata(metadata: dict) -> dict:
+    """Worker dataset metadata -> the filter signature used above.
+
+    Metadata columns carry `name`, `type` (factor, numeric, integer,
+    character, logical), an optional column `role` (time, event,
+    event_type) and, for factors, `levels`. The signature keeps the
+    column role and type and counts levels.
+    """
+    columns = []
+    for col in metadata["columns"]:
+        entry = {"name": col["name"]}
+        if col.get("role"):
+            entry["role"] = col["role"]
+        else:
+            entry["type"] = col.get("type")
+            if col.get("levels") is not None:
+                entry["levels"] = len(col["levels"])
+        columns.append(entry)
+    return {"description": metadata.get("description", ""), "columns": columns}
+
+
+# --------------------------------------------------------------------- BM25
+
+
+class BM25:
+    """Okapi BM25 over one document per tool."""
+
+    def __init__(self, docs: dict[str, list[str]], k1: float = 1.5, b: float = 0.75):
+        self.k1, self.b = k1, b
+        self.tf = {d: Counter(toks) for d, toks in docs.items()}
+        self.len = {d: len(toks) for d, toks in docs.items()}
+        self.avg_len = sum(self.len.values()) / max(len(docs), 1)
+        n = len(docs)
+        df = Counter(t for toks in docs.values() for t in set(toks))
+        # BM25+ style floor keeps idf positive for very common terms.
+        self.idf = {t: math.log(1 + (n - f + 0.5) / (f + 0.5)) for t, f in df.items()}
+
+    def score(self, query: list[str], doc_id: str) -> float:
+        tf, dl = self.tf[doc_id], self.len[doc_id]
+        s = 0.0
+        for t in query:
+            f = tf.get(t, 0)
+            if f:
+                s += self.idf[t] * f * (self.k1 + 1) / (
+                    f + self.k1 * (1 - self.b + self.b * dl / self.avg_len)
+                )
+        return s
+
+
+class BM25Search:
+    """Filter by data roles, then rank eligible tools with BM25."""
+
+    def __init__(self, cards: dict[str, dict], fields: list[str], filter_roles: bool = True):
+        self.cards, self.fields, self.filter_roles = cards, fields, filter_roles
+        docs = {
+            tool_id: tokenize(" ".join(FIELD_GETTERS[f](card) for f in fields))
+            for tool_id, card in cards.items()
+        }
+        self.bm25 = BM25(docs)
+
+    def search(self, question: str, signature: dict) -> list[tuple[str, float]]:
+        candidates = (
+            eligible_tools(self.cards, signature) if self.filter_roles else list(self.cards)
+        )
+        q = tokenize(question)
+        scored = [(t, self.bm25.score(q, t)) for t in candidates]
+        # Stable tie-break by tool id so runs are deterministic.
+        return sorted(scored, key=lambda x: (-x[1], x[0]))

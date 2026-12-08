@@ -1,0 +1,150 @@
+id: survival.ph_check
+version: 0.1.0
+status: draft
+title: Proportional hazards check (Schoenfeld residuals)
+toolkit: survival
+
+estimand:
+  concept: proportional_hazards_diagnostic
+  stato: null  # TODO: map
+  summary: >
+    Evidence that a term's hazard ratio changes over time, from the
+    correlation between scaled Schoenfeld residuals and (transformed) time,
+    per term and globally, for a given Cox model.
+
+method:
+  concept: schoenfeld_residual_test
+  stato: null  # TODO: map
+  name: Grambsch-Therneau test of proportional hazards
+  package: survival
+  function: cox.zph
+
+description: >
+  Check the proportional hazards assumption of a Cox model: does the hazard
+  ratio stay constant over follow-up? Tests each term and the model as a
+  whole using scaled Schoenfeld residuals. Run it after fitting any Cox
+  model, before reporting the hazard ratio.
+
+aliases: [proportional hazards assumption, PH test, Schoenfeld residuals, cox.zph, Grambsch-Therneau, non-proportional hazards, time-varying effect check]
+
+when_to_use:
+  - After any Cox model, before reporting its HRs
+  - KM curves cross or separate late, suggesting a changing effect
+
+when_not_to_use:
+  - situation: No Cox model is being reported
+    redirect: null
+
+data_roles:
+  # The same bindings as the Cox model being checked.
+  required: [time, event, exposure]
+  optional: [covariate, strata]
+
+arguments:
+  - name: reference
+    type: string
+    default: null
+    doc: As in the Cox card being checked.
+  - name: ties
+    type: string
+    default: efron
+    allowed: [efron, breslow, exact]
+    doc: Must match the Cox model being checked.
+  - name: transform
+    type: string
+    default: km
+    allowed: [km, rank, identity]
+    doc: Time transformation for the test. "km" is the cox.zph default; results usually differ only slightly.
+
+na_policy:
+  time: [refuse]
+  event: [refuse]
+  exposure: [refuse, complete_case]
+  covariate: [refuse, complete_case]
+  strata: [refuse, complete_case]
+
+preconditions:
+  - check: event_binary
+    on_fail: refuse
+    message: The event role must be coded 0/1 with 1 = event.
+  - check: min_events
+    params: {min: 1, per: overall}
+    on_fail: refuse
+    message: There are no events, so the model cannot be fitted.
+
+assumptions: []
+
+call: |
+  fit <- survival::coxph(
+    survival::Surv({time}, {event}) ~ {exposure} {+ covariate...} {+ strata(strata)},
+    data = data,
+    ties = "{ties}"
+  )
+  survival::cox.zph(fit, transform = "{transform}")$table
+
+outputs:
+  - {name: term, type: string, doc: Model term, or "GLOBAL".}
+  - {name: chisq, type: numeric}
+  - {name: df, type: integer}
+  - {name: p_value, type: numeric}
+
+interpretation:
+  guide: >
+    A small p-value for a term is evidence that its HR changes over time.
+    Report the per-term and global results with the Cox model, e.g. "There
+    was no strong evidence against proportional hazards for sex (p = 0.11)
+    or globally (p = 0.25)." Look at the residual plot as well as the
+    p-value.
+  pitfalls:
+    - A non-significant test does not prove proportional hazards; the test has little power in small samples.
+    - In very large samples, trivial departures are significant; judge whether the change in HR matters.
+    - A p-value near the threshold (as in the lung example, p = 0.09) is a reason to look at the plot and consider a sensitivity analysis, not a pass/fail.
+
+follow_ups:
+  - tool: survival.rmst_difference
+    reason: If PH fails for the exposure, RMST gives an effect summary that does not assume it.
+  - tool: survival.cox_time_varying_effect  # planned (P2)
+    reason: Model how the HR changes over time.
+  - tool: survival.cox_hr_adjusted
+    reason: If PH fails for a covariate only, stratifying on it (strata role) is a common fix.
+
+golden_tests:
+  - name: lung, sex only
+    dataset: survival::lung
+    derive: {event: "status == 2", sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {time: time, event: event, exposure: sex}
+    args: {reference: Male, transform: km}
+    expected:
+      - {term: sex, chisq: 2.863235, df: 1, p_value: 0.09062506}
+      - {term: GLOBAL, chisq: 2.863235, df: 1, p_value: 0.09062506}
+    tolerance: 1.0e-6
+    source: self
+  - name: lung, sex + age, km transform
+    dataset: survival::lung
+    derive: {event: "status == 2", sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {time: time, event: event, exposure: sex, covariate: [age]}
+    args: {reference: Male, transform: km}
+    expected:
+      - {term: sex, chisq: 2.6076717, df: 1, p_value: 0.1063478}
+      - {term: age, chisq: 0.2092028, df: 1, p_value: 0.6473929}
+      - {term: GLOBAL, chisq: 2.7707854, df: 2, p_value: 0.2502255}
+    tolerance: 1.0e-6
+    source: self
+  - name: lung, sex + age, identity transform
+    dataset: survival::lung
+    derive: {event: "status == 2", sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {time: time, event: event, exposure: sex, covariate: [age]}
+    args: {reference: Male, transform: identity}
+    expected:
+      - {term: sex, chisq: 2.7184011, df: 1, p_value: 0.09919734}
+      - {term: age, chisq: 0.1417476, df: 1, p_value: 0.70654984}
+      - {term: GLOBAL, chisq: 2.8333914, df: 2, p_value: 0.24251404}
+    tolerance: 1.0e-6
+    source: self
+
+environment:
+  R: 4.5.1
+  survival: 3.8.6
+
+open_questions:
+  - The residual plot (plot(cox.zph(fit))) is the most informative output. How do tools return figures?

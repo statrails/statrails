@@ -1,0 +1,179 @@
+id: survival.cox_hr_adjusted
+version: 0.1.0
+status: draft
+title: Covariate-adjusted Cox hazard ratio
+toolkit: survival
+
+estimand:
+  concept: hazard_ratio_conditional
+  stato: null  # TODO: map
+  summary: >
+    The hazard ratio for the exposure, holding the adjustment covariates
+    fixed, with a confidence interval, from a Cox model containing the
+    exposure and one or more covariates.
+
+method:
+  concept: cox_proportional_hazards
+  stato: null  # TODO: map
+  name: Multivariable Cox proportional hazards regression, optionally stratified
+  package: survival
+  function: coxph
+
+description: >
+  Estimate a hazard ratio for a treatment or exposure on time to event while
+  adjusting for other variables (age, sex, ECOG, baseline severity, ...)
+  using a multivariable Cox proportional hazards model. The exposure can be
+  a group (treatment vs. control) or a continuous variable. Optionally
+  stratified. Reports the exposure HR as the primary result and the
+  covariate HRs for context.
+
+aliases: [adjusted hazard ratio, multivariable Cox, multivariate Cox, covariate-adjusted HR, Cox regression with covariates, confounder-adjusted]
+
+when_to_use:
+  - Estimating an exposure effect while accounting for confounders (observational data)
+  - Prespecified covariate adjustment in a randomized trial (gains precision)
+
+when_not_to_use:
+  - situation: No adjustment covariates
+    redirect: survival.cox_hr_unadjusted
+  - situation: Proportional hazards clearly fails
+    redirect: survival.rmst_difference
+  - situation: Competing events are present
+    redirect: survival.fine_gray_adjusted  # planned (P2)
+
+data_roles:
+  required: [time, event, exposure, covariate]
+  optional: [strata]
+
+arguments:
+  - name: reference
+    type: string
+    default: null
+    doc: Reference level when exposure is a factor (ignored for numeric). Defaults to the level declared in the dataset schema.
+  - name: conf_level
+    type: numeric
+    default: 0.95
+    allowed: "(0, 1)"
+  - name: ties
+    type: string
+    default: efron
+    allowed: [efron, breslow, exact]
+    doc: R default is Efron; SAS PHREG default is Breslow.
+  - name: alternative
+    type: string
+    default: two.sided
+    allowed: [two.sided, less, greater]
+    doc: Applies to the exposure term only (Wald z). Only allowed with a 2-level factor or a numeric exposure.
+
+na_policy:
+  time: [refuse]
+  event: [refuse]
+  exposure: [refuse, complete_case]
+  covariate: [refuse, complete_case]
+  strata: [refuse, complete_case]
+
+preconditions:
+  - check: event_binary
+    on_fail: refuse
+    message: The event role must be coded 0/1 with 1 = event.
+  - check: n_levels
+    params: {role: exposure, min: 2}
+    applies_when: "is.factor(exposure)"
+    on_fail: refuse
+    message: A factor exposure needs at least 2 levels.
+  - check: n_levels
+    params: {role: exposure, max: 2}
+    applies_when: "is.factor(exposure) && alternative != 'two.sided'"
+    on_fail: refuse
+    message: A one-sided test needs a factor exposure with exactly 2 levels.
+  - check: min_events
+    params: {min: 1, per: exposure}
+    applies_when: "is.factor(exposure)"
+    on_fail: refuse
+    message: An exposure level with no events gives an infinite or zero HR.
+  - check: events_per_parameter
+    params: {min: 10}
+    on_fail: warn
+    message: Fewer than 10 events per estimated coefficient; HRs may be biased and CIs unreliable. Consider fewer covariates.
+
+assumptions:
+  - concept: proportional_hazards
+    checked_by: survival.ph_check
+  - concept: non_informative_censoring
+    checked_by: null
+  - concept: linear_log_hazard_in_numeric_covariates
+    checked_by: null  # martingale-residual check: possible future card
+
+call: |
+  # factor exposure only:
+  data${exposure} <- stats::relevel(factor(data${exposure}), ref = "{reference}")
+  fit <- survival::coxph(
+    survival::Surv({time}, {event}) ~ {exposure} + {covariate...} {+ strata(strata)},
+    data = data,
+    ties = "{ties}"
+  )
+  summary(fit, conf.int = {conf_level})
+
+outputs:
+  - {name: term, type: string}
+  - {name: is_exposure, type: logical, doc: TRUE for the exposure term(s); FALSE for covariates.}
+  - {name: hr, type: numeric}
+  - {name: lcl, type: numeric}
+  - {name: ucl, type: numeric}
+  - {name: coef, type: numeric}
+  - {name: se, type: numeric}
+  - {name: z, type: numeric}
+  - {name: p_value, type: numeric, doc: Wald p-value for the chosen alternative (exposure) or two-sided (covariates).}
+  - {name: n_subjects, type: integer, doc: Subjects used.}
+  - {name: events, type: integer}
+  - {name: lrt_global, type: numeric, doc: Likelihood-ratio test for the whole model.}
+
+interpretation:
+  guide: >
+    Report the exposure HR with its CI, naming the reference and the
+    covariates, e.g. "Adjusted for age, females had a lower hazard of death
+    than males (HR 0.60, 95% CI 0.43-0.83, p = 0.002)." Present the
+    unadjusted HR alongside when both are available.
+  pitfalls:
+    - Covariate HRs are not causal effects of those covariates (the "Table 2 fallacy"); the model was built to adjust the exposure effect.
+    - Adjusted and unadjusted HRs differ even without confounding, because the HR is non-collapsible. A change does not by itself prove confounding.
+    - Too few events per covariate makes estimates unreliable.
+    - Adjusting for variables measured after the exposure (mediators) can bias the exposure effect.
+
+follow_ups:
+  - tool: survival.ph_check
+    reason: Check proportional hazards for the exposure and each covariate before reporting.
+  - tool: survival.cox_hr_unadjusted
+    reason: Report the unadjusted HR alongside for context.
+
+golden_tests:
+  - name: lung, Female vs Male adjusted for age
+    dataset: survival::lung
+    derive: {event: "status == 2", sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {time: time, event: event, exposure: sex, covariate: [age]}
+    args: {reference: Male, ties: efron}
+    expected:
+      - {term: sexFemale, is_exposure: true, hr: 0.598566, lcl: 0.4310936, ucl: 0.8310985, coef: -0.51321852, se: 0.16745796, z: -3.064760, p_value: 0.002178445}
+      - {term: age, is_exposure: false, hr: 1.017191, lcl: 0.9989686, ucl: 1.0357467, p_value: 0.064591012}
+      - {n_subjects: 228, events: 165, lrt_global: 14.123111}
+    tolerance: 1.0e-6
+    source: self
+  - name: lung, adjusted for ph.ecog (1 NA), no na_action
+    dataset: survival::lung
+    derive: {event: "status == 2", sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {time: time, event: event, exposure: sex, covariate: [age, ph.ecog]}
+    args: {reference: Male}
+    expected: {status: needs_decision, reason: missing_values, n_missing: {ph.ecog: 1}}
+    source: self
+  - name: lung, adjusted for ph.ecog, complete_case
+    dataset: survival::lung
+    derive: {event: "status == 2", sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {time: time, event: event, exposure: sex, covariate: [age, ph.ecog]}
+    args: {reference: Male}
+    na_action: complete_case
+    expected: {n_subjects: 227, n_dropped: 1}
+    source: self
+
+environment:
+  R: 4.5.1
+  survival: 3.8.6

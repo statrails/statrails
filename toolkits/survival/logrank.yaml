@@ -1,0 +1,165 @@
+id: survival.logrank
+version: 0.1.0
+status: draft
+title: Log-rank test
+toolkit: survival
+
+estimand:
+  concept: equality_of_survival_curves
+  stato: null  # TODO: map
+  summary: >
+    A test of the null hypothesis that the survival curves of two or more
+    groups are identical. Gives a p-value, not an effect size.
+
+method:
+  concept: logrank_test
+  stato: null  # TODO: map
+  name: Log-rank (Mantel-Cox) test, optionally stratified
+  package: survival
+  function: survdiff
+
+description: >
+  Test whether time to event differs between two or more groups (treatment
+  vs. control, arms, cohorts) using the log-rank test. Optionally stratified
+  by a factor such as region or baseline ECOG. Produces a chi-square
+  statistic and p-value; it does not estimate how large the difference is.
+
+aliases: [log rank, Mantel-Cox, compare survival curves, stratified log-rank, survdiff]
+
+when_to_use:
+  - Comparing survival between groups, the usual primary test in a trial
+  - Proportional hazards is plausible (the test has most power then)
+
+when_not_to_use:
+  - situation: The size of the difference is wanted (hazard ratio)
+    redirect: survival.cox_hr_unadjusted
+  - situation: Curves cross or early differences matter more (non-proportional hazards)
+    redirect: survival.rmst_difference  # or a weighted test (planned)
+  - situation: Competing events are present
+    redirect: survival.gray_test  # planned
+
+data_roles:
+  required: [time, event, group]
+  optional: [strata]
+
+arguments:
+  - name: alternative
+    type: string
+    default: two.sided
+    allowed: [two.sided, less, greater]
+    doc: >
+      "less"/"greater" use the signed Z = (O - E) / sqrt(V) for the
+      non-reference group (fewer/more events than expected under the null).
+      Only allowed with 2 groups.
+
+na_policy:
+  time: [refuse]
+  event: [refuse]
+  group: [refuse, complete_case]
+  strata: [refuse, complete_case]
+
+preconditions:
+  - check: event_binary
+    on_fail: refuse
+    message: The event role must be coded 0/1 with 1 = event.
+  - check: n_levels
+    params: {role: group, min: 2}
+    on_fail: refuse
+    message: The group role needs at least 2 levels.
+  - check: n_levels
+    params: {role: group, max: 2}
+    applies_when: "alternative != 'two.sided'"
+    on_fail: refuse
+    message: A one-sided test needs exactly 2 groups.
+  - check: min_events
+    params: {min: 1, per: overall}
+    on_fail: refuse
+    message: There are no events, so the test is undefined.
+
+assumptions:
+  - concept: non_informative_censoring
+    checked_by: null
+  - concept: proportional_hazards
+    checked_by: survival.ph_check
+    note: Not required for validity, but the test loses power when it fails.
+
+call: |
+  fit <- survival::survdiff(
+    survival::Surv({time}, {event}) ~ {group} {+ strata(strata)},
+    data = data
+  )
+  # two.sided: p = fit$pvalue
+  # one-sided (2 groups): z = (fit$obs[2] - fit$exp[2]) / sqrt(fit$var[2, 2])
+
+outputs:
+  - {name: group, type: string, doc: Group level.}
+  - {name: n_subjects, type: integer, doc: Subjects in the group.}
+  - {name: observed, type: integer, doc: Observed events.}
+  - {name: expected, type: numeric, doc: Expected events under the null.}
+  - {name: statistic, type: numeric, doc: Chi-square statistic (two-sided) or signed Z (one-sided).}
+  - {name: df, type: integer, doc: Degrees of freedom (number of groups - 1).}
+  - {name: p_value, type: numeric, doc: P-value for the chosen alternative.}
+
+interpretation:
+  guide: >
+    Report the statistic, degrees of freedom and p-value, and say whether it was
+    stratified and by what, e.g. "Survival differed by sex (log-rank chi-square
+    10.3, 1 df, p = 0.001)." Pair it with an effect size (HR or medians); the
+    p-value alone does not say how big or in which direction the difference is.
+  pitfalls:
+    - A significant test with 3 or more groups does not say which groups differ.
+    - Crossing curves can give a non-significant log-rank even when the curves differ.
+    - Report the stratification factors; a stratified and an unstratified test answer slightly different questions.
+
+follow_ups:
+  - tool: survival.cox_hr_unadjusted
+    reason: Quantify the difference the test detected.
+  - tool: survival.ph_check
+    reason: If curves look like they cross, check proportional hazards.
+
+golden_tests:
+  - name: lung by sex, unstratified
+    dataset: survival::lung
+    derive: {event: "status == 2", sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {time: time, event: event, group: sex}
+    args: {alternative: two.sided}
+    expected:
+      observed: [112, 53]
+      expected: [91.581739, 73.418261]
+      statistic: 10.326742
+      df: 1
+      p_value: 0.0013111645
+    tolerance: 1.0e-6
+    source: self  # TODO: independent cross-check
+  - name: lung by sex, one-sided (Female fewer events than expected)
+    dataset: survival::lung
+    derive: {event: "status == 2", sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {time: time, event: event, group: sex}
+    args: {alternative: less}
+    expected:
+      statistic: -3.213525
+    tolerance: 1.0e-6
+    source: self
+  - name: lung by sex, stratified by ph.ecog, no na_action (1 NA in ph.ecog)
+    dataset: survival::lung
+    derive: {event: "status == 2", sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {time: time, event: event, group: sex, strata: ph.ecog}
+    args: {alternative: two.sided}
+    expected: {status: needs_decision, reason: missing_values, n_missing: {ph.ecog: 1}}
+    source: self
+  - name: lung by sex, stratified by ph.ecog, complete_case
+    dataset: survival::lung
+    derive: {event: "status == 2", sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {time: time, event: event, group: sex, strata: ph.ecog}
+    args: {alternative: two.sided}
+    na_action: complete_case
+    expected: {n_used: 227, n_dropped: 1, statistic: 10.795060, p_value: 0.0010177133}
+    tolerance: 1.0e-6
+    source: self
+
+environment:
+  R: 4.5.1
+  survival: 3.8.6
+
+open_questions:
+  - Should Peto-Peto / Fleming-Harrington weighting (survdiff rho) be its own tool? Its interpretation differs (it weights early events), so the granularity rule says yes.

@@ -1,0 +1,37 @@
+# Datasets this worker serves. Data stays on the worker; only metadata
+# (columns, types, levels, column roles, n_missing, row count, hash) is sent
+# to the server.
+#
+# Each dataset: source (pkg::name), derive (column: R expression, applied in
+# order, evaluated with the dataset's columns in scope) and column_roles
+# (time, event, event_type -> column). Analysis roles (group, strata,
+# exposure, covariate) are bound per run_tool call.
+
+datasets:
+  lung:
+    description: >
+      NCCTG advanced lung cancer trial (survival::lung). Overall survival in
+      days; 228 patients; sex, age, ECOG and Karnofsky performance scores,
+      calories and weight loss.
+    source: survival::lung
+    derive:
+      event: "as.integer(status == 2)"      # survival::lung codes 1 = censored, 2 = dead
+      sex: "factor(sex, 1:2, c('Male', 'Female'))"  # Male is the reference
+      # ph.ecog is kept numeric (integer-valued 0-3, 1 NA): usable as strata, not as group.
+    column_roles:
+      time: time
+      event: event
+
+  mgus2:
+    description: >
+      Monoclonal gammopathy (MGUS) cohort (survival::mgus2). Competing risks:
+      progression to plasma cell malignancy (pcm) vs. death without
+      progression, time in months; 1384 subjects; sex, age, hemoglobin,
+      creatinine, M-spike.
+    source: survival::mgus2
+    derive:
+      etime: "ifelse(pstat == 0, futime, ptime)"
+      event_type: "factor(ifelse(pstat == 0, 2 * death, 1), 0:2, c('censor', 'pcm', 'death'))"
+    column_roles:
+      time: etime
+      event_type: event_type

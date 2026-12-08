@@ -1,0 +1,502 @@
+# StatRails R runtime: shared request handling.
+#
+# run_request(req, data) applies the card's argument rules, na_policy and
+# preconditions, calls the tool function, checks the row count and builds the
+# response list. run_request_json() wraps it with JSON in/out; both the CLI
+# entrypoint (run_tool.R) and the golden harness call run_request_json().
+
+suppressPackageStartupMessages({
+  library(survival)
+  library(jsonlite)
+  library(yaml)
+})
+
+COLUMN_ROLES <- c("time", "event", "event_type")
+MULTI_ROLES <- c("covariate", "strata")
+NA_ACTIONS <- c("refuse", "complete_case")
+
+`%||%` <- function(a, b) if (is.null(a)) b else a
+
+# ---------------------------------------------------------------------------
+# Cards
+
+default_cards_dir <- function() {
+  env <- Sys.getenv("STATRAILS_CARDS", "")
+  if (nzchar(env)) return(env)
+  normalizePath(file.path(STATRAILS_RUNTIME_DIR, "..", "..", "toolkits"), mustWork = FALSE)
+}
+
+load_card <- function(tool_id, cards_dir = NULL) {
+  cards_dir <- cards_dir %||% default_cards_dir()
+  parts <- strsplit(tool_id, ".", fixed = TRUE)[[1]]
+  if (length(parts) != 2 || !all(grepl("^[a-z0-9_]+$", parts))) {
+    stop_runtime("unknown_tool", sprintf("Tool id '%s' is not of the form <toolkit>.<tool>.", tool_id))
+  }
+  path <- file.path(cards_dir, parts[1], paste0(parts[2], ".yaml"))
+  if (!file.exists(path)) {
+    stop_runtime("unknown_tool", sprintf("No card for tool '%s' in %s.", tool_id, cards_dir))
+  }
+  card <- yaml::read_yaml(path)
+  if (!identical(card$id, tool_id)) {
+    stop_runtime("unknown_tool", sprintf("Card %s has id '%s', expected '%s'.", path, card$id, tool_id))
+  }
+  card
+}
+
+# A condition carrying a status and reason, turned into a response by run_request().
+stop_runtime <- function(reason, message, status = "error", extra = list()) {
+  cond <- structure(
+    class = c("statrails_stop", "error", "condition"),
+    list(message = message, call = NULL, status = status, reason = reason, extra = extra)
+  )
+  stop(cond)
+}
+
+# ---------------------------------------------------------------------------
+# Roles and arguments
+
+normalize_roles <- function(roles) {
+  out <- list()
+  for (r in names(roles)) {
+    v <- unlist(roles[[r]], use.names = FALSE)
+    if (length(v) == 0) next
+    out[[r]] <- as.character(v)
+  }
+  out
+}
+
+validate_roles <- function(card, roles, data) {
+  required <- unlist(card$data_roles$required)
+  optional <- unlist(card$data_roles$optional)
+  missing <- setdiff(required, names(roles))
+  if (length(missing)) {
+    stop_runtime("invalid_roles", sprintf("Required role(s) not bound: %s.", paste(missing, collapse = ", ")))
+  }
+  unknown <- setdiff(names(roles), c(required, optional))
+  if (length(unknown)) {
+    stop_runtime("invalid_roles", sprintf("Role(s) not used by %s: %s.", card$id, paste(unknown, collapse = ", ")))
+  }
+  for (r in names(roles)) {
+    if (length(roles[[r]]) > 1 && !(r %in% MULTI_ROLES)) {
+      stop_runtime("invalid_roles", sprintf("Role '%s' takes exactly one column.", r))
+    }
+    absent <- setdiff(roles[[r]], names(data))
+    if (length(absent)) {
+      stop_runtime("invalid_roles", sprintf("Column(s) bound to '%s' not in the data: %s.", r, paste(absent, collapse = ", ")))
+    }
+  }
+  invisible(TRUE)
+}
+
+resolve_args <- function(card, args) {
+  args <- args %||% list()
+  specs <- card$arguments %||% list()
+  names_ok <- vapply(specs, function(s) s$name, "")
+  unknown <- setdiff(names(args), names_ok)
+  if (length(unknown)) {
+    stop_runtime("invalid_arguments", sprintf("Unknown argument(s) for %s: %s.", card$id, paste(unknown, collapse = ", ")))
+  }
+  out <- list()
+  for (s in specs) {
+    v <- args[[s$name]]
+    if (is.null(v)) {
+      if (isTRUE(s$required)) {
+        stop_runtime("invalid_arguments", sprintf("Argument '%s' is required: %s", s$name, trimws(s$doc %||% "")))
+      }
+      v <- s$default
+    }
+    if (!is.null(v)) {
+      v <- unlist(v, use.names = FALSE)
+      if (grepl("^numeric", s$type)) {
+        if (!is.numeric(v) || anyNA(v)) {
+          stop_runtime("invalid_arguments", sprintf("Argument '%s' must be numeric.", s$name))
+        }
+        if (s$type == "numeric" && length(v) != 1) {
+          stop_runtime("invalid_arguments", sprintf("Argument '%s' must be a single number.", s$name))
+        }
+      }
+      allowed <- s$allowed
+      if (is.character(allowed) && length(allowed) == 1 && allowed == "(0, 1)") {
+        if (!(v > 0 && v < 1)) {
+          stop_runtime("invalid_arguments", sprintf("Argument '%s' must be in (0, 1).", s$name))
+        }
+      } else if (!is.null(allowed) && !all(v %in% unlist(allowed))) {
+        stop_runtime("invalid_arguments", sprintf(
+          "Argument '%s' must be one of: %s.", s$name, paste(unlist(allowed), collapse = ", ")
+        ))
+      }
+    }
+    out[s$name] <- list(v)
+  }
+  out
+}
+
+# ---------------------------------------------------------------------------
+# Data preparation
+
+# Character/logical group-like columns become factors; logical events become 0/1.
+# Returns list(data, coerced): `coerced` lists each group-like column that was
+# converted (role, column, original type), so the response can warn about the
+# alphabetical reference level. The event coercion is lossless and not reported.
+coerce_columns <- function(data, roles) {
+  coerced <- list()
+  for (r in intersect(c("group", "exposure", "strata", "covariate"), names(roles))) {
+    for (col in roles[[r]]) {
+      if (is.character(data[[col]]) || is.logical(data[[col]])) {
+        coerced <- c(coerced, list(list(role = r, column = col, from = class(data[[col]])[1])))
+        data[[col]] <- factor(data[[col]])
+      }
+    }
+  }
+  if (!is.null(roles$event) && is.logical(data[[roles$event]])) {
+    data[[roles$event]] <- as.integer(data[[roles$event]])
+  }
+  list(data = data, coerced = coerced)
+}
+
+# One warning per coerced column, naming its levels and the reference level.
+# Strata have no reference level. For exposure/group, a `reference` argument
+# overrides the alphabetical default (relevel_reference, rmst_difference).
+coercion_warnings <- function(coerced, data, args) {
+  vapply(coerced, function(cc) {
+    lv <- levels(data[[cc$column]])
+    msg <- sprintf("%s '%s' was %s, not a factor, and was converted to one with levels in alphabetical order (%s)",
+                   cc$role, cc$column, cc$from, paste(lv, collapse = ", "))
+    if (cc$role %in% c("exposure", "group") && !is.null(args$reference)) {
+      msg <- sprintf("%s; the reference level '%s' comes from the reference argument", msg, args$reference)
+    } else if (cc$role != "strata" && length(lv)) {
+      msg <- sprintf("%s; '%s' is the reference level", msg, lv[1])
+    }
+    paste0(msg, ". To set the level order, derive this column as a factor in the worker's datasets.yaml.")
+  }, character(1))
+}
+
+# The single grouping column used for per-group counts, if any.
+grouping_column <- function(roles, data) {
+  for (r in c("group", "exposure")) {
+    col <- roles[[r]]
+    if (!is.null(col) && is.factor(data[[col]])) return(col)
+  }
+  NULL
+}
+
+# Returns list(data, n_dropped) or stops with needs_decision / refused.
+apply_na_policy <- function(card, roles, data, na_action) {
+  if (!(na_action %in% NA_ACTIONS)) {
+    stop_runtime("invalid_arguments", sprintf("na_action must be one of: %s.", paste(NA_ACTIONS, collapse = ", ")))
+  }
+  cols <- unique(unlist(roles))
+  n_missing <- vapply(cols, function(col) sum(is.na(data[[col]])), integer(1))
+  n_missing <- n_missing[n_missing > 0]
+  if (!length(n_missing)) return(list(data = data, n_dropped = 0L))
+
+  affected <- names(roles)[vapply(names(roles), function(r) any(roles[[r]] %in% names(n_missing)), logical(1))]
+  policy <- card$na_policy %||% list()
+  cc_ok <- vapply(affected, function(r) "complete_case" %in% unlist(policy[[r]]), logical(1))
+
+  gcol <- grouping_column(roles, data)
+  by_group <- NULL
+  if (!is.null(gcol)) {
+    g <- as.character(data[[gcol]])
+    g[is.na(g)] <- "NA"
+    by_group <- lapply(names(n_missing), function(col) {
+      as.list(tapply(is.na(data[[col]]), factor(g, unique(c(levels(data[[gcol]]), g))), sum))
+    })
+    names(by_group) <- names(n_missing)
+  }
+  extra <- list(
+    n_missing = as.list(n_missing),
+    n_missing_by_group = by_group,
+    group_column = gcol,
+    affected_roles = as.list(affected)
+  )
+
+  if (!all(cc_ok)) {
+    stop_runtime(
+      "missing_values",
+      sprintf(
+        "Missing values in role(s) %s, whose na_policy allows only 'refuse'. Fix them upstream in the dataset derivation.",
+        paste(affected[!cc_ok], collapse = ", ")
+      ),
+      status = "refused",
+      extra = c(extra, list(allowed_na_actions = list("refuse")))
+    )
+  }
+  if (na_action == "refuse") {
+    stop_runtime(
+      "missing_values",
+      sprintf(
+        "Missing values in %s. Re-call with na_action = 'complete_case' to drop %d row(s), or fix the data.",
+        paste(sprintf("%s (%d)", names(n_missing), n_missing), collapse = ", "),
+        sum(!stats::complete.cases(data[cols]))
+      ),
+      status = "needs_decision",
+      extra = c(extra, list(allowed_na_actions = list("refuse", "complete_case")))
+    )
+  }
+  keep <- stats::complete.cases(data[cols])
+  list(data = data[keep, , drop = FALSE], n_dropped = sum(!keep))
+}
+
+# ---------------------------------------------------------------------------
+# Preconditions
+
+role_vector <- function(roles, data, role) {
+  cols <- roles[[role]]
+  if (is.null(cols)) return(NULL)
+  if (length(cols) == 1) data[[cols]] else data[cols]
+}
+
+applies <- function(expr, roles, data, args) {
+  if (is.null(expr)) return(TRUE)
+  env <- new.env(parent = baseenv())
+  for (r in names(roles)) assign(r, role_vector(roles, data, r), envir = env)
+  for (a in names(args)) assign(a, args[[a]], envir = env)
+  isTRUE(eval(parse(text = expr), envir = env))
+}
+
+# Splits row indices by the level of `per` (a role name or "overall").
+split_rows <- function(per, roles, data) {
+  idx <- seq_len(nrow(data))
+  if (is.null(per) || per == "overall" || is.null(roles[[per]])) return(list(overall = idx))
+  g <- data[[roles[[per]][1]]]
+  if (!is.factor(g)) return(list(overall = idx))
+  split(idx, droplevels(g))
+}
+
+event_indicator <- function(roles, data, args) {
+  if (!is.null(roles$event)) return(data[[roles$event]] == 1)
+  if (!is.null(roles$event_type)) {
+    et <- data[[roles$event_type]]
+    if (!is.null(args$cause)) return(as.character(et) == args$cause)
+    return(as.integer(et) != 1L)
+  }
+  rep(FALSE, nrow(data))
+}
+
+n_parameters <- function(roles, data) {
+  cols <- c(roles$exposure, roles$group, roles$covariate)
+  sum(vapply(cols, function(col) {
+    x <- data[[col]]
+    if (is.factor(x)) length(unique(x)) - 1L else 1L
+  }, integer(1)))
+}
+
+run_check <- function(pc, roles, data, args) {
+  p <- pc$params %||% list()
+  time <- if (!is.null(roles$time)) data[[roles$time]]
+  switch(pc$check,
+    event_binary = {
+      ev <- data[[roles$event]]
+      list(ok = all(ev %in% c(0, 1)))
+    },
+    time_nonnegative = list(ok = all(time >= 0)),
+    n_levels = {
+      x <- data[[roles[[p$role]]]]
+      k <- length(unique(x))
+      list(ok = (is.null(p$min) || k >= p$min) && (is.null(p$max) || k <= p$max), detail = sprintf("%s has %d level(s)", p$role, k))
+    },
+    min_events = {
+      ev <- event_indicator(roles, data, args)
+      counts <- vapply(split_rows(p$per, roles, data), function(i) sum(ev[i]), numeric(1))
+      list(ok = all(counts >= p$min), detail = paste(sprintf("%s: %d", names(counts), as.integer(counts)), collapse = ", "))
+    },
+    median_reached = {
+      ev <- event_indicator(roles, data, args)
+      rows <- split_rows(p$per, roles, data)
+      reached <- vapply(rows, function(i) {
+        fit <- survfit(Surv(time[i], ev[i]) ~ 1)
+        any(fit$surv <= 0.5)
+      }, logical(1))
+      list(ok = all(reached), detail = if (!all(reached)) paste("not reached in:", paste(names(rows)[!reached], collapse = ", ")))
+    },
+    within_followup = {
+      tt <- args[[p$arg]]
+      maxes <- vapply(split_rows(p$per, roles, data), function(i) max(time[i]), numeric(1))
+      list(ok = all(max(tt) <= maxes), detail = paste(sprintf("%s max follow-up %g", names(maxes), maxes), collapse = ", "))
+    },
+    min_at_risk = {
+      tt <- args[[p$arg]]
+      rows <- split_rows(if (!is.null(roles$group)) "group" else "overall", roles, data)
+      at_risk <- vapply(rows, function(i) min(vapply(tt, function(t) sum(time[i] >= t), numeric(1))), numeric(1))
+      list(ok = all(at_risk >= p$min), detail = paste(sprintf("%s: %d at risk", names(at_risk), as.integer(at_risk)), collapse = ", "))
+    },
+    events_per_parameter = {
+      k <- n_parameters(roles, data)
+      e <- sum(event_indicator(roles, data, args))
+      list(ok = k == 0 || e / k >= p$min, detail = sprintf("%d events / %d coefficients", as.integer(e), as.integer(k)))
+    },
+    cause_has_events = {
+      et <- data[[roles$event_type]]
+      cause <- args$cause
+      ok <- !is.null(cause) && cause %in% levels(et)[-1] && sum(as.character(et) == cause) > 0
+      list(ok = ok, detail = sprintf("event types: %s", paste(levels(et)[-1], collapse = ", ")))
+    },
+    stop_runtime("invalid_card", sprintf("Unknown precondition check '%s'.", pc$check))
+  )
+}
+
+run_preconditions <- function(card, roles, data, args) {
+  results <- list()
+  warnings <- character()
+  for (pc in card$preconditions %||% list()) {
+    entry <- list(check = pc$check, params = pc$params, on_fail = pc$on_fail)
+    if (!applies(pc$applies_when, roles, data, args)) {
+      entry$status <- "skipped"
+    } else {
+      res <- run_check(pc, roles, data, args)
+      entry$status <- if (isTRUE(res$ok)) "passed" else "failed"
+      entry$detail <- res$detail
+      if (!isTRUE(res$ok)) {
+        entry$message <- trimws(pc$message)
+        if (identical(pc$on_fail, "refuse")) {
+          results[[length(results) + 1]] <- entry
+          stop_runtime("precondition_failed", trimws(pc$message), status = "refused",
+                       extra = list(check = pc$check, checks = results))
+        }
+        warnings <- c(warnings, trimws(pc$message))
+      }
+    }
+    results[[length(results) + 1]] <- entry
+  }
+  list(checks = results, warnings = warnings)
+}
+
+# ---------------------------------------------------------------------------
+# Helpers for tools
+
+bt <- function(x) paste0("`", x, "`")
+
+surv_lhs <- function(roles, event_expr = NULL) {
+  ev <- event_expr %||% bt(roles$event %||% roles$event_type)
+  sprintf("Surv(%s, %s)", bt(roles$time), ev)
+}
+
+strata_term <- function(roles) {
+  if (is.null(roles$strata)) return(character())
+  sprintf("strata(%s)", bt(roles$strata))
+}
+
+make_formula <- function(lhs, rhs) {
+  if (!length(rhs)) rhs <- "1"
+  stats::as.formula(paste(lhs, "~", paste(rhs, collapse = " + ")), env = globalenv())
+}
+
+strata_labels <- function(x) sub("^[^=]*=", "", x)
+
+relevel_reference <- function(data, col, reference) {
+  x <- data[[col]]
+  if (!is.factor(x)) return(data)
+  x <- droplevels(x)
+  if (!is.null(reference)) {
+    if (!(reference %in% levels(x))) {
+      stop_runtime("invalid_arguments", sprintf("Reference '%s' is not a level of %s (levels: %s).",
+                                                reference, col, paste(levels(x), collapse = ", ")))
+    }
+    x <- stats::relevel(x, ref = reference)
+  }
+  data[[col]] <- x
+  data
+}
+
+one_sided_p <- function(z, alternative) {
+  switch(alternative,
+    two.sided = 2 * stats::pnorm(-abs(z)),
+    less = stats::pnorm(z),
+    greater = stats::pnorm(z, lower.tail = FALSE)
+  )
+}
+
+# ---------------------------------------------------------------------------
+# Request
+
+package_versions <- function(card) {
+  pkgs <- unique(c("survival", "jsonlite", card$method$package, names(card$environment)))
+  pkgs <- setdiff(pkgs, "R")
+  pkgs <- pkgs[vapply(pkgs, function(p) nzchar(system.file(package = p)), logical(1))]
+  list(
+    R = paste(R.version$major, R.version$minor, sep = "."),
+    packages = lapply(stats::setNames(pkgs, pkgs), function(p) as.character(utils::packageVersion(p)))
+  )
+}
+
+tool_function <- function(card) {
+  fname <- paste0("run_", sub("^[^.]*\\.", "", card$id))
+  if (!exists(fname, mode = "function")) {
+    stop_runtime("not_implemented", sprintf("No R implementation for %s (%s).", card$id, fname))
+  }
+  get(fname, mode = "function")
+}
+
+run_request <- function(req, data, cards_dir = NULL) {
+  resp <- list(status = "error", tool_id = req$tool_id, card_version = NULL,
+               outputs = list(), warnings = list(), checks = list(),
+               n_used = NULL, n_dropped = NULL)
+  r_warnings <- character()
+  card <- NULL
+  result <- withCallingHandlers(
+    tryCatch({
+      card <- load_card(req$tool_id, cards_dir %||% req$cards_dir)
+      resp$card_version <- card$version
+      roles <- normalize_roles(req$roles %||% list())
+      validate_roles(card, roles, data)
+      args <- resolve_args(card, req$args)
+      co <- coerce_columns(as.data.frame(data), roles)
+      data <- co$data[unique(unlist(roles))]
+      na <- apply_na_policy(card, roles, data, req$na_action %||% "refuse")
+      data <- na$data
+      resp$n_dropped <- as.integer(na$n_dropped)
+      resp$n_used <- nrow(data)
+      for (r in c("group", "exposure", "strata")) {
+        col <- roles[[r]]
+        if (!is.null(col) && is.factor(data[[col]])) data[[col]] <- droplevels(data[[col]])
+      }
+      pre <- run_preconditions(card, roles, data, args)
+      resp$checks <- pre$checks
+      out <- tool_function(card)(data, roles, args)
+      if (!identical(as.integer(out$n_model), as.integer(resp$n_used))) {
+        stop_runtime("row_count_mismatch", sprintf(
+          "The model used %s rows but %d were passed after missing-value handling.",
+          paste(out$n_model, collapse = "/"), resp$n_used
+        ))
+      }
+      resp$status <- "ok"
+      resp$outputs <- out$outputs
+      resp$warnings <- as.list(c(coercion_warnings(co$coerced, data, args), pre$warnings))
+      resp
+    }, statrails_stop = function(e) {
+      resp$status <- e$status
+      resp$reason <- e$reason
+      resp$message <- conditionMessage(e)
+      for (k in names(e$extra)) resp[k] <- list(e$extra[[k]])
+      resp
+    }, error = function(e) {
+      resp$status <- "error"
+      resp$reason <- "r_error"
+      resp$message <- conditionMessage(e)
+      resp
+    }),
+    warning = function(w) {
+      r_warnings <<- c(r_warnings, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  if (length(r_warnings)) result$warnings <- c(result$warnings, as.list(paste("R warning:", r_warnings)))
+  if (!is.null(card)) {
+    result$versions <- package_versions(card)
+    if (identical(result$status, "ok")) {
+      result$interpretation <- card$interpretation
+      result$follow_ups <- card$follow_ups
+    }
+  }
+  result
+}
+
+to_json <- function(x) {
+  jsonlite::toJSON(x, auto_unbox = TRUE, null = "null", na = "null", digits = NA, dataframe = "rows")
+}
+
+run_request_json <- function(req_json, data, cards_dir = NULL) {
+  req <- jsonlite::fromJSON(req_json, simplifyVector = FALSE)
+  to_json(run_request(req, data, cards_dir))
+}

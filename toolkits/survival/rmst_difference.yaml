@@ -1,0 +1,145 @@
+id: survival.rmst_difference
+version: 0.1.0
+status: draft
+title: Difference in restricted mean survival time between two groups
+toolkit: survival
+
+estimand:
+  concept: rmst_difference
+  stato: null  # TODO: map
+  summary: >
+    The difference (and ratio) in restricted mean survival time up to tau
+    between two groups, with confidence intervals and p-values. Also the
+    ratio of restricted mean time lost.
+
+method:
+  concept: kaplan_meier_area_comparison
+  stato: null  # TODO: map
+  name: Unadjusted two-sample RMST comparison (Uno et al.)
+  package: survRM2
+  function: rmst2
+
+description: >
+  Compare two groups (e.g. treatment vs. control) by the difference in
+  restricted mean survival time up to tau: how much more event-free time,
+  on average, one group gets within the window. A robust alternative or
+  complement to the hazard ratio when proportional hazards fails or curves
+  cross. Gives the difference, the ratio and the ratio of time lost, each
+  with a CI and p-value.
+
+aliases: [RMST difference, RMST ratio, restricted mean survival comparison, gain in survival time, non-proportional hazards treatment effect]
+
+when_to_use:
+  - Quantifying a two-group effect on an interpretable time scale
+  - Proportional hazards fails or is doubtful, so a single HR misleads
+
+when_not_to_use:
+  - situation: More than two groups
+    redirect: null  # not supported by rmst2; compare pairs explicitly
+  - situation: Adjusting for covariates
+    redirect: null  # covariate-adjusted RMST: wish list / later card
+  - situation: Describing RMST in each group without comparing
+    redirect: survival.rmst
+
+data_roles:
+  required: [time, event, group]
+  optional: []
+
+arguments:
+  - name: tau
+    type: numeric
+    default: null
+    required: true
+    doc: >
+      End of the window. No default. rmst2 itself has a default tau (the
+      smaller of the two groups' largest observed times); StatRails requires
+      it to be stated so the estimand is fixed in advance.
+  - name: reference
+    type: string
+    default: null
+    doc: The comparator level of group (arm 0). Defaults to the level declared in the dataset schema.
+  - name: conf_level
+    type: numeric
+    default: 0.95
+    allowed: "(0, 1)"
+
+na_policy:
+  time: [refuse]
+  event: [refuse]
+  group: [refuse, complete_case]
+
+preconditions:
+  - check: event_binary
+    on_fail: refuse
+    message: The event role must be coded 0/1 with 1 = event.
+  - check: n_levels
+    params: {role: group, min: 2, max: 2}
+    on_fail: refuse
+    message: RMST difference compares exactly 2 groups.
+  - check: within_followup
+    params: {arg: tau, per: group}
+    on_fail: refuse
+    message: tau is later than the last observed time in one group; choose tau no later than the shorter group's maximum follow-up.
+  - check: min_at_risk
+    params: {arg: tau, min: 10}
+    on_fail: warn
+    message: Fewer than 10 subjects at risk at tau in a group; the estimate is unstable.
+
+assumptions:
+  - concept: non_informative_censoring
+    checked_by: null
+
+call: |
+  arm <- as.integer(data${group} != "{reference}")
+  fit <- survRM2::rmst2(
+    time = data${time},
+    status = data${event},
+    arm = arm,
+    tau = {tau},
+    alpha = 1 - {conf_level}
+  )
+  fit$unadjusted.result
+
+outputs:
+  - {name: measure, type: string, doc: "rmst_difference (arm 1 - arm 0), rmst_ratio (arm 1 / arm 0) or rmtl_ratio (time lost, arm 1 / arm 0)."}
+  - {name: comparison, type: string, doc: '"<level> vs <reference>".'}
+  - {name: estimate, type: numeric}
+  - {name: lcl, type: numeric}
+  - {name: ucl, type: numeric}
+  - {name: p_value, type: numeric}
+  - {name: rmst_arm1, type: numeric, doc: Per-group RMST, for context.}
+  - {name: rmst_arm0, type: numeric}
+
+interpretation:
+  guide: >
+    Lead with the difference in time units, e.g. "Over 2 years, women had on
+    average 124 more days alive than men (RMST 435 vs. 311 days; difference
+    124, 95% CI 58-189, p < 0.001)." Always state tau. The ratio is useful
+    for comparing across windows of different length.
+  pitfalls:
+    - The result depends on tau; a different window gives a different answer.
+    - A difference in RMST is not a difference in medians.
+    - The p-value tests RMST equality up to tau only, not equality of the whole curves.
+
+follow_ups:
+  - tool: survival.ph_check
+    reason: If RMST was chosen because PH looked doubtful, record the PH check alongside.
+
+golden_tests:
+  - name: lung, Female vs Male, tau 730
+    dataset: survival::lung
+    derive: {event: "status == 2", sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {time: time, event: event, group: sex}
+    args: {tau: 730, reference: Male}
+    expected:
+      - {measure: rmst_difference, estimate: 123.587442, lcl: 58.141436, ucl: 189.033448, p_value: 0.0002146058}
+      - {measure: rmst_ratio, estimate: 1.397237, lcl: 1.1754413, ucl: 1.6608833, p_value: 0.0001489421}
+      - {measure: rmtl_ratio, estimate: 0.704959, lcl: 0.5759336, ucl: 0.8628897, p_value: 0.0006994966}
+    tolerance: 1.0e-6
+    source: self
+    consistency: "difference equals survival.rmst Female - Male at tau 730 (434.705208 - 311.117766 = 123.587442)"
+
+environment:
+  R: 4.5.1
+  survival: 3.8.6
+  survRM2: 1.0.5

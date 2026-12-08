@@ -1,0 +1,442 @@
+# Retrieval eval set: survival toolkit (v0.1, 2026-12-04)
+#
+# Each item is a question an analyst might ask, plus a data signature (the
+# registered dataset's columns and roles). search_tools gets both. See
+# evals/README.md for scoring.
+#
+# relevant: graded tools. grade 2 = the right tool; grade 1 = acceptable.
+#   An empty list means no P1 tool answers it (answerable: false). The ideal
+#   result is then to say so, not to return a near miss.
+# must_not: confusable wrong tools. Ranking one above every grade-2 tool is
+#   a specific, reportable error.
+# tags: what the item tests (confusable pairs, data-dependent answers,
+#   phrasing style).
+#
+# All items were written by the author of the tool cards; see README for the
+# vocabulary-overlap caveat.
+
+version: 0.1.0
+toolkit: survival
+
+signatures:
+  trial_os:
+    description: Two-arm randomized trial; overall survival; one event type.
+    columns:
+      - {name: OS_MONTHS, role: time}
+      - {name: OS_EVENT, role: event}
+      - {name: ARM, type: factor, levels: 2}
+      - {name: AGE, type: numeric}
+      - {name: SEX, type: factor, levels: 2}
+      - {name: ECOG, type: factor, levels: 3}
+      - {name: REGION, type: factor, levels: 3}
+  trial_os_3arm:
+    description: Three-arm dose-finding trial; overall survival.
+    columns:
+      - {name: OS_MONTHS, role: time}
+      - {name: OS_EVENT, role: event}
+      - {name: DOSE, type: factor, levels: 3}
+      - {name: AGE, type: numeric}
+  single_arm:
+    description: Single-arm phase 2 study; overall survival; no comparison group.
+    columns:
+      - {name: OS_DAYS, role: time}
+      - {name: OS_EVENT, role: event}
+      - {name: AGE, type: numeric}
+  cohort_os:
+    description: Observational cohort; time to death; a continuous biomarker.
+    columns:
+      - {name: FU_YEARS, role: time}
+      - {name: DEATH, role: event}
+      - {name: BIOMARKER, type: numeric}
+      - {name: AGE, type: numeric}
+      - {name: SEX, type: factor, levels: 2}
+  trial_cr:
+    description: Two-arm transplant trial; time to first of relapse or death without relapse (competing risks).
+    columns:
+      - {name: EFS_MONTHS, role: time}
+      - {name: EFS_STATUS, role: event_type, levels: [censored, relapse, death]}
+      - {name: ARM, type: factor, levels: 2}
+      - {name: AGE, type: numeric}
+      - {name: SEX, type: factor, levels: 2}
+
+items:
+
+  # ---------------------------------------------------------------- km_median
+  - id: s001
+    question: What's the median overall survival in each arm?
+    data: trial_os
+    relevant: [{tool: survival.km_median, grade: 2}]
+    tags: [direct]
+
+  - id: s002
+    question: How long do patients on this study typically live? I need a single number with a confidence interval.
+    data: single_arm
+    relevant: [{tool: survival.km_median, grade: 2}, {tool: survival.rmst, grade: 1}]
+    tags: [lay]
+
+  - id: s003
+    question: Median PFS by treatment group, with the CIs computed the way SAS LIFETEST does it.
+    data: trial_os
+    relevant: [{tool: survival.km_median, grade: 2}]
+    tags: [technical, argument_choice]
+
+  # --------------------------------------------------------- km_survival_at_t
+  - id: s004
+    question: What proportion of patients are still alive at 12 months in each arm?
+    data: trial_os
+    relevant: [{tool: survival.km_survival_at_t, grade: 2}]
+    must_not: [survival.km_median]
+    tags: [direct]
+
+  - id: s005
+    question: Give me the 2-year OS rate for the whole study.
+    data: single_arm
+    relevant: [{tool: survival.km_survival_at_t, grade: 2}]
+    tags: [abbreviation]
+
+  - id: s006
+    question: What's the chance that someone has died by 6 months?
+    data: single_arm
+    relevant: [{tool: survival.km_survival_at_t, grade: 2}]
+    tags: [lay, argument_choice]
+
+  - id: s007
+    question: KM est at 24mo, both arms
+    data: trial_os
+    relevant: [{tool: survival.km_survival_at_t, grade: 2}]
+    tags: [terse]
+
+  # ---------------------------------------------------------------------- rmst
+  - id: s008
+    question: The median isn't reached in either arm. How else can I summarize survival in each group?
+    data: trial_os
+    relevant: [{tool: survival.rmst, grade: 2}, {tool: survival.km_survival_at_t, grade: 1}]
+    must_not: [survival.km_median]
+    tags: [indirect, confusable:km_median-vs-rmst]
+
+  - id: s009
+    question: On average, how much of the first 3 years do patients spend alive?
+    data: single_arm
+    relevant: [{tool: survival.rmst, grade: 2}]
+    tags: [lay]
+
+  - id: s051
+    question: Over the first 5 years of follow-up, how many years does a typical person in this cohort live, on average? Fewer than half have died, so the median is no use.
+    data: cohort_os
+    relevant: [{tool: survival.rmst, grade: 2}]
+    must_not: [survival.km_median]
+    tags: [lay, confusable:km_median-vs-rmst]
+
+  - id: s052
+    question: Just describe each arm's mean survival up to 24 months separately; I'm not comparing them yet.
+    data: trial_os
+    relevant: [{tool: survival.rmst, grade: 2}]
+    must_not: [survival.rmst_difference]
+    tags: [indirect, confusable:rmst-vs-rmst_difference]
+
+  # ----------------------------------------------------------- rmst_difference
+  - id: s010
+    question: The KM curves cross around month 8, so I don't trust a single hazard ratio. What's a better way to quantify the treatment benefit?
+    data: trial_os
+    relevant: [{tool: survival.rmst_difference, grade: 2}]
+    must_not: [survival.cox_hr_unadjusted]
+    tags: [indirect, nph]
+
+  - id: s011
+    question: How many extra months of life, on average, does the new drug give over the first 2 years?
+    data: trial_os
+    relevant: [{tool: survival.rmst_difference, grade: 2}]
+    must_not: [survival.rmst]
+    tags: [lay, confusable:rmst-vs-rmst_difference]
+
+  - id: s012
+    question: Restricted mean difference between arms at tau = 36 months
+    data: trial_os
+    relevant: [{tool: survival.rmst_difference, grade: 2}]
+    tags: [technical]
+
+  # ------------------------------------------------------------------- logrank
+  - id: s013
+    question: Is there a significant difference in survival between the two arms?
+    data: trial_os
+    relevant: [{tool: survival.logrank, grade: 2}, {tool: survival.cox_hr_unadjusted, grade: 1}]
+    tags: [direct, confusable:logrank-vs-cox]
+
+  - id: s014
+    question: Run the primary analysis as a log-rank test stratified by region.
+    data: trial_os
+    relevant: [{tool: survival.logrank, grade: 2}]
+    tags: [technical, argument_choice]
+
+  - id: s015
+    question: Test whether the experimental arm has fewer deaths than control, one-sided at 2.5%.
+    data: trial_os
+    relevant: [{tool: survival.logrank, grade: 2}, {tool: survival.cox_hr_unadjusted, grade: 1}]
+    tags: [argument_choice]
+
+  - id: s016
+    question: Do the three dose groups differ in survival?
+    data: trial_os_3arm
+    relevant: [{tool: survival.logrank, grade: 2}, {tool: survival.cox_hr_unadjusted, grade: 1}]
+    tags: [direct]
+
+  # --------------------------------------------------------- cox_hr_unadjusted
+  - id: s017
+    question: What's the hazard ratio for treatment versus control?
+    data: trial_os
+    relevant: [{tool: survival.cox_hr_unadjusted, grade: 2}]
+    must_not: [survival.cox_hr_adjusted]
+    tags: [direct, confusable:cox-unadj-vs-adj]
+
+  - id: s018
+    question: How much does the treatment reduce the risk of death? I need an effect size with a confidence interval, not just a p-value.
+    data: trial_os
+    relevant: [{tool: survival.cox_hr_unadjusted, grade: 2}, {tool: survival.rmst_difference, grade: 1}]
+    must_not: [survival.logrank]
+    tags: [lay, confusable:logrank-vs-cox]
+
+  - id: s019
+    question: Is the biomarker associated with mortality? Give me a hazard ratio per unit.
+    data: cohort_os
+    relevant: [{tool: survival.cox_hr_unadjusted, grade: 2}]
+    tags: [numeric_exposure]
+
+  - id: s020
+    question: OS HR
+    data: trial_os
+    relevant: [{tool: survival.cox_hr_unadjusted, grade: 2}]
+    tags: [terse]
+
+  - id: s021
+    question: Stratified Cox model for arm with region as the stratification factor, no other covariates.
+    data: trial_os
+    relevant: [{tool: survival.cox_hr_unadjusted, grade: 2}]
+    must_not: [survival.cox_hr_adjusted]
+    tags: [technical, confusable:cox-unadj-vs-adj]
+
+  # ----------------------------------------------------------- cox_hr_adjusted
+  - id: s022
+    question: Hazard ratio for treatment adjusted for age and ECOG.
+    data: trial_os
+    relevant: [{tool: survival.cox_hr_adjusted, grade: 2}]
+    must_not: [survival.cox_hr_unadjusted]
+    tags: [direct, confusable:cox-unadj-vs-adj]
+
+  - id: s023
+    question: Does the biomarker still predict death once you account for age and sex?
+    data: cohort_os
+    relevant: [{tool: survival.cox_hr_adjusted, grade: 2}]
+    must_not: [survival.cox_hr_unadjusted]
+    tags: [lay, numeric_exposure]
+
+  - id: s024
+    question: Fit a multivariable Cox model with arm, age, sex and ECOG.
+    data: trial_os
+    relevant: [{tool: survival.cox_hr_adjusted, grade: 2}]
+    tags: [technical]
+
+  - id: s025
+    question: Could the treatment effect be explained by imbalances in baseline performance status?
+    data: trial_os
+    relevant: [{tool: survival.cox_hr_adjusted, grade: 2}, {tool: survival.cox_hr_unadjusted, grade: 1}]
+    tags: [indirect]
+
+  # ------------------------------------------------------------------ ph_check
+  - id: s026
+    question: Is the proportional hazards assumption OK for my Cox model?
+    data: trial_os
+    relevant: [{tool: survival.ph_check, grade: 2}]
+    must_not: [survival.cox_hr_unadjusted]
+    tags: [direct, confusable:cox-vs-ph_check]
+
+  - id: s027
+    question: Does the treatment effect wear off over time?
+    data: trial_os
+    relevant: [{tool: survival.ph_check, grade: 2}, {tool: survival.rmst_difference, grade: 1}]
+    tags: [indirect, nph]
+
+  - id: s028
+    question: Check the Schoenfeld residuals.
+    data: trial_os
+    relevant: [{tool: survival.ph_check, grade: 2}]
+    tags: [technical, terse]
+
+  # --------------------------------------------------------------- cuminc_at_t
+  - id: s029
+    question: Cumulative incidence of relapse at 3 years by arm, treating death as a competing risk.
+    data: trial_cr
+    relevant: [{tool: survival.cuminc_at_t, grade: 2}]
+    tags: [technical]
+
+  - id: s030
+    question: Some patients die before they ever get the chance to relapse. What's the 5-year relapse rate?
+    data: trial_cr
+    relevant: [{tool: survival.cuminc_at_t, grade: 2}]
+    must_not: [survival.km_survival_at_t]
+    tags: [lay, confusable:km-vs-cuminc]
+
+  # -------------------------------------------------------------- fine_gray
+  - id: s031
+    question: Does the treatment lower a patient's actual chance of relapsing, given that some patients die first?
+    data: trial_cr
+    relevant: [{tool: survival.fine_gray_unadjusted, grade: 2}, {tool: survival.cuminc_at_t, grade: 1}]
+    must_not: [survival.cs_hr_unadjusted]
+    tags: [lay, confusable:fine_gray-vs-cs_hr]
+
+  - id: s032
+    question: Subdistribution hazard ratio for relapse, arm B vs arm A.
+    data: trial_cr
+    relevant: [{tool: survival.fine_gray_unadjusted, grade: 2}]
+    tags: [technical]
+
+  - id: s033
+    question: For counselling patients about their absolute risk of relapse, how much does the arm they're on matter?
+    data: trial_cr
+    relevant: [{tool: survival.fine_gray_unadjusted, grade: 2}, {tool: survival.cuminc_at_t, grade: 1}]
+    must_not: [survival.cs_hr_unadjusted]
+    tags: [indirect, confusable:fine_gray-vs-cs_hr]
+
+  # ----------------------------------------------------------------- cs_hr
+  - id: s034
+    question: Does treatment change the rate of relapse among patients who are still alive and relapse-free?
+    data: trial_cr
+    relevant: [{tool: survival.cs_hr_unadjusted, grade: 2}]
+    must_not: [survival.fine_gray_unadjusted]
+    tags: [indirect, confusable:fine_gray-vs-cs_hr]
+
+  - id: s035
+    question: Cause-specific hazard ratio for death without relapse.
+    data: trial_cr
+    relevant: [{tool: survival.cs_hr_unadjusted, grade: 2}]
+    tags: [technical]
+
+  - id: s036
+    question: Is the drug really acting on relapse, or does it only look that way because fewer patients die?
+    data: trial_cr
+    relevant: [{tool: survival.cs_hr_unadjusted, grade: 2}, {tool: survival.fine_gray_unadjusted, grade: 1}]
+    tags: [indirect, confusable:fine_gray-vs-cs_hr]
+
+  # ------------------------------------- same words, different data, different tool
+  - id: s037
+    question: Hazard ratio for treatment on relapse.
+    data: trial_cr
+    relevant: [{tool: survival.cs_hr_unadjusted, grade: 2}, {tool: survival.fine_gray_unadjusted, grade: 1}]
+    must_not: [survival.cox_hr_unadjusted]
+    tags: [data_dependent]
+    pair: s038
+
+  - id: s038
+    question: Hazard ratio for treatment.
+    data: trial_os
+    relevant: [{tool: survival.cox_hr_unadjusted, grade: 2}]
+    must_not: [survival.cs_hr_unadjusted]
+    tags: [data_dependent]
+    pair: s037
+
+  - id: s039
+    question: What's the probability of dying within 2 years?
+    data: trial_os
+    relevant: [{tool: survival.km_survival_at_t, grade: 2}]
+    must_not: [survival.cuminc_at_t]
+    tags: [data_dependent, confusable:km-vs-cuminc]
+    pair: s040
+
+  - id: s040
+    question: What's the probability of dying without relapse within 2 years?
+    data: trial_cr
+    relevant: [{tool: survival.cuminc_at_t, grade: 2}]
+    must_not: [survival.km_survival_at_t]
+    tags: [data_dependent, confusable:km-vs-cuminc]
+    pair: s039
+
+  - id: s041
+    question: Median time to relapse by arm.
+    data: trial_cr
+    relevant: []
+    answerable: false
+    must_not: [survival.km_median]
+    note: The competing-risks median (planned, P3) is the right tool; 1 - KM median ignores competing deaths. cuminc_at_t is a reasonable fallback.
+    acceptable_fallback: [survival.cuminc_at_t]
+    tags: [data_dependent, unanswerable]
+
+  # ------------------------------------------------------------ multi-tool
+  - id: s042
+    question: Give me the standard OS efficacy summary for the CSR, with medians, the hazard ratio and the log-rank p-value.
+    data: trial_os
+    relevant:
+      - {tool: survival.km_median, grade: 2}
+      - {tool: survival.cox_hr_unadjusted, grade: 2}
+      - {tool: survival.logrank, grade: 2}
+    tags: [multi_tool, trajectory_seed]
+
+  - id: s043
+    question: Report the treatment hazard ratio and check that the model's assumptions hold.
+    data: trial_os
+    relevant:
+      - {tool: survival.cox_hr_unadjusted, grade: 2}
+      - {tool: survival.ph_check, grade: 2}
+    tags: [multi_tool, trajectory_seed]
+
+  - id: s044
+    question: Describe relapse and death in each arm and estimate the treatment effect on both, accounting for competing risks.
+    data: trial_cr
+    relevant:
+      - {tool: survival.cuminc_at_t, grade: 2}
+      - {tool: survival.cs_hr_unadjusted, grade: 2}
+      - {tool: survival.fine_gray_unadjusted, grade: 2}
+    tags: [multi_tool, trajectory_seed]
+
+  # ---------------------------------------------- no P1 tool should answer these
+  - id: s045
+    question: Difference in median survival between the arms, with a 95% CI.
+    data: trial_os
+    relevant: []
+    answerable: false
+    acceptable_fallback: [survival.km_median, survival.rmst_difference]
+    note: On the wish list (no open-package function).
+    tags: [unanswerable, wish_list]
+
+  - id: s046
+    question: Compare restricted mean survival across the three dose groups.
+    data: trial_os_3arm
+    relevant: []
+    answerable: false
+    acceptable_fallback: [survival.rmst]
+    note: rmst_difference compares exactly 2 groups.
+    tags: [unanswerable, precondition]
+
+  - id: s047
+    question: Test whether the relapse incidence curves differ between arms.
+    data: trial_cr
+    relevant: []
+    answerable: false
+    acceptable_fallback: [survival.fine_gray_unadjusted]
+    must_not: [survival.logrank]
+    note: Gray's test (planned, P2).
+    tags: [unanswerable, planned]
+
+  - id: s048
+    question: What's the median follow-up?
+    data: trial_os
+    relevant: []
+    answerable: false
+    must_not: [survival.km_median]
+    note: Reverse-KM median follow-up (planned, P2). The KM median of survival is a classic wrong answer here.
+    tags: [unanswerable, planned]
+
+  - id: s049
+    question: Fit a Weibull model and report the time ratio for treatment.
+    data: trial_os
+    relevant: []
+    answerable: false
+    must_not: [survival.cox_hr_unadjusted]
+    note: AFT model (planned, P2).
+    tags: [unanswerable, planned]
+
+  - id: s050
+    question: What's the objective response rate in each arm?
+    data: trial_os
+    relevant: []
+    answerable: false
+    note: Not a survival analysis; out of toolkit.
+    tags: [unanswerable, out_of_scope]

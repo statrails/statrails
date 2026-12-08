@@ -1,0 +1,149 @@
+id: survival.rmst
+version: 0.1.0
+status: draft
+title: Restricted mean survival time
+toolkit: survival
+
+estimand:
+  concept: restricted_mean_survival_time
+  stato: null  # TODO: map
+  summary: >
+    The average event-free time over a fixed window from 0 to tau (the area
+    under the Kaplan-Meier curve up to tau), overall or within each group,
+    with a confidence interval.
+
+method:
+  concept: kaplan_meier_area
+  stato: null  # TODO: map
+  name: Area under the Kaplan-Meier curve up to tau
+  package: survival
+  function: survfit
+
+description: >
+  Estimate the restricted mean survival time (RMST): the average time
+  patients live (or stay event-free) within the first tau units of follow-up,
+  e.g. "over 2 years, patients lived on average 12 months". Works when the
+  median is not reached and does not assume proportional hazards. Overall or
+  for each group; descriptive only.
+
+aliases: [RMST, restricted mean, mean survival time, area under the survival curve, life expectancy within window]
+
+when_to_use:
+  - The median is not reached, or the curves are not well summarized by one time point
+  - Proportional hazards is doubtful and an interpretable time-scale summary is wanted
+
+when_not_to_use:
+  - situation: Comparing RMST between two groups (difference or ratio, with a test)
+    redirect: survival.rmst_difference
+  - situation: Competing events are present
+    redirect: survival.cr_rmtl  # planned (P3)
+
+data_roles:
+  required: [time, event]
+  optional: [group]
+
+arguments:
+  - name: tau
+    type: numeric
+    default: null
+    required: true
+    doc: >
+      End of the window, in the units of the time role. No default: RMST
+      depends entirely on tau, so it must be chosen and reported (ideally
+      prespecified).
+  - name: conf_level
+    type: numeric
+    default: 0.95
+    allowed: "(0, 1)"
+
+na_policy:
+  time: [refuse]
+  event: [refuse]
+  group: [refuse, complete_case]
+
+preconditions:
+  - check: event_binary
+    on_fail: refuse
+    message: The event role must be coded 0/1 with 1 = event.
+  - check: time_nonnegative
+    on_fail: refuse
+    message: Follow-up times must be >= 0.
+  - check: within_followup
+    params: {arg: tau, per: group}
+    on_fail: refuse
+    message: >
+      tau is later than the last observed time in at least one group; the
+      curve is undefined there. Choose tau no later than the shortest
+      group's maximum follow-up.
+  - check: min_at_risk
+    params: {arg: tau, min: 10}
+    on_fail: warn
+    message: Fewer than 10 subjects at risk at tau; the tail of the curve, and so the RMST, is unstable.
+
+assumptions:
+  - concept: non_informative_censoring
+    checked_by: null
+
+call: |
+  fit <- survival::survfit(
+    survival::Surv({time}, {event}) ~ {group | 1},
+    data = data
+  )
+  tab <- summary(fit, rmean = {tau})$table
+  # lcl/ucl = rmean -/+ qnorm(1 - (1 - {conf_level}) / 2) * se(rmean)
+
+outputs:
+  - {name: group, type: string, doc: Group level, or "overall".}
+  - {name: tau, type: numeric}
+  - {name: rmst, type: numeric, doc: Restricted mean survival time up to tau.}
+  - {name: se, type: numeric}
+  - {name: lcl, type: numeric, doc: Normal-approximation lower limit.}
+  - {name: ucl, type: numeric, doc: Normal-approximation upper limit.}
+
+interpretation:
+  guide: >
+    Report RMST with tau and its units, e.g. "Over the first 2 years (730
+    days), mean survival was 357 days (95% CI 325-389)." RMST can be read as
+    expected event-free time within the window.
+  pitfalls:
+    - RMST at different tau values are not comparable; always state tau.
+    - Choosing tau after seeing the results invites bias; prespecify it.
+    - RMST is not the mean survival time; it ignores everything after tau.
+
+follow_ups:
+  - tool: survival.rmst_difference
+    reason: With two groups, the difference in RMST is the usual comparative summary.
+
+golden_tests:
+  - name: lung RMST to 730 days, overall and by sex
+    dataset: survival::lung
+    derive: {event: "status == 2", sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {time: time, event: event, group: sex}
+    args: {tau: 730}
+    expected:
+      - {group: Male, tau: 730, rmst: 311.117766, se: 19.301719, lcl: 273.287092, ucl: 348.948440}
+      - {group: Female, tau: 730, rmst: 434.705208, se: 27.247595, lcl: 381.300903, ucl: 488.109514}
+    tolerance: 1.0e-5
+    source: cross_package
+    cross_check: "survRM2::rmst2(time, event, arm = sex == 'Female', tau = 730): per-arm Est. 311.11777 / 434.7052, se 19.30172 / 27.2476, same CIs"
+  - name: lung RMST to 730 days, overall
+    dataset: survival::lung
+    derive: {event: "status == 2"}
+    roles: {time: time, event: event}
+    args: {tau: 730}
+    expected:
+      - {group: overall, tau: 730, rmst: 357.073252, se: 16.219344, lcl: 325.283921, ucl: 388.862582}
+    tolerance: 1.0e-6
+    source: self
+  - name: tau beyond follow-up must refuse
+    dataset: survival::lung
+    derive: {event: "status == 2", sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {time: time, event: event, group: sex}
+    args: {tau: 1000}
+    expected: {status: refused, check: within_followup}  # Female max follow-up is 965
+    source: self
+
+environment:
+  R: 4.5.1
+  survival: 3.8.6
+  survRM2: 1.0.5  # cross-check only

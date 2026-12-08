@@ -1,0 +1,169 @@
+id: survival.cs_hr_unadjusted
+version: 0.1.0
+status: draft
+title: Unadjusted cause-specific hazard ratio
+toolkit: survival
+
+estimand:
+  concept: cause_specific_hazard_ratio
+  stato: null  # TODO: map
+  summary: >
+    The ratio of the hazard of one event type, among subjects still free of
+    all events, between exposure levels (or per unit), in the presence of
+    competing risks.
+
+method:
+  concept: cox_proportional_hazards
+  stato: null  # TODO: map
+  name: Cox model for one cause, with competing events censored
+  package: survival
+  function: coxph
+
+description: >
+  Estimate how a group or exposure changes the rate of one specific event
+  type among patients still at risk, when other event types compete (e.g.
+  the effect of treatment on the relapse rate when patients can also die
+  without relapse). Fits a Cox model for that cause, censoring the competing
+  events. Gives a cause-specific hazard ratio with a CI and p-value.
+
+aliases: [cause-specific hazard, cause-specific HR, csHR, competing risks Cox, etiologic hazard ratio]
+
+when_to_use:
+  - Competing risks are present and the question is about the effect on the rate of one cause (etiology, mechanism)
+  - Alongside Fine-Gray, to separate effects on the event from effects on the competing event
+
+when_not_to_use:
+  - situation: The question is about absolute risk or prognosis (cumulative incidence)
+    redirect: survival.fine_gray_unadjusted
+  - situation: Adjusting for covariates
+    redirect: survival.cs_hr_adjusted  # planned (P2)
+  - situation: No competing events
+    redirect: survival.cox_hr_unadjusted
+
+data_roles:
+  required: [time, event_type, exposure]
+  optional: [strata]
+
+arguments:
+  - name: cause
+    type: string
+    default: null
+    required: true
+    doc: The event type of interest; a non-censoring level of event_type. Other event types are censored.
+  - name: reference
+    type: string
+    default: null
+    doc: Reference level when exposure is a factor. Defaults to the level declared in the dataset schema.
+  - name: conf_level
+    type: numeric
+    default: 0.95
+    allowed: "(0, 1)"
+  - name: ties
+    type: string
+    default: efron
+    allowed: [efron, breslow, exact]
+  - name: alternative
+    type: string
+    default: two.sided
+    allowed: [two.sided, less, greater]
+    doc: Only allowed with a 2-level factor or a numeric exposure.
+
+na_policy:
+  time: [refuse]
+  event_type: [refuse]
+  exposure: [refuse, complete_case]
+  strata: [refuse, complete_case]
+
+preconditions:
+  - check: time_nonnegative
+    on_fail: refuse
+    message: Follow-up times must be >= 0.
+  - check: cause_has_events
+    on_fail: refuse
+    message: The cause is not an event type in the data, or has no events.
+  - check: n_levels
+    params: {role: exposure, min: 2}
+    applies_when: "is.factor(exposure)"
+    on_fail: refuse
+    message: A factor exposure needs at least 2 levels.
+  - check: n_levels
+    params: {role: exposure, max: 2}
+    applies_when: "is.factor(exposure) && alternative != 'two.sided'"
+    on_fail: refuse
+    message: A one-sided test needs a factor exposure with exactly 2 levels.
+
+assumptions:
+  - concept: proportional_hazards
+    checked_by: survival.ph_check
+  - concept: non_informative_censoring
+    checked_by: null
+
+call: |
+  data${exposure} <- stats::relevel(factor(data${exposure}), ref = "{reference}")  # factor only
+  fit <- survival::coxph(
+    survival::Surv({time}, {event_type} == "{cause}") ~ {exposure} {+ strata(strata)},
+    data = data,
+    ties = "{ties}"
+  )
+  summary(fit, conf.int = {conf_level})
+
+outputs:
+  - {name: term, type: string}
+  - {name: cause, type: string}
+  - {name: hr, type: numeric, doc: Cause-specific hazard ratio.}
+  - {name: lcl, type: numeric}
+  - {name: ucl, type: numeric}
+  - {name: coef, type: numeric}
+  - {name: se, type: numeric}
+  - {name: z, type: numeric}
+  - {name: p_value, type: numeric}
+  - {name: n_subjects, type: integer}
+  - {name: events, type: integer, doc: Events of the cause of interest.}
+
+interpretation:
+  guide: >
+    Report the cause-specific HR with its CI, naming the cause and the
+    competing events, and say it describes the event rate among those still
+    at risk, e.g. "Sex was not associated with the rate of progression to
+    plasma cell malignancy (cause-specific HR for men 0.94, 95% CI 0.65-1.36,
+    p = 0.75), but men had a higher rate of death without progression (HR
+    1.26, 1.10-1.44)." Report every cause's HR, not only the one of interest.
+  pitfalls:
+    - A cause-specific HR does not translate directly into cumulative incidence; a lower rate of the competing event can raise the incidence of the event of interest.
+    - Censoring competing events is correct for this estimand, but 1 - KM from the same data is not a cumulative incidence.
+
+follow_ups:
+  - tool: survival.cs_hr_unadjusted
+    reason: Fit the competing cause too (call again with the other cause).
+  - tool: survival.fine_gray_unadjusted
+    reason: Show the effect on absolute risk.
+  - tool: survival.ph_check
+    reason: Check proportional hazards for the cause-specific model.
+
+golden_tests:
+  - name: mgus2, plasma cell malignancy, men vs women
+    dataset: survival::mgus2
+    derive:
+      etime: "ifelse(pstat == 0, futime, ptime)"
+      event_type: "factor(ifelse(pstat == 0, 2 * death, 1), 0:2, c('censor', 'pcm', 'death'))"
+    roles: {time: etime, event_type: event_type, exposure: sex}
+    args: {cause: pcm, reference: F}
+    expected:
+      - {term: sexM, cause: pcm, hr: 0.942345, lcl: 0.652887, ucl: 1.360136, coef: -0.059384, se: 0.187232, z: -0.317166, p_value: 0.75111779, n_subjects: 1384, events: 115}
+    tolerance: 1.0e-6
+    source: self
+  - name: mgus2, death, men vs women
+    dataset: survival::mgus2
+    derive:
+      etime: "ifelse(pstat == 0, futime, ptime)"
+      event_type: "factor(ifelse(pstat == 0, 2 * death, 1), 0:2, c('censor', 'pcm', 'death'))"
+    roles: {time: etime, event_type: event_type, exposure: sex}
+    args: {cause: death, reference: F}
+    expected:
+      - {term: sexM, cause: death, hr: 1.256081, lcl: 1.097196, ucl: 1.437973, p_value: 0.00095220412, n_subjects: 1384, events: 860}
+    tolerance: 1.0e-6
+    source: self
+
+environment:
+  R: 4.5.1
+  survival: 3.8.6

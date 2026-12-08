@@ -1,0 +1,166 @@
+id: survival.cuminc_at_t
+version: 0.1.0
+status: draft
+title: Cumulative incidence at a landmark time (competing risks)
+toolkit: survival
+
+estimand:
+  concept: cumulative_incidence_at_t
+  stato: null  # TODO: map
+  summary: >
+    The probability of having experienced a specific type of event by time t,
+    when other event types (competing risks) can prevent it, overall or
+    within each group, with a confidence interval.
+
+method:
+  concept: aalen_johansen
+  stato: null  # TODO: map
+  name: Aalen-Johansen estimator of the cumulative incidence function
+  package: survival
+  function: survfit
+
+description: >
+  Estimate the cumulative incidence of one event type by a given time when
+  competing events exist, e.g. the probability of relapse by 5 years when
+  patients can also die without relapse, or of progression to myeloma when
+  death comes first for many. Uses the Aalen-Johansen estimator (the
+  competing-risks counterpart of 1 - Kaplan-Meier). Overall or by group.
+
+aliases: [cumulative incidence, CIF, competing risks, Aalen-Johansen, probability of relapse, incidence of event with death as competing risk]
+
+when_to_use:
+  - Several event types exist and one can preclude the others (e.g. death before relapse)
+  - The absolute risk of a specific event by time t is wanted
+
+when_not_to_use:
+  - situation: Only one event type (no competing events)
+    redirect: survival.km_survival_at_t
+  - situation: Testing whether cumulative incidence differs between groups
+    redirect: survival.gray_test  # planned (P2)
+  - situation: Estimating how a group or covariate changes the risk
+    redirect: survival.fine_gray_unadjusted
+
+data_roles:
+  required: [time, event_type]
+  optional: [group]
+
+arguments:
+  - name: cause
+    type: string
+    default: null
+    required: true
+    doc: The event type of interest; a non-censoring level of event_type.
+  - name: times
+    type: numeric vector
+    default: null
+    required: true
+    doc: Time point(s), in the units of the time role.
+  - name: conf_level
+    type: numeric
+    default: 0.95
+    allowed: "(0, 1)"
+
+na_policy:
+  time: [refuse]
+  event_type: [refuse]
+  group: [refuse, complete_case]
+
+preconditions:
+  - check: time_nonnegative
+    on_fail: refuse
+    message: Follow-up times must be >= 0.
+  - check: cause_has_events
+    on_fail: refuse
+    message: The cause is not an event type in the data, or has no events.
+  - check: within_followup
+    params: {arg: times, per: group}
+    on_fail: refuse
+    message: A requested time is later than the last observed time in at least one group.
+  - check: min_at_risk
+    params: {arg: times, min: 10}
+    on_fail: warn
+    message: Fewer than 10 subjects still at risk at a requested time; the estimate is unstable.
+
+assumptions:
+  - concept: non_informative_censoring
+    checked_by: null
+
+call: |
+  # event_type is a factor whose FIRST level is censoring (role contract).
+  fit <- survival::survfit(
+    survival::Surv({time}, {event_type}) ~ {group | 1},
+    data = data,
+    conf.int = {conf_level}
+  )
+  s <- summary(fit, times = {times})
+  # estimate = s$pstate[, "{cause}"]; lcl = s$lower[, "{cause}"]; ucl = s$upper[, "{cause}"]
+
+outputs:
+  - {name: group, type: string, doc: Group level, or "overall".}
+  - {name: cause, type: string}
+  - {name: time, type: numeric}
+  - {name: n_risk, type: integer}
+  - {name: estimate, type: numeric, doc: Cumulative incidence of the cause by time t.}
+  - {name: lcl, type: numeric}
+  - {name: ucl, type: numeric}
+
+interpretation:
+  guide: >
+    Report the cumulative incidence as a percentage with its CI, the time and
+    the competing events, e.g. "By 10 years, the cumulative incidence of
+    progression to plasma cell malignancy was 7.4% (95% CI 5.6-9.8%) in
+    women and 5.5% (4.1-7.5%) in men, with death without progression as a
+    competing risk." Report the competing event's incidence too.
+  pitfalls:
+    - 1 - KM treating competing events as censored overstates the incidence of the event of interest.
+    - Differences in cumulative incidence can come from differences in the competing event, not the event of interest (e.g. one group dies sooner).
+
+follow_ups:
+  - tool: survival.cuminc_at_t
+    reason: Report the competing cause's cumulative incidence alongside (call again with the other cause).
+  - tool: survival.fine_gray_unadjusted
+    reason: Quantify a group effect on cumulative incidence.
+
+golden_tests:
+  - name: mgus2, plasma cell malignancy and death by 120 months, by sex
+    dataset: survival::mgus2
+    derive:
+      etime: "ifelse(pstat == 0, futime, ptime)"
+      event_type: "factor(ifelse(pstat == 0, 2 * death, 1), 0:2, c('censor', 'pcm', 'death'))"
+    roles: {time: etime, event_type: event_type, group: sex}
+    args: {cause: pcm, times: 120}
+    expected:
+      - {group: F, cause: pcm, time: 120, estimate: 0.073886, lcl: 0.055525, ucl: 0.098318}
+      - {group: M, cause: pcm, time: 120, estimate: 0.055310, lcl: 0.040717, ucl: 0.075134}
+    tolerance: 1.0e-6
+    source: cross_package
+    cross_check: "cmprsk::cuminc(etime, as.integer(event_type) - 1, group = sex) |> cmprsk::timepoints(120): F 1 = 0.073886, M 1 = 0.055310 (estimates only; CIs from survival)"
+  - name: mgus2, death by 120 months, by sex
+    dataset: survival::mgus2
+    derive:
+      etime: "ifelse(pstat == 0, futime, ptime)"
+      event_type: "factor(ifelse(pstat == 0, 2 * death, 1), 0:2, c('censor', 'pcm', 'death'))"
+    roles: {time: etime, event_type: event_type, group: sex}
+    args: {cause: death, times: 120}
+    expected:
+      - {group: F, cause: death, time: 120, estimate: 0.480490, lcl: 0.441396, ucl: 0.523047}
+      - {group: M, cause: death, time: 120, estimate: 0.575178, lcl: 0.539232, ucl: 0.613521}
+    tolerance: 1.0e-6
+    source: cross_package
+    cross_check: "cmprsk::timepoints: F 2 = 0.480490, M 2 = 0.575178"
+  - name: mgus2, overall
+    dataset: survival::mgus2
+    derive:
+      etime: "ifelse(pstat == 0, futime, ptime)"
+      event_type: "factor(ifelse(pstat == 0, 2 * death, 1), 0:2, c('censor', 'pcm', 'death'))"
+    roles: {time: etime, event_type: event_type}
+    args: {cause: pcm, times: 120}
+    expected:
+      - {group: overall, cause: pcm, time: 120, estimate: 0.063722}
+    tolerance: 1.0e-6
+    source: self
+
+environment:
+  R: 4.5.1
+  survival: 3.8.6
+  cmprsk: 2.2.12  # cross-check only

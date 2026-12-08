@@ -2,8 +2,10 @@
 
 **Validated statistical analyses for AI agents, run on your data, on your machine.**
 
-> **Status: pre-alpha / design phase.** There is no code here yet. This README
-> describes what StatRails is meant to be so early collaborators can shape it.
+> **Status: pre-alpha, v0.1 runs locally.** 11 survival tools (R) with golden
+> tests, and a localhost MCP server + worker: see
+> [docs/quickstart.md](docs/quickstart.md). The rest of this README describes
+> where StatRails is headed.
 
 ## What it is
 
