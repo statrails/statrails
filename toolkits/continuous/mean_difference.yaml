@@ -21,9 +21,9 @@ method:
 
 description: >
   Compare the average of a continuous measurement between two independent
-  groups, such as age between men and women or a lab value between
-  treatment groups. Gives the difference in means with a confidence interval
-  and p-value (Welch's unequal-variance t-test by default; Student's pooled
+  groups, such as age by sex or a lab value between treatment groups.
+  Gives the difference in means with a confidence interval (CI) and
+  p-value (Welch's unequal-variance t-test by default; Student's pooled
   t-test on request), plus each group's n, mean and SD.
 
 aliases: [t-test, t test, two-sample t-test, independent samples t-test, unpaired t-test, Welch t-test, Welch's t-test, Student t-test, Student's t-test, compare means, difference in means]
