@@ -466,7 +466,7 @@ class StatRailsServer:
             "n_dropped": r.get("n_dropped"),
         })
         for key in ("n_missing", "n_missing_by_group", "group_column", "allowed_na_actions", "check", "implementation",
-                    "incomplete_pairs"):
+                    "incomplete_pairs", "redirect"):
             if r.get(key) is not None:
                 response[key] = r[key]
         if r.get("status") == "ok":

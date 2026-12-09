@@ -26,17 +26,39 @@ NA_ACTIONS <- c("refuse", "complete_case")
 # a numeric vector whose non-missing values are whole numbers, whatever its
 # storage; it is not R's integer class.
 
+#
+# The categorical types (TK3) need at least one non-missing value, all finite,
+# when numeric, matching the server, which reads them from the metadata's
+# min/max (absent for an all-missing column or one with an infinite value):
+#   binary   a factor with exactly 2 levels, a logical, or numeric 0/1
+#   count    whole numbers >= 0
+#   ordinal  a factor with 3 or more levels (their declared order is the order)
 ROLE_TYPES <- list(
   numeric = function(x) is.numeric(x),
   integer_valued = function(x) is.numeric(x) && all(is.na(x) | x == round(x)),
-  factor = function(x) is.factor(x)
+  factor = function(x) is.factor(x),
+  binary = function(x) {
+    (is.factor(x) && nlevels(x) == 2L) || is.logical(x) ||
+      (is.numeric(x) && any(!is.na(x)) && all(x[!is.na(x)] %in% c(0, 1)))  # 0/1 values are finite
+  },
+  count = function(x) {
+    v <- x[!is.na(x)]
+    is.numeric(x) && length(v) > 0 && all(is.finite(v)) && all(v == round(v)) && all(v >= 0)
+  },
+  ordinal = function(x) is.factor(x) && nlevels(x) >= 3L
 )
-TYPE_PHRASES <- c(numeric = "a numeric column", integer_valued = "an integer-valued numeric column", factor = "a factor")
+TYPE_PHRASES <- c(
+  numeric = "a numeric column", integer_valued = "an integer-valued numeric column", factor = "a factor",
+  binary = "a binary column (a 2-level factor, a logical, or numeric 0/1)",
+  count = "a count column (whole numbers >= 0)",
+  ordinal = "an ordinal factor (3 or more levels, in their declared order)"
+)
 ROLE_DEFAULT_TYPES <- list(
   group = "factor",
   strata = c("factor", "integer_valued"),
   exposure = c("factor", "numeric"),
-  covariate = c("factor", "numeric")
+  covariate = c("factor", "numeric"),
+  person_time = "numeric"
 )
 
 # The types `role` accepts on this card: data_roles.types, else the default.
@@ -82,15 +104,64 @@ check_role_types <- function(card, roles, data) {
 
 TOOL_REGISTRY <- new.env(parent = emptyenv())
 
+#
+# `calls` is either a character vector (every call is required on every run)
+# or a named list pkg::fn -> condition, where the condition is NULL (always
+# required) or a string holding an R expression over the tool's args and
+# roles (see call_applies). A conditional call is required exactly when its
+# condition is TRUE for the run, so a tool whose branches call different
+# functions (e.g. by `method`, or only with `strata`) can declare all of them.
 register_tool <- function(id, fn, calls, script = NULL, replace = FALSE) {
-  stopifnot(is.character(id), length(id) == 1L, is.function(fn), is.character(calls), length(calls) >= 1L)
+  stopifnot(is.character(id), length(id) == 1L, is.function(fn), length(calls) >= 1L)
+  if (is.list(calls)) {
+    if (is.null(names(calls)) || any(!nzchar(names(calls)))) {
+      stop(sprintf("register_tool(%s): a calls list must be named pkg::fn -> condition", id))
+    }
+    when <- lapply(calls, function(cond) {
+      if (is.null(cond)) return(NULL)
+      if (!is.character(cond) || length(cond) != 1L) {
+        stop(sprintf("register_tool(%s): a call condition must be NULL or one string of R code", id))
+      }
+      parse(text = cond)  # fails here, at registration, if the condition doesn't parse
+      cond
+    })
+    calls <- names(calls)
+  } else {
+    stopifnot(is.character(calls))
+    when <- list()
+  }
   bad <- calls[!grepl("^[A-Za-z][A-Za-z0-9.]*::[A-Za-z.][A-Za-z0-9._]*$", calls)]
   if (length(bad)) stop(sprintf("register_tool(%s): calls must be pkg::fn, got %s", id, paste(bad, collapse = ", ")))
+  if (anyDuplicated(calls)) stop(sprintf("register_tool(%s): a call is declared twice", id))
   if (!replace && exists(id, envir = TOOL_REGISTRY, inherits = FALSE)) {
     stop(sprintf("register_tool(%s): the tool is already registered", id))
   }
-  assign(id, list(id = id, fn = fn, calls = unique(calls), script = script), envir = TOOL_REGISTRY)
+  when <- Filter(Negate(is.null), when)
+  assign(id, list(id = id, fn = fn, calls = unique(calls), when = when, script = script), envir = TOOL_REGISTRY)
   invisible(NULL)
+}
+
+# Which declared calls are required for this run: TRUE for unconditional
+# calls, else the value of the call's condition. The condition is evaluated in
+# an environment with every role the card uses (the bound column's vector, or
+# NULL when the role isn't bound) and every resolved argument; its parent is
+# the global environment, so tool helper functions can be used.
+call_applies <- function(entry, card, roles, data, args) {
+  env <- new.env(parent = globalenv())
+  card_roles <- unique(c(unlist(card$data_roles$required), unlist(card$data_roles$optional)))
+  for (r in card_roles) assign(r, role_vector(roles, data, r), envir = env)
+  for (a in names(args)) assign(a, args[[a]], envir = env)
+  vapply(entry$calls, function(call) {
+    cond <- entry$when[[call]]
+    if (is.null(cond)) return(TRUE)
+    val <- tryCatch(eval(parse(text = cond), envir = env), error = function(e) {
+      stop_runtime("invalid_tool", sprintf("%s: the condition for %s failed: %s", entry$id, call, conditionMessage(e)))
+    })
+    if (!is.logical(val) || length(val) != 1L || is.na(val)) {
+      stop_runtime("invalid_tool", sprintf("%s: the condition for %s is not TRUE or FALSE.", entry$id, call))
+    }
+    val
+  }, logical(1))
 }
 
 registered_tool <- function(id) {
@@ -140,14 +211,18 @@ call_traced <- function(entry, data, roles, args) {
 describe_runtime <- function() {
   ids <- sort(ls(TOOL_REGISTRY))
   tools <- lapply(stats::setNames(ids, ids), function(id) {
-    calls <- get(id, envir = TOOL_REGISTRY)$calls
+    entry <- get(id, envir = TOOL_REGISTRY)
+    calls <- entry$calls
     pkgs <- unique(vapply(calls, function(call) split_call(call)$pkg, character(1)))
     pkgs <- stats::setNames(pkgs, pkgs)
-    list(
+    out <- list(
       calls = I(calls),
       packages = lapply(pkgs, function(p) as.character(utils::packageVersion(p))),
       citations = lapply(pkgs, function(p) paste(format(utils::citation(p), style = "text"), collapse = "\n\n"))
     )
+    # Conditional calls only (call -> R condition); unconditional calls are always required.
+    if (length(entry$when)) out$conditions <- entry$when
+    out
   })
   list(
     runtime = "r",
@@ -293,7 +368,8 @@ resolve_args <- function(card, args) {
 # ---------------------------------------------------------------------------
 # Data preparation
 
-# Character/logical group-like columns become factors; logical events become 0/1.
+# Character/logical group-like columns become factors; logical event and outcome
+# columns become 0/1.
 # Returns list(data, coerced): `coerced` lists each group-like column that was
 # converted (role, column, original type), so the response can warn about the
 # reference level (first in C byte order). The event coercion is lossless and not reported.
@@ -307,8 +383,9 @@ coerce_columns <- function(data, roles) {
       }
     }
   }
-  if (!is.null(roles$event) && is.logical(data[[roles$event]])) {
-    data[[roles$event]] <- as.integer(data[[roles$event]])
+  # Logical event and outcome columns become 0/1 (lossless; TRUE = 1).
+  for (r in intersect(c("event", "outcome"), names(roles))) {
+    if (is.logical(data[[roles[[r]]]])) data[[roles[[r]]]] <- as.integer(data[[roles[[r]]]])
   }
   list(data = data, coerced = coerced)
 }
@@ -525,10 +602,13 @@ role_vector <- function(roles, data, role) {
   if (length(cols) == 1) data[[cols]] else data[cols]
 }
 
-applies <- function(expr, roles, data, args) {
+# Evaluates a precondition's applies_when. Every role the card uses is defined:
+# the bound column's vector, or NULL when the role isn't bound (so
+# `!is.null(person_time)` works for an optional role).
+applies <- function(expr, roles, data, args, card_roles = names(roles)) {
   if (is.null(expr)) return(TRUE)
   env <- new.env(parent = baseenv())
-  for (r in names(roles)) assign(r, role_vector(roles, data, r), envir = env)
+  for (r in unique(c(card_roles, names(roles)))) assign(r, role_vector(roles, data, r), envir = env)
   for (a in names(args)) assign(a, args[[a]], envir = env)
   isTRUE(eval(parse(text = expr), envir = env))
 }
@@ -542,6 +622,41 @@ split_rows <- function(per, roles, data) {
   split(idx, droplevels(g))
 }
 
+# For a binary outcome: TRUE where the outcome is `outcome_level`, the level
+# counted as the event or response. The default is the second level of a
+# factor, or 1 for a 0/1 column (a logical outcome was already made 0/1 by
+# coerce_columns). Plain R only, so exported scripts can inline it.
+outcome_event <- function(x, outcome_level = NULL) {
+  if (is.factor(x)) {
+    lv <- levels(x)
+    level <- if (is.null(outcome_level)) lv[2] else as.character(outcome_level)
+    if (length(level) != 1L || !(level %in% lv)) {
+      stop(sprintf("outcome_level '%s' is not a level of the outcome (levels: %s).",
+                   paste(level, collapse = ", "), paste(lv, collapse = ", ")), call. = FALSE)
+    }
+    return(as.character(x) == level)
+  }
+  level <- if (is.null(outcome_level)) 1 else suppressWarnings(as.numeric(outcome_level))
+  if (length(level) != 1L || is.na(level) || !(level %in% c(0, 1))) {
+    stop(sprintf("outcome_level '%s' must be 0 or 1 for a 0/1 outcome.", paste(outcome_level, collapse = ", ")), call. = FALSE)
+  }
+  x == level
+}
+
+# outcome_event() with an invalid outcome_level turned into invalid_arguments.
+outcome_indicator <- function(x, outcome_level = NULL) {
+  tryCatch(outcome_event(x, outcome_level), error = function(e) stop_runtime("invalid_arguments", conditionMessage(e)))
+}
+
+# The bound outcome column when it is binary, else NULL (also on paired data,
+# where the outcome column has become one column per visit).
+binary_outcome <- function(roles, data) {
+  if (is.null(roles$outcome)) return(NULL)
+  x <- data[[roles$outcome]]
+  if (is.null(x) || !isTRUE(ROLE_TYPES$binary(x))) return(NULL)
+  x
+}
+
 event_indicator <- function(roles, data, args) {
   if (!is.null(roles$event)) return(data[[roles$event]] == 1)
   if (!is.null(roles$event_type)) {
@@ -549,6 +664,8 @@ event_indicator <- function(roles, data, args) {
     if (!is.null(args$cause)) return(as.character(et) == args$cause)
     return(as.integer(et) != 1L)
   }
+  y <- binary_outcome(roles, data)
+  if (!is.null(y)) return(outcome_indicator(y, args$outcome_level))
   rep(FALSE, nrow(data))
 }
 
@@ -613,9 +730,13 @@ run_check <- function(pc, roles, data, args) {
       list(ok = all(at_risk >= p$min), detail = paste(sprintf("%s: %d at risk", names(at_risk), as.integer(at_risk)), collapse = ", "))
     },
     events_per_parameter = {
+      # For a binary outcome the limiting count is the rarer outcome level.
       k <- n_parameters(roles, data)
-      e <- sum(event_indicator(roles, data, args))
-      list(ok = k == 0 || e / k >= p$min, detail = sprintf("%d events / %d coefficients", as.integer(e), as.integer(k)))
+      ev <- event_indicator(roles, data, args)
+      binary <- is.null(roles$event) && is.null(roles$event_type) && !is.null(binary_outcome(roles, data))
+      e <- if (binary) min(sum(ev), sum(!ev)) else sum(ev)
+      what <- if (binary) "events (rarer outcome level)" else "events"
+      list(ok = k == 0 || e / k >= p$min, detail = sprintf("%d %s / %d coefficients", as.integer(e), what, as.integer(k)))
     },
     min_n = {
       # Non-missing values of `role` (rows, without a role) overall or per level of `per`.
@@ -641,6 +762,58 @@ run_check <- function(pc, roles, data, args) {
       n <- nrow(data)
       list(ok = k == 0 || n / k >= p$min, detail = sprintf("%d rows / %d coefficients", as.integer(n), as.integer(k)))
     },
+    expected_counts = {
+      # Cochran's rule for the chi-square test on the outcome x `per` table:
+      # every expected count >= 1 and at most `max_share` of them below `min`.
+      per <- p$per %||% "group"
+      y <- factor(check_vector("outcome", roles, data, args))
+      g <- factor(check_vector(per, roles, data, args))
+      tab <- table(droplevels(y), droplevels(g))
+      expct <- outer(rowSums(tab), colSums(tab)) / sum(tab)
+      share <- mean(expct < p$min)
+      list(ok = all(expct >= 1) && share <= p$max_share,
+           detail = sprintf("smallest expected count %.2f; %d of %d cells below %g",
+                            min(expct), sum(expct < p$min), length(expct), p$min))
+    },
+    outcome_both_levels = {
+      # Each group (level of `per`) has at least one row at each outcome level.
+      ev <- event_indicator(roles, data, args)
+      rows <- split_rows(p$per, roles, data)
+      n_ev <- vapply(rows, function(i) sum(ev[i]), numeric(1))
+      n_non <- vapply(rows, function(i) sum(!ev[i]), numeric(1))
+      list(ok = all(n_ev > 0 & n_non > 0),
+           detail = paste(sprintf("%s: %d events, %d non-events", names(rows), as.integer(n_ev), as.integer(n_non)),
+                          collapse = ", "))
+    },
+    positive = {
+      x <- check_vector(p$role, roles, data, args)
+      list(ok = all(x > 0, na.rm = TRUE), detail = sprintf("%s: min %g", p$role, min(x, na.rm = TRUE)))
+    },
+    overdispersion = {
+      # Pearson chi-square / residual df of a Poisson fit of the outcome on the
+      # bound predictors (log person_time as offset).
+      d <- data
+      rhs <- bt(c(roles$exposure, roles$group, roles$strata, roles$covariate))
+      if (!is.null(roles$person_time)) {
+        d$.statrails_offset <- log(d[[roles$person_time]])
+        rhs <- c(rhs, "offset(.statrails_offset)")
+      }
+      fit <- suppressWarnings(stats::glm(make_formula(bt(roles$outcome), rhs), family = stats::poisson(), data = d))
+      ratio <- if (fit$df.residual > 0) sum(stats::residuals(fit, type = "pearson")^2) / fit$df.residual else NA_real_
+      list(ok = !is.na(ratio) && ratio <= p$max_ratio,
+           detail = sprintf("Pearson chi-square / df = %s (max %g)", if (is.na(ratio)) "undefined (no residual df)" else format(signif(ratio, 4)), p$max_ratio))
+    },
+    sparse_strata = {
+      # Each stratum has at least `min_per_stratum` rows and, with `per`, at
+      # least 2 levels of that role (otherwise it adds nothing to MH/CMH).
+      s <- interaction(data[roles$strata], drop = TRUE)
+      g <- if (!is.null(p$per)) check_vector(p$per, roles, data, args)
+      bad <- vapply(split(seq_len(nrow(data)), s), function(i) {
+        length(i) < p$min_per_stratum || (!is.null(g) && length(unique(g[i])) < 2)
+      }, logical(1))
+      list(ok = !any(bad), detail = sprintf("%d of %d strata too sparse%s", sum(bad), length(bad),
+                                            if (any(bad)) paste0(": ", paste(names(bad)[bad], collapse = ", ")) else ""))
+    },
     cause_has_events = {
       et <- data[[roles$event_type]]
       cause <- args$cause
@@ -656,7 +829,8 @@ run_preconditions <- function(card, roles, data, args) {
   warnings <- character()
   for (pc in card$preconditions %||% list()) {
     entry <- list(check = pc$check, params = pc$params, on_fail = pc$on_fail)
-    if (!applies(pc$applies_when, roles, data, args)) {
+    if (!applies(pc$applies_when, roles, data, args,
+                 card_roles = c(unlist(card$data_roles$required), unlist(card$data_roles$optional)))) {
       entry$status <- "skipped"
     } else {
       res <- run_check(pc, roles, data, args)
@@ -664,10 +838,12 @@ run_preconditions <- function(card, roles, data, args) {
       entry$detail <- res$detail
       if (!isTRUE(res$ok)) {
         entry$message <- trimws(pc$message)
+        # A failed check may name the tool to use instead (card field `redirect`).
+        if (!is.null(pc$redirect)) entry$redirect <- pc$redirect
         if (identical(pc$on_fail, "refuse")) {
           results[[length(results) + 1]] <- entry
           stop_runtime("precondition_failed", trimws(pc$message), status = "refused",
-                       extra = list(check = pc$check, checks = results))
+                       extra = c(list(check = pc$check, checks = results), if (!is.null(pc$redirect)) list(redirect = pc$redirect)))
         }
         warnings <- c(warnings, trimws(pc$message))
       }
@@ -750,6 +926,11 @@ run_request <- function(req, data, cards_dir = NULL) {
       args <- resolve_args(card, req$args)
       co <- coerce_columns(as.data.frame(data), roles)
       check_role_types(card, roles, co$data)
+      # An outcome_level that isn't a level of a binary outcome is refused up front.
+      ol_col <- roles$outcome
+      if (!is.null(args$outcome_level) && !is.null(ol_col) && isTRUE(ROLE_TYPES$binary(co$data[[ol_col]]))) {
+        outcome_indicator(co$data[[ol_col]], args$outcome_level)
+      }
       data <- co$data[unique(unlist(roles))]
       paired <- isTRUE(card$data_roles$paired)
       if (paired) {
@@ -784,11 +965,13 @@ run_request <- function(req, data, cards_dir = NULL) {
       pre <- run_preconditions(card, roles, data, args)
       resp$checks <- pre$checks
       entry <- registered_tool(card$id)
+      required <- call_applies(entry, card, roles, data, args)
       traced <- call_traced(entry, data, roles, args)
-      if (!all(traced$called)) {
+      if (!all(traced$called[required])) {
+        missed <- entry$calls[required & !traced$called]
         stop_runtime("implementation_mismatch", sprintf(
           "%s declares %s, but the tool function did not call %s. The result was not returned.",
-          card$id, paste(entry$calls, collapse = ", "), paste(entry$calls[!traced$called], collapse = ", ")
+          card$id, paste(entry$calls[required], collapse = ", "), paste(missed, collapse = ", ")
         ))
       }
       out <- traced$out
@@ -800,7 +983,10 @@ run_request <- function(req, data, cards_dir = NULL) {
       }
       resp$status <- "ok"
       resp$outputs <- out$outputs
-      resp$implementation <- list(calls = as.list(entry$calls), verified = TRUE)
+      # calls: what this result was computed with. A tool with conditional calls
+      # also lists the declared calls that did not apply to this run.
+      resp$implementation <- list(calls = as.list(entry$calls[required]), verified = TRUE)
+      if (!all(required)) resp$implementation$not_applicable <- as.list(entry$calls[!required])
       resp$loaded_namespaces <- loaded_namespace_versions()
       resp$warnings <- as.list(c(coercion_warnings(co$coerced, data, args), pre$warnings))
       # The exported script, when the request says how the dataset was built.
@@ -812,7 +998,7 @@ run_request <- function(req, data, cards_dir = NULL) {
           levels = Filter(Negate(is.null), lapply(stats::setNames(bound, bound), function(col) {
             if (is.factor(bound_data[[col]])) levels(bound_data[[col]])
           })),
-          n_used = resp$n_used, n_dropped = resp$n_dropped, checks = pre$checks,
+          n_used = resp$n_used, n_dropped = resp$n_dropped, checks = pre$checks, calls = entry$calls[required],
           paired = if (paired) list(subject = roles$subject_id, visit = roles$visit, outcome = roles$outcome,
                                     levels = args$levels)
         )

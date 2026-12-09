@@ -9,6 +9,16 @@ data signature column), never an R class:
                     (metadata `integer_valued: true`). Not the metadata type
                     `integer`, which means R integer storage.
     factor          a factor
+    binary          a factor with exactly 2 levels, a logical, or a numeric
+                    column whose values are all 0 or 1 (integer_valued with
+                    metadata `min >= 0` and `max <= 1`)
+    count           an integer-valued numeric column with `min >= 0`
+    ordinal         a factor with 3 or more levels, in their declared order
+
+`min`/`max` are left out of the metadata when a numeric column has no
+non-missing value or an infinite one; binary and count then do not apply.
+Level counts come from `n_levels` or `levels` (metadata: a list; search
+signature: a number).
 
 Roles have default types (ROLE_DEFAULT_TYPES); a card overrides them, or
 declares types for a role with no default (`outcome`), in
@@ -36,16 +46,45 @@ def _is_numeric(col: dict) -> bool:
     return col.get("type") in ("numeric", "integer")
 
 
+def _n_levels(col: dict) -> int | None:
+    if col.get("n_levels") is not None:
+        return int(col["n_levels"])
+    levels = col.get("levels")
+    if isinstance(levels, list):
+        return len(levels)
+    return int(levels) if levels is not None else None
+
+
+def _whole_in(col: dict, lo: float, hi: float | None) -> bool:
+    """Integer-valued numeric with known min >= lo and (if hi) max <= hi."""
+    mn, mx = col.get("min"), col.get("max")
+    if not (_is_numeric(col) and col.get("integer_valued") and mn is not None and mx is not None):
+        return False
+    return mn >= lo and (hi is None or mx <= hi)
+
+
+def _is_binary(col: dict) -> bool:
+    if col.get("type") == "factor":
+        return _n_levels(col) == 2
+    return col.get("type") == "logical" or _whole_in(col, 0, 1)
+
+
 ROLE_TYPES: dict[str, Callable[[dict], bool]] = {
     "numeric": _is_numeric,
     "integer_valued": lambda col: _is_numeric(col) and bool(col.get("integer_valued")),
     "factor": lambda col: col.get("type") == "factor",
+    "binary": _is_binary,
+    "count": lambda col: _whole_in(col, 0, None),
+    "ordinal": lambda col: col.get("type") == "factor" and (_n_levels(col) or 0) >= 3,
 }
 
 TYPE_PHRASES = {
     "numeric": "a numeric column",
     "integer_valued": "an integer-valued numeric column",
     "factor": "a factor",
+    "binary": "a binary column (a 2-level factor, a logical, or numeric 0/1)",
+    "count": "a count column (whole numbers >= 0)",
+    "ordinal": "an ordinal factor (3 or more levels, in their declared order)",
 }
 
 ROLE_DEFAULT_TYPES: dict[str, list[str]] = {
@@ -53,6 +92,7 @@ ROLE_DEFAULT_TYPES: dict[str, list[str]] = {
     "strata": ["factor", "integer_valued"],
     "exposure": ["factor", "numeric"],
     "covariate": ["factor", "numeric"],
+    "person_time": ["numeric"],
 }
 
 

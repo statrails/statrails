@@ -25,11 +25,20 @@ fail <- function(...) { bad <<- bad + 1; cat("FAIL:", ..., "\n") }
 # analysis roles can be given distinct columns of an accepted type.
 COLUMN_ROLES <- c("time", "event", "event_type", "subject_id", "visit")
 ROLE_DEFAULT_TYPES <- list(group = "factor", strata = c("factor", "integer_valued"),
-                           exposure = c("factor", "numeric"), covariate = c("factor", "numeric"))
+                           exposure = c("factor", "numeric"), covariate = c("factor", "numeric"),
+                           person_time = "numeric")
 type_ok <- function(type, col) {
   num <- isTRUE(col$type %in% c("numeric", "integer"))
-  switch(type, numeric = num, integer_valued = num && isTRUE(col$integer_valued),
-         factor = identical(col$type, "factor"), stop("unknown role type ", type))
+  fac <- identical(col$type, "factor")
+  nlev <- col$n_levels %||% (if (is.list(col$levels)) length(col$levels) else col$levels)
+  whole_in <- function(lo, hi = Inf) {
+    num && isTRUE(col$integer_valued) && !is.null(col$min) && !is.null(col$max) && col$min >= lo && col$max <= hi
+  }
+  switch(type, numeric = num, integer_valued = num && isTRUE(col$integer_valued), factor = fac,
+         binary = (fac && identical(as.integer(nlev), 2L)) || identical(col$type, "logical") || whole_in(0, 1),
+         count = whole_in(0),
+         ordinal = fac && isTRUE(nlev >= 3),
+         stop("unknown role type ", type))
 }
 candidates <- function(card, role, sig) {
   cols <- sig$columns

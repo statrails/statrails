@@ -158,10 +158,10 @@ def signature_from_metadata(metadata: dict) -> dict:
 
     Metadata columns carry `name`, `type` (factor, numeric, integer,
     character, logical), an optional column `role` (time, event,
-    event_type, subject_id, visit), `integer_valued` for numeric columns
+    event_type, subject_id, visit), `integer_valued`, `min` and `max` for numeric columns
     and, for factors, `levels` and/or `n_levels` (metadata leaves `levels`
     out above 50 levels). The signature keeps the column role, the type and
-    integer_valued (what the role-type predicates read) and counts levels.
+    integer_valued, min and max (what the role-type predicates read) and counts levels.
     """
     columns = []
     for col in metadata["columns"]:
@@ -170,8 +170,9 @@ def signature_from_metadata(metadata: dict) -> dict:
             entry["role"] = col["role"]
         else:
             entry["type"] = col.get("type")
-            if col.get("integer_valued") is not None:
-                entry["integer_valued"] = col["integer_valued"]
+            for key in ("integer_valued", "min", "max"):
+                if col.get(key) is not None:
+                    entry[key] = col[key]
             if col.get("levels") is not None:
                 entry["levels"] = len(col["levels"])
             elif col.get("n_levels") is not None:

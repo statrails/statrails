@@ -90,9 +90,9 @@ column_labels <- function(data, spec_labels) {
   out
 }
 
-# One column's metadata entry. `integer_valued` is what the integer_valued role
-# type reads on the server (ROLE_TYPES in common.R applies the same rule to
-# the vector).
+# One column's metadata entry. `integer_valued`, `min` and `max` are what the
+# integer_valued, binary and count role types read on the server (ROLE_TYPES
+# in common.R applies the same rules to the vector).
 column_metadata <- function(name, x, role = NULL, label = NULL) {
   col <- list(name = name, type = column_type(x), role = role, label = label, n_missing = sum(is.na(x)))
   if (is.factor(x)) {
@@ -100,7 +100,16 @@ column_metadata <- function(name, x, role = NULL, label = NULL) {
     col$n_levels <- nlevels(x)
     if (nlevels(x) <= MAX_LISTED_LEVELS) col$levels <- as.list(levels(x)) else col$levels_truncated <- TRUE
   }
-  if (is.numeric(x)) col$integer_valued <- all(is.na(x) | x == round(x))
+  if (is.numeric(x)) {
+    col$integer_valued <- all(is.na(x) | x == round(x))
+    # min/max of the non-missing values, for the binary and count role types.
+    # Left out when there is none or one is infinite (JSON has no Inf).
+    v <- x[!is.na(x)]
+    if (length(v) && all(is.finite(v))) {
+      col$min <- min(v)
+      col$max <- max(v)
+    }
+  }
   col
 }
 
