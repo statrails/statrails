@@ -130,7 +130,7 @@ def test_signature_filters_competing_risks_tools_on_lung():
     survival = {t: r for t, r in reasons.items() if t.startswith("survival.")}
     assert set(survival) == {"survival.cuminc_at_t", "survival.fine_gray_unadjusted", "survival.cs_hr_unadjusted"}
     assert all("event_type" in r for r in survival.values())
-    # Paired tools need the subject_id and visit marks lung doesn't have.
-    paired = {t for t, c in CARDS.items() if c["data_roles"].get("paired")}
-    assert paired and all("subject_id" in reasons[t] and "visit" in reasons[t] for t in paired)
-    assert set(reasons) == set(survival) | paired
+    # Repeated-measures tools (paired, MMRM) need the subject_id and visit marks lung doesn't have.
+    repeated = {t for t, c in CARDS.items() if {"subject_id", "visit"} <= set(c["data_roles"]["required"])}
+    assert repeated and all("subject_id" in reasons[t] and "visit" in reasons[t] for t in repeated)
+    assert set(reasons) == set(survival) | repeated

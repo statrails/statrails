@@ -1,0 +1,235 @@
+id: continuous.mmrm_visit_difference
+version: 0.1.0
+status: draft
+title: Difference in means between groups at each visit (MMRM)
+toolkit: continuous
+
+estimand:
+  concept: visitwise_mean_difference_mmrm
+  stato: null  # TODO: map
+  summary: >
+    At each visit, the difference in mean outcome between each group and a
+    reference group, from a mixed model for repeated measures with an
+    unstructured (or chosen) within-subject covariance; with least-squares
+    means per group and visit, confidence intervals and p-values. Uses all
+    observed visits; valid when missing visits are missing at random.
+
+method:
+  concept: mixed_model_repeated_measures
+  stato: null  # TODO: map
+  name: Mixed model for repeated measures (MMRM) with least-squares means
+  package: mmrm
+  function: mmrm
+
+description: >
+  Compare a continuous outcome measured repeatedly over visits between
+  treatment groups, such as FEV1 at weeks 4, 8, 12 and 16 in a two-arm
+  trial, using a mixed model for repeated measures (MMRM). Fits group,
+  visit and their interaction plus optional covariates (for example the
+  baseline value), with a within-subject covariance across visits. Reports
+  the adjusted (least-squares) mean of each group at each visit and the
+  difference from the reference group at each visit, with confidence
+  intervals and p-values. Subjects with some missed visits still
+  contribute. The data are long (one row per subject and visit).
+
+aliases: [MMRM, mixed model for repeated measures, mixed model repeated measures, repeated measures mixed model, longitudinal mixed model, change from baseline by visit, treatment difference by visit, unstructured covariance, PROC MIXED repeated, least squares means by visit]
+
+when_to_use:
+  - A continuous outcome measured at several visits per subject, compared between treatment groups
+  - Some subjects miss some visits and dropping them entirely would lose information (missing at random)
+
+when_not_to_use:
+  - situation: One post-baseline measurement per subject, adjusting for baseline
+    redirect: continuous.ancova_adjusted_mean_difference
+  - situation: The same subjects at two visits, no between-group comparison
+    redirect: continuous.paired_mean_difference
+  - situation: Two independent groups, one measurement each, no covariates
+    redirect: continuous.mean_difference
+
+data_roles:
+  required: [outcome, group, subject_id, visit]
+  optional: [covariate]
+  types:
+    outcome: numeric
+
+arguments:
+  - name: reference
+    type: string
+    default: null
+    doc: >
+      The reference level of group; each other level is compared with it at
+      every visit (level minus reference). Defaults to the first level of
+      the group factor.
+  - name: cov_structure
+    type: string
+    default: us
+    allowed: [us, toep, ar1, cs]
+    doc: >
+      Within-subject covariance across visits. us (unstructured, the usual
+      choice in trials and SAS TYPE=UN) estimates every variance and
+      covariance; toep (Toeplitz), ar1 (first-order autoregressive) and cs
+      (compound symmetry) assume more structure and need fewer parameters.
+  - name: df_method
+    type: string
+    default: satterthwaite
+    allowed: [satterthwaite, kenward-roger]
+    doc: >
+      Degrees of freedom (and, for Kenward-Roger, the adjusted standard
+      errors). satterthwaite is the mmrm default; kenward-roger is the common
+      SAS PROC MIXED choice (DDFM=KR) and inflates the SEs for small
+      samples.
+  - name: conf_level
+    type: numeric
+    default: 0.95
+    allowed: "(0, 1)"
+
+na_policy:
+  outcome: [refuse, complete_case]
+  group: [refuse, complete_case]
+  covariate: [refuse, complete_case]
+  subject_id: [refuse]
+  visit: [refuse]
+
+preconditions:
+  - check: n_levels
+    params: {role: group, min: 2}
+    on_fail: refuse
+    message: A between-group comparison needs at least 2 groups.
+  - check: n_levels
+    params: {role: visit, min: 2}
+    on_fail: refuse
+    message: Repeated measures need at least 2 visits; with one visit use the ANCOVA tool.
+
+assumptions:
+  - concept: missing_at_random
+    checked_by: null
+  - concept: independent_subjects
+    checked_by: null
+  - concept: approximately_normal_residuals
+    checked_by: null
+
+call: |
+  fit <- mmrm::mmrm(outcome ~ group * visit + covariates + {cov_structure}(visit | subject),
+                    data = data, reml = TRUE, method = "Satterthwaite" | "Kenward-Roger")
+  em <- emmeans::emmeans(fit, specs = "group", by = "visit")
+  emmeans::contrast(em, method = "trt.vs.ctrl", ref = 1, adjust = "none")
+
+outputs:
+  - {name: visit, type: string}
+  - {name: type, type: string, doc: '"lsmean" (one row per group) or "contrast" (one row per non-reference group), per visit.'}
+  - {name: term, type: string, doc: 'The group level, or "<level> - <reference>".'}
+  - {name: estimate, type: numeric, doc: The adjusted mean, or the adjusted difference in means, at the visit.}
+  - {name: se, type: numeric}
+  - {name: df, type: numeric}
+  - {name: lcl, type: numeric}
+  - {name: ucl, type: numeric}
+  - {name: t, type: numeric, doc: Contrast rows only.}
+  - {name: p_value, type: numeric, doc: Contrast rows only; unadjusted across visits.}
+  - {name: cov_structure, type: string}
+  - {name: df_method, type: string}
+  - {name: n_subjects, type: integer}
+  - {name: n_obs, type: integer, doc: Subject-visit rows in the model.}
+
+interpretation:
+  guide: >
+    Report the difference at the primary visit with its CI and p-value,
+    naming the model, e.g. "At visit 4, FEV1 was 4.4 points higher with
+    treatment than placebo (MMRM with unstructured covariance, adjusted for
+    race and sex; 95% CI 1.1 to 7.7; p = 0.010; 197 patients)." Missed
+    visits are dropped as rows, not whole subjects: a subject seen at
+    visits 1 and 2 only still contributes, and the estimates are valid if
+    the missing visits are missing at random given the observed data. With
+    complete_case, say how many subject-visit rows had no outcome.
+  pitfalls:
+    - p-values are per visit and not adjusted across visits; prespecify the primary visit.
+    - Missing at random is an assumption; dropout related to unobserved outcomes biases the estimates (consider sensitivity analyses).
+    - Unstructured covariance can fail to converge with many visits or few subjects; then try toep or ar1 and say so.
+    - Adjusted means average factor covariates with equal weights.
+
+follow_ups:
+  - tool: continuous.ancova_adjusted_mean_difference
+    reason: A single-visit ANCOVA on completers as a sensitivity check at the primary visit.
+
+golden_tests:
+  - name: fev, TRT - PBO by visit, unstructured, vs nlme::gls
+    dataset: mmrm::fev_data
+    roles: {outcome: FEV1, group: ARMCD, subject_id: USUBJID, visit: AVISIT, covariate: [RACE, SEX]}
+    na_action: complete_case
+    expected:
+      - {visit: VIS1, term: TRT - PBO, estimate: 3.774399748174, se: 1.074173964232}
+      - {visit: VIS2, term: TRT - PBO, estimate: 3.732340460393, se: 0.858857337939}
+      - {visit: VIS3, term: TRT - PBO, estimate: 3.080607820916, se: 0.689614400763}
+      - {visit: VIS4, term: TRT - PBO, estimate: 4.398529515426, se: 1.680550846632}
+    tolerance: 1.0e-4
+    source: cross_package
+    cross_check: >
+      nlme::gls(FEV1 ~ RACE + SEX + ARMCD * AVISIT, correlation =
+      corSymm(~ as.integer(AVISIT) | USUBJID), weights = varIdent(~ 1 |
+      AVISIT), method = "REML", nlminb, tolerance 1e-12) on the 537
+      observed rows; the TRT effect at each visit is ARMCDTRT +
+      ARMCDTRT:AVISITk with SE from vcov. REML log-likelihoods agree to
+      2.4e-6 (-1693.224936 vs -1693.224938); estimates differ by < 5e-5
+      relative (the likelihood is flat near the optimum). No SAS PROC MIXED
+      reference values were available.
+  - name: fev, unstructured, Satterthwaite, full precision
+    dataset: mmrm::fev_data
+    roles: {outcome: FEV1, group: ARMCD, subject_id: USUBJID, visit: AVISIT, covariate: [RACE, SEX]}
+    na_action: complete_case
+    expected:
+      - {visit: VIS1, term: PBO, estimate: 33.331861483537, se: 0.75539735857493}
+      - {visit: VIS1, term: TRT - PBO, estimate: 3.77423004340692, se: 1.07414697568453, df: 145.551961966955, lcl: 1.65128972597175, ucl: 5.89717036084209, t: 3.51369982771836, p_value: 0.000589148053066117}
+      - {visit: VIS4, term: TRT - PBO, estimate: 4.39845707587571, se: 1.68054526803968, df: 133.388672141438, p_value: 0.00988685406692024}
+      - {n_subjects: 197, n_obs: 537, cov_structure: us, df_method: satterthwaite}
+    tolerance: 1.0e-6
+    source: self
+  - name: fev, Kenward-Roger SEs at VIS4
+    dataset: mmrm::fev_data
+    roles: {outcome: FEV1, group: ARMCD, subject_id: USUBJID, visit: AVISIT, covariate: [RACE, SEX]}
+    args: {df_method: kenward-roger}
+    na_action: complete_case
+    expected:
+      - {visit: VIS4, term: TRT - PBO, estimate: 4.39845707587571, se: 1.65847928036755, lcl: 1.11813705363932, ucl: 7.6787770981121, p_value: 0.00896924613853131}
+    tolerance: 1.0e-6
+    source: self
+  - name: fev, compound symmetry at VIS4
+    dataset: mmrm::fev_data
+    roles: {outcome: FEV1, group: ARMCD, subject_id: USUBJID, visit: AVISIT, covariate: [RACE, SEX]}
+    args: {cov_structure: cs}
+    na_action: complete_case
+    expected:
+      - {visit: VIS4, term: TRT - PBO, estimate: 4.2177932702502, se: 1.14813963961711, df: 518.761318499992}
+    tolerance: 1.0e-6
+    source: self
+  - name: fev, missed visits (refuse)
+    dataset: mmrm::fev_data
+    roles: {outcome: FEV1, group: ARMCD, subject_id: USUBJID, visit: AVISIT}
+    expected: {status: needs_decision, reason: missing_values, n_missing: {FEV1: 263}}
+    source: self
+  - name: fev without VIS4 outcomes drops the empty visit level (D10)
+    dataset: mmrm::fev_data
+    derive: {FEV1x: "ifelse(AVISIT == 'VIS4', NA, FEV1)"}
+    roles: {outcome: FEV1x, group: ARMCD, subject_id: USUBJID, visit: AVISIT}
+    na_action: complete_case
+    expected:
+      visit: [VIS1, VIS1, VIS1, VIS2, VIS2, VIS2, VIS3, VIS3, VIS3]
+      n_obs: 403
+      n_subjects: 192
+    source: self
+  - name: fev without VIS4, VIS3 difference
+    dataset: mmrm::fev_data
+    derive: {FEV1x: "ifelse(AVISIT == 'VIS4', NA, FEV1)"}
+    roles: {outcome: FEV1x, group: ARMCD, subject_id: USUBJID, visit: AVISIT}
+    na_action: complete_case
+    expected:
+      - {visit: VIS3, term: TRT - PBO, estimate: 3.67184515108002}
+    tolerance: 1.0e-6
+    source: self
+  - name: two rows per subject and visit refused
+    dataset: datasets::ChickWeight
+    derive: {period: "factor(ifelse(Time < 10, 'early', 'late'))", Diet: "factor(Diet)"}
+    roles: {outcome: weight, group: Diet, subject_id: Chick, visit: period}
+    expected: {status: error, reason: invalid_data}
+    source: self
+
+environment:
+  R: 4.5.1
