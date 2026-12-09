@@ -5,10 +5,11 @@
 # versions the golden tests were computed with. Other R packages use ranges;
 # pixi.lock holds the exact builds.
 #
-# survRM2 is not on conda-forge. It is built from recipes/r-survrm2 with
-# rattler-build (`pixi run -e build build-addons`, output in channels/statrails,
-# not committed) and published by committing it to the statrails/conda-addons
-# repo, which GitHub Pages serves as a static channel (see that repo's README).
+# survRM2 and ratesci are not on conda-forge. They are built from recipes/r-*
+# with rattler-build (`pixi run -e build build-addons`, output in
+# channels/statrails, not committed) and published by committing them to the
+# statrails/conda-addons repo, which GitHub Pages serves as a static channel
+# (see that repo's README).
 # A hosted channel keeps pixi.lock portable: pixi records local channels by
 # absolute path.
 
@@ -38,9 +39,13 @@ rattler-build = "*"
 rattler-index = "*"
 
 [feature.build.tasks]
-# Re-index after building: a rebuild over an existing package can leave a
-# stale sha256 in the local repodata.json used for testing before publishing.
-build-addons = "rattler-build build --recipe recipes/r-survrm2/recipe.yaml --output-dir channels/statrails && rattler-index fs channels/statrails"
+# Builds every recipe under recipes/, then re-indexes with --force: a plain
+# re-index keeps the old sha256 of a package rebuilt under the same file name,
+# so the local repodata.json used for testing before publishing goes stale
+# (seen 2026-12-09). A rebuild of an already-published package
+# (same version and build number) is not byte-identical: publish only the new
+# package, or bump the recipe's build number.
+build-addons = "rattler-build build --recipe-dir recipes --output-dir channels/statrails && rattler-index fs --force channels/statrails"
 
 [environments]
 build = { features = ["build"], no-default-feature = true }

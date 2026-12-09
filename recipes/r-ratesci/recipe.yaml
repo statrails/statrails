@@ -1,0 +1,63 @@
+# ratesci (CRAN) as a noarch conda package for the statrails channel.
+# Pure R (NeedsCompilation: no) with no package imports, so one build serves
+# win-64 and linux-64. Same layout as recipes/r-survrm2 (see the notes there
+# on lowercase lib/R/library).
+#
+# Build with: pixi run -e build build-addons
+
+context:
+  cran_version: "1.1.1"
+  version: "1.1.1"
+
+package:
+  name: r-ratesci
+  version: ${{ version }}
+
+source:
+  url:
+    - https://cran.r-project.org/src/contrib/ratesci_${{ cran_version }}.tar.gz
+    - https://cran.r-project.org/src/contrib/Archive/ratesci/ratesci_${{ cran_version }}.tar.gz
+  sha256: 8886782c99f6678c97bab33d567719c1acbdd291e1afb5c860eafc8b8871cb73
+
+build:
+  number: 0
+  noarch: generic
+  script:
+    env:
+      # Keep the build independent of the builder's own R setup.
+      R_PROFILE_USER: nonexistent-statrails-profile
+      R_ENVIRON_USER: nonexistent-statrails-environ
+      R_LIBS_USER: nonexistent-statrails-library
+    content:
+      - if: win
+        then:
+          - if not exist "%PREFIX%\lib\R\library" mkdir "%PREFIX%\lib\R\library"
+          - '"%BUILD_PREFIX%\Lib\R\bin\x64\Rcmd.exe" INSTALL --no-multiarch --library="%PREFIX%\lib\R\library" .'
+        else:
+          - mkdir -p "$PREFIX/lib/R/library"
+          - '"$BUILD_PREFIX/bin/R" CMD INSTALL --library="$PREFIX/lib/R/library" .'
+
+requirements:
+  build:
+    - r-base ==4.5.1
+  run:
+    - r-base >=4.5
+
+tests:
+  # Smoke test: loads, has the expected version, and gives a sensible MN
+  # (skew = FALSE) interval for Newcombe's 56/70 vs 48/80 example. The
+  # published values are checked by the risk_difference golden tests.
+  - script:
+      - if: win
+        then:
+          - '"%PREFIX%\Lib\R\bin\x64\Rscript.exe" -e "library(ratesci); stopifnot(packageVersion(''ratesci'') == ''1.1.1''); e <- scoreci(56, 70, 48, 80, contrast = ''RD'', skew = FALSE)$estimates; stopifnot(abs(e[1, ''est''] - 0.2) < 1e-8, e[1, ''lower''] < 0.2, e[1, ''upper''] > 0.2)"'
+        else:
+          - Rscript -e "library(ratesci); stopifnot(packageVersion('ratesci') == '1.1.1'); e <- scoreci(56, 70, 48, 80, contrast = 'RD', skew = FALSE)\$estimates; stopifnot(abs(e[1, 'est'] - 0.2) < 1e-8, e[1, 'lower'] < 0.2, e[1, 'upper'] > 0.2)"
+    requirements:
+      run:
+        - r-base ==4.5.1
+
+about:
+  homepage: https://CRAN.R-project.org/package=ratesci
+  license: GPL-3.0-or-later
+  summary: Confidence Intervals and Tests for Comparisons of Binomial and Poisson Rates
