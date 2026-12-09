@@ -5,8 +5,9 @@
 # Each dataset: source (pkg::name), derive (column: R expression, applied in
 # order, evaluated with the dataset's columns in scope), labels (column:
 # description, used by describe_dataset's search; optional) and column_roles
-# (time, event, event_type -> column). Analysis roles (group, strata,
-# exposure, covariate) are bound per run_tool call.
+# (time, event, event_type, subject_id, visit -> column; contracts in
+# docs/tool-cards.md). Analysis roles (outcome, group, strata, exposure,
+# covariate) are bound per run_tool call.
 
 datasets:
   lung:

@@ -543,6 +543,19 @@ n_parameters <- function(roles, data) {
   }, integer(1)))
 }
 
+# The values a generic check reads for `role`. On paired data (one row per
+# subject; see pair_rows) the outcome column is gone, so `outcome` means the
+# paired difference levels[2] - levels[1].
+check_vector <- function(role, roles, data, args) {
+  col <- roles[[role]]
+  if (is.null(col)) stop_runtime("invalid_card", sprintf("Precondition names role '%s', which is not bound.", role))
+  if (role == "outcome" && !(col %in% names(data)) && !is.null(args$levels) && all(args$levels %in% names(data))) {
+    return(data[[args$levels[2]]] - data[[args$levels[1]]])
+  }
+  if (length(col) != 1) stop_runtime("invalid_card", sprintf("Precondition role '%s' must be a single column.", role))
+  data[[col]]
+}
+
 run_check <- function(pc, roles, data, args) {
   p <- pc$params %||% list()
   time <- if (!is.null(roles$time)) data[[roles$time]]
@@ -586,6 +599,30 @@ run_check <- function(pc, roles, data, args) {
       k <- n_parameters(roles, data)
       e <- sum(event_indicator(roles, data, args))
       list(ok = k == 0 || e / k >= p$min, detail = sprintf("%d events / %d coefficients", as.integer(e), as.integer(k)))
+    },
+    min_n = {
+      # Non-missing values of `role` (rows, without a role) overall or per level of `per`.
+      x <- if (!is.null(p$role)) check_vector(p$role, roles, data, args)
+      counts <- vapply(split_rows(p$per, roles, data), function(i) {
+        if (is.null(x)) length(i) else sum(!is.na(x[i]))
+      }, numeric(1))
+      list(ok = all(counts >= p$min), detail = paste(sprintf("%s: n = %d", names(counts), as.integer(counts)), collapse = ", "))
+    },
+    nonzero_variance = {
+      x <- check_vector(p$role, roles, data, args)
+      if (!is.numeric(x)) stop_runtime("invalid_card", sprintf("nonzero_variance needs a numeric role; '%s' is not.", p$role))
+      sds <- vapply(split_rows(p$per, roles, data), function(i) {
+        v <- x[i][!is.na(x[i])]
+        if (length(v) < 2) NA_real_ else stats::sd(v)
+      }, numeric(1))
+      list(ok = all(!is.na(sds) & sds > 0),
+           detail = paste(sprintf("%s: sd %s", names(sds), vapply(sds, function(v) if (is.na(v)) "undefined (n < 2)" else format(signif(v, 4)), "")),
+                          collapse = ", "))
+    },
+    n_per_parameter = {
+      k <- n_parameters(roles, data)
+      n <- nrow(data)
+      list(ok = k == 0 || n / k >= p$min, detail = sprintf("%d rows / %d coefficients", as.integer(n), as.integer(k)))
     },
     cause_has_events = {
       et <- data[[roles$event_type]]

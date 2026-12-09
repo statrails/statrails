@@ -151,7 +151,7 @@ class StatRailsServer:
         @mcp.tool()
         async def check_status() -> dict:
             """Show connected workers and the catalog of datasets they serve (description, rows,
-            number of columns, hash, and the time/event/event_type columns). Call this first; use
+            number of columns, hash, and the role-marked columns). Call this first; use
             describe_dataset for a dataset's columns."""
             return self.check_status()
 

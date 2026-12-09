@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from statrails.paths import RUNTIME_R_DIR, TOOLKITS_DIR
+from statrails.paths import RUNTIME_R_DIR
 
 from conftest import run_r
 from test_export_scripts import run_script

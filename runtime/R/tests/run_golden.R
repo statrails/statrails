@@ -8,7 +8,7 @@
 # test fails or any card has no numeric comparison.
 #
 # `expected` comes in three shapes:
-#   (a) a list of keyed rows, matched to output rows by group/term/measure/cause;
+#   (a) a list of keyed rows, matched to output rows by group/term/measure/cause/visit;
 #   (b) a map whose vector values are output columns, compared element-wise in
 #       row (factor-level) order, and whose scalar values must hold in every row;
 #   (c) a list of keyless rows (no key field), which must hold in every row.
@@ -23,7 +23,7 @@ local({
 })
 source(file.path(STATRAILS_RUNTIME_DIR, "run_tool.R"))
 
-KEY_FIELDS <- c("group", "term", "measure", "cause")
+KEY_FIELDS <- c("group", "term", "measure", "cause", "visit")
 RESPONSE_FIELDS <- c("status", "reason", "check", "n_missing", "n_used", "n_dropped")
 
 parse_cli <- function(args) {
