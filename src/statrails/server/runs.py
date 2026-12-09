@@ -15,7 +15,9 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import shutil
 import subprocess
+import time
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
@@ -23,9 +25,11 @@ from typing import Any
 
 from statrails import __version__
 from statrails.paths import REPO_ROOT, statrails_home
+from statrails.server.registry import LOCAL_OWNER
 
 AUDIT_VERSION = 1
 RUN_ID_RE = re.compile(r"^ev_[0-9a-f]{16}$")
+MINIMAL_RUN_TTL = 24 * 3600  # minimal retention keeps runs for 24 h
 
 
 def default_runs_dir() -> Path:
@@ -77,9 +81,13 @@ def build_audit_card(
     runtime: dict,
     response: dict,
     timings: dict,
+    owner: str = LOCAL_OWNER,
+    retention: str = "full",
 ) -> dict:
     """Assemble the audit card from the job, the worker's response and the
-    worker's runtime description (from its hello)."""
+    worker's runtime description (from its hello). `owner` is the account the
+    run belongs to ("local" outside public mode); minimal-retention runs are
+    marked so the retention sweep deletes them after 24 h."""
     versions = response.get("versions") or {}
     r_version = versions.get("R") or runtime.get("r_version")
     loaded = response.get("loaded_namespaces") or {}
@@ -88,9 +96,10 @@ def build_audit_card(
     impl = response.get("implementation") or {}
     tool_decl = (runtime.get("tools") or {}).get(card["id"]) or {}
     outputs = response.get("outputs") or []
-    return {
+    card_out = {
         "audit_version": AUDIT_VERSION,
         "run_id": run_id,
+        "owner": owner,
         "created_at": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
         "statrails": {"version": __version__, "git_commit": git_commit()},
         "tool": {"id": card["id"], "card_version": card["version"], "card_sha256": card_sha256},
@@ -126,6 +135,9 @@ def build_audit_card(
         "worker": worker,
         "timings": timings,
     }
+    if retention != "full":
+        card_out["retention"] = retention
+    return card_out
 
 
 class RunStore:
@@ -147,8 +159,9 @@ class RunStore:
             paths["script"].write_text(script, encoding="utf-8", newline="\n")
         return {k: str(v) for k, v in paths.items()}
 
-    def load(self, run_id: str) -> dict | None:
-        """{audit, script, paths}, or None if there is no such run."""
+    def load(self, run_id: str, owner: str = LOCAL_OWNER) -> dict | None:
+        """{audit, script, paths}, or None if there is no such run or it
+        belongs to another owner (a card with no owner field is "local")."""
         try:
             d = self.run_dir(run_id)
         except ValueError:
@@ -156,9 +169,55 @@ class RunStore:
         audit_path, script_path = d / "audit.json", d / "script.R"
         if not audit_path.exists():
             return None
-        out = {"audit": json.loads(audit_path.read_text(encoding="utf-8")), "script": None,
-               "paths": {"audit": str(audit_path)}}
+        audit = json.loads(audit_path.read_text(encoding="utf-8"))
+        if audit.get("owner", LOCAL_OWNER) != owner:
+            return None
+        out = {"audit": audit, "script": None, "paths": {"audit": str(audit_path)}}
         if script_path.exists():
             out["script"] = script_path.read_text(encoding="utf-8")
             out["paths"]["script"] = str(script_path)
         return out
+
+    def _cards(self):
+        """(run_dir, audit) for every readable audit card."""
+        if not self.root.exists():
+            return
+        for d in sorted(self.root.iterdir()):
+            path = d / "audit.json"
+            if RUN_ID_RE.match(d.name) and path.exists():
+                try:
+                    yield d, json.loads(path.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    continue
+
+    def delete_owner(self, owner: str) -> int:
+        """Delete every run directory of `owner`. Returns how many."""
+        n = 0
+        for d, audit in list(self._cards()):
+            if audit.get("owner", LOCAL_OWNER) == owner:
+                shutil.rmtree(d, ignore_errors=True)
+                n += 1
+        return n
+
+    def sweep_minimal(self, max_age_seconds: float = MINIMAL_RUN_TTL, now: float | None = None) -> int:
+        """Delete minimal-retention runs older than `max_age_seconds`."""
+        now = time.time() if now is None else now
+        n = 0
+        for d, audit in list(self._cards()):
+            if audit.get("retention") != "minimal":
+                continue
+            try:
+                created = datetime.fromisoformat(audit["created_at"]).timestamp()
+            except (KeyError, TypeError, ValueError):
+                created = (d / "audit.json").stat().st_mtime
+            if now - created > max_age_seconds:
+                shutil.rmtree(d, ignore_errors=True)
+                n += 1
+        return n
+
+
+def purge_user(owner: str, events, runs: RunStore) -> dict:
+    """Delete everything stored about `owner`: their event-log lines and run
+    directories. Shared by set_data_retention("minimal") and `statrails admin
+    purge`. `events` is an EventLog."""
+    return {"event_lines_removed": events.remove_user(owner), "runs_removed": runs.delete_owner(owner)}
