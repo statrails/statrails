@@ -259,3 +259,20 @@ def test_r_outcome_type_refused_before_tool(tmp_path):
                      cards)
     assert resp["status"] == "error" and resp["reason"] == "invalid_roles", resp
     assert "Role 'outcome' needs a numeric column; column 'sex' is factor" in resp["message"]
+
+
+# ------------------------------------------------------- survival invariance
+
+
+def test_survival_eval_eligible_sets_match_dev():
+    """V14: per signature, the per-card filter keeps exactly the tools dev's role-set filter kept.
+
+    tests/fixtures/survival_eligible_dev.json was written from origin/dev (75b04a8) before the change.
+    """
+    from statrails.search import eligible_tools
+
+    ev = yaml.safe_load((TOOLKITS_DIR.parent / "evals" / "retrieval" / "survival.yaml").read_text(encoding="utf-8"))
+    want = json.loads((Path(__file__).parent / "fixtures" / "survival_eligible_dev.json").read_text(encoding="utf-8"))
+    survival = {t: c for t, c in CARDS.items() if t.startswith("survival.")}
+    got = {name: sorted(eligible_tools(survival, sig)) for name, sig in ev["signatures"].items()}
+    assert got == want

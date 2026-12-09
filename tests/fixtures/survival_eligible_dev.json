@@ -1,0 +1,44 @@
+{
+ "cohort_os": [
+  "survival.cox_hr_adjusted",
+  "survival.cox_hr_unadjusted",
+  "survival.km_median",
+  "survival.km_survival_at_t",
+  "survival.logrank",
+  "survival.ph_check",
+  "survival.rmst",
+  "survival.rmst_difference"
+ ],
+ "single_arm": [
+  "survival.cox_hr_unadjusted",
+  "survival.km_median",
+  "survival.km_survival_at_t",
+  "survival.ph_check",
+  "survival.rmst"
+ ],
+ "trial_cr": [
+  "survival.cs_hr_unadjusted",
+  "survival.cuminc_at_t",
+  "survival.fine_gray_unadjusted"
+ ],
+ "trial_os": [
+  "survival.cox_hr_adjusted",
+  "survival.cox_hr_unadjusted",
+  "survival.km_median",
+  "survival.km_survival_at_t",
+  "survival.logrank",
+  "survival.ph_check",
+  "survival.rmst",
+  "survival.rmst_difference"
+ ],
+ "trial_os_3arm": [
+  "survival.cox_hr_adjusted",
+  "survival.cox_hr_unadjusted",
+  "survival.km_median",
+  "survival.km_survival_at_t",
+  "survival.logrank",
+  "survival.ph_check",
+  "survival.rmst",
+  "survival.rmst_difference"
+ ]
+}
