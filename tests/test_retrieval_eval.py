@@ -2,8 +2,8 @@
 
 Each eval file is ranked against all toolkits' cards, as the server does;
 run_eval.py also reports the file's own toolkit alone. Survival recall@1
-stays 0.64 on both corpora (with only the survival toolkit they are the same
-corpus; later toolkits must keep the all-cards number at or above 0.64).
+is exactly 0.64 on survival's own cards, and at least 0.64 when every
+toolkit's cards are ranked (plan V4, V33).
 """
 
 import json
@@ -46,8 +46,9 @@ def test_eval_file_runs_against_all_cards(stem):
 
 
 def test_survival_recall_at_1_on_both_corpora():
+    """Survival-only stays exactly 0.64; with other toolkits' cards ranked too, 0.64 is a floor (V33)."""
     all_cards, own = recall_at_1(run_eval("survival"))
-    assert all_cards == "0.64"
+    assert float(all_cards) >= 0.64, all_cards
     assert own == "0.64"
     saved = json.loads(SAVED.read_text(encoding="utf-8"))[METHOD]["recall@1"]
     assert f"{saved:.2f}" == "0.64"
