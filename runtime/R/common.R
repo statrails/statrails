@@ -1,7 +1,7 @@
 # StatRails R runtime: shared request handling.
 #
-# run_request(req, data) applies the card's argument rules, na_policy and
-# preconditions, calls the tool's registered function with its declared
+# run_request(req, data) applies the card's argument rules, role types,
+# na_policy, pairing (paired cards) and preconditions, calls the tool's registered function with its declared
 # package functions traced, checks the row count and builds the response list. run_request_json() wraps it with JSON in/out; both the CLI
 # entrypoint (run_tool.R) and the golden harness call run_request_json().
 
@@ -398,6 +398,108 @@ apply_na_policy <- function(card, roles, data, na_action) {
 }
 
 # ---------------------------------------------------------------------------
+# Pairing (cards with data_roles.paired: true)
+#
+# Paired data is registered long: one row per (subject, visit). For a paired
+# card, run_request keeps the rows at the two visits in `levels`, applies the
+# na_policy, then pair_rows() turns them into one row per subject: the
+# subject_id column, then the outcome at levels[1] and at levels[2], in
+# columns named by those levels. Tools compute levels[2] - levels[1] (later
+# minus earlier). Subjects without a row at both levels are dropped and
+# reported; run_request decides whether that needs the user's decision.
+
+# The two visit levels to pair: `levels` if given (two different levels of the
+# visit factor, in its level order), else both levels when there are exactly two.
+resolve_pair_levels <- function(roles, data, levels) {
+  vcol <- roles$visit
+  v <- data[[vcol]]
+  if (!is.factor(v)) {
+    stop_runtime("invalid_roles", sprintf("visit column '%s' must be a factor whose level order is the time order.", vcol))
+  }
+  known <- levels(v)
+  if (is.null(levels)) {
+    if (length(known) != 2) {
+      stop_runtime("invalid_arguments", sprintf(
+        "Argument 'levels' is required: visit column '%s' has %d levels (%s); pass the two to pair, earlier first.",
+        vcol, length(known), paste(known, collapse = ", ")))
+    }
+    return(known)
+  }
+  levels <- as.character(unlist(levels))
+  if (length(levels) != 2 || levels[1] == levels[2]) {
+    stop_runtime("invalid_arguments", sprintf("Argument 'levels' must name two different levels of '%s'.", vcol))
+  }
+  bad <- setdiff(levels, known)
+  if (length(bad)) {
+    stop_runtime("invalid_arguments", sprintf("Argument 'levels': '%s' is not a level of visit column '%s' (levels: %s).",
+                                              bad[1], vcol, paste(known, collapse = ", ")))
+  }
+  if (match(levels[1], known) > match(levels[2], known)) {
+    stop_runtime("invalid_arguments", sprintf("Argument 'levels' must be in the visit order of '%s' (earlier first: %s).",
+                                              vcol, paste(known, collapse = ", ")))
+  }
+  levels
+}
+
+# Long rows at the two `levels` -> one row per subject (order of first
+# appearance). Returns list(data, n_subjects_incomplete, n_rows_incomplete,
+# n_missing_level): subjects lacking a row at either level are left out. Plain
+# R only, so exported scripts can inline it.
+pair_rows <- function(data, subject, visit, outcome, levels) {
+  if (subject %in% levels) stop(sprintf("A visit level has the subject_id column's name '%s'.", subject), call. = FALSE)
+  v <- as.character(data[[visit]])
+  at <- lapply(levels, function(l) data[v == l, , drop = FALSE])
+  for (i in 1:2) {
+    d <- duplicated(at[[i]][[subject]])
+    if (any(d)) {
+      stop(sprintf("Subject '%s' has more than one row at visit '%s'.", as.character(at[[i]][[subject]][d][1]), levels[i]), call. = FALSE)
+    }
+  }
+  keep <- v %in% levels
+  ids <- unique(data[[subject]][keep])
+  pos <- lapply(at, function(a) match(ids, a[[subject]]))
+  complete <- !is.na(pos[[1]]) & !is.na(pos[[2]])
+  out <- data.frame(ids[complete], stringsAsFactors = FALSE)
+  names(out) <- subject
+  for (i in 1:2) out[[levels[i]]] <- at[[i]][[outcome]][pos[[i]][complete]]
+  rownames(out) <- NULL
+  list(
+    data = out,
+    n_subjects_incomplete = sum(!complete),
+    n_rows_incomplete = sum(keep & data[[subject]] %in% ids[!complete]),
+    n_missing_level = stats::setNames(c(sum(is.na(pos[[1]])), sum(is.na(pos[[2]]))), levels)
+  )
+}
+
+# The pairing step in run_request. When a subject lacks a level: with
+# na_action refuse, stops with needs_decision / incomplete_pairs; with
+# complete_case, drops the subject. As in apply_na_policy, dropping needs the
+# card's na_policy to allow complete_case for the outcome; if it doesn't, the
+# run is refused.
+apply_pairing <- function(card, roles, data, levels, na_action) {
+  pr <- tryCatch(pair_rows(data, roles$subject_id, roles$visit, roles$outcome, levels),
+                 error = function(e) stop_runtime("invalid_data", conditionMessage(e)))
+  if (pr$n_subjects_incomplete == 0) return(pr)
+  can_drop <- "complete_case" %in% unlist((card$na_policy %||% list())$outcome)
+  if (na_action == "complete_case" && can_drop) return(pr)
+  what <- sprintf("%d subject(s) lack a row at one of the paired visits (%s: %d missing, %s: %d missing).",
+                  pr$n_subjects_incomplete, levels[1], pr$n_missing_level[[1]], levels[2], pr$n_missing_level[[2]])
+  extra <- list(incomplete_pairs = list(n_subjects = pr$n_subjects_incomplete, n_rows = pr$n_rows_incomplete,
+                                        n_missing_by_level = as.list(pr$n_missing_level)))
+  if (!can_drop) {
+    stop_runtime("incomplete_pairs", paste(what, "This tool's na_policy allows only 'refuse'; fix the data upstream."),
+                 status = "refused", extra = c(extra, list(allowed_na_actions = list("refuse"))))
+  }
+  stop_runtime(
+    "incomplete_pairs",
+    sprintf("%s Re-call with na_action = 'complete_case' to drop those subjects (%d row(s)), or fix the data.",
+            what, pr$n_rows_incomplete),
+    status = "needs_decision",
+    extra = c(extra, list(allowed_na_actions = list("refuse", "complete_case")))
+  )
+}
+
+# ---------------------------------------------------------------------------
 # Preconditions
 
 role_vector <- function(roles, data, role) {
@@ -595,6 +697,12 @@ run_request <- function(req, data, cards_dir = NULL) {
       co <- coerce_columns(as.data.frame(data), roles)
       check_role_types(card, roles, co$data)
       data <- co$data[unique(unlist(roles))]
+      paired <- isTRUE(card$data_roles$paired)
+      if (paired) {
+        # Only the rows at the two paired visits take part (also in the na_policy).
+        args$levels <- resolve_pair_levels(roles, data, args$levels)
+        data <- data[as.character(data[[roles$visit]]) %in% args$levels, , drop = FALSE]
+      }
       na <- apply_na_policy(card, roles, data, req$na_action %||% "refuse")
       data <- na$data
       resp$n_dropped <- as.integer(na$n_dropped)
@@ -602,6 +710,13 @@ run_request <- function(req, data, cards_dir = NULL) {
       for (r in c("group", "exposure", "strata")) {
         col <- roles[[r]]
         if (!is.null(col) && is.factor(data[[col]])) data[[col]] <- droplevels(data[[col]])
+      }
+      bound_data <- data  # the bound columns as the script rebuilds them (before pairing)
+      if (paired) {
+        pr <- apply_pairing(card, roles, data, args$levels, req$na_action %||% "refuse")
+        data <- pr$data
+        resp$n_dropped <- as.integer(resp$n_dropped + pr$n_rows_incomplete)
+        resp$n_used <- nrow(data)
       }
       pre <- run_preconditions(card, roles, data, args)
       resp$checks <- pre$checks
@@ -632,9 +747,11 @@ run_request <- function(req, data, cards_dir = NULL) {
           run_id = req$run_id, lockfile_sha256 = req$lockfile_sha256, card = card, dataset = req$dataset,
           roles = roles, args = args, na_action = req$na_action %||% "refuse",
           levels = Filter(Negate(is.null), lapply(stats::setNames(bound, bound), function(col) {
-            if (is.factor(data[[col]])) levels(data[[col]])
+            if (is.factor(bound_data[[col]])) levels(bound_data[[col]])
           })),
-          n_used = resp$n_used, n_dropped = resp$n_dropped, checks = pre$checks
+          n_used = resp$n_used, n_dropped = resp$n_dropped, checks = pre$checks,
+          paired = if (paired) list(subject = roles$subject_id, visit = roles$visit, outcome = roles$outcome,
+                                    levels = args$levels)
         )
         resp$script <- tryCatch(render_script(entry, ctx), error = function(e) {
           resp$warnings <<- c(resp$warnings, list(paste("No exported script:", conditionMessage(e))))

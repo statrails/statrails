@@ -5,8 +5,9 @@
 # render_script(entry, ctx) builds the shared parts, in this order:
 #   header -> collation (backup) -> library() -> version guard -> source data
 #   and derive steps -> inlined canonical_text() + hash check -> inlined
-#   coerce_columns() -> bound columns with explicit factor levels -> missing
-#   values, droplevels -> preconditions (as comments) -> the tool's own lines
+#   coerce_columns() -> bound columns with explicit factor levels -> (paired
+#   cards) the two paired visits -> missing values, droplevels -> (paired
+#   cards) inlined pair_rows() -> preconditions (as comments) -> the tool's own lines
 #   (entry$script(ctx), which must create `result`) -> print(result) ->
 #   sessionInfo() and .libPaths().
 # Each tool file defines script_<tool>(ctx) and registers it with
@@ -85,6 +86,17 @@ render_script <- function(entry, ctx) {
     c("# na_action = refuse: the run found no missing values in the bound columns.",
       'if (anyNA(data)) stop("The bound columns have missing values; the run had none.")')
   }
+  pr <- ctx$paired
+  select_lines <- if (!is.null(pr)) {
+    sprintf("data <- data[as.character(data[[%s]]) %%in%% %s, , drop = FALSE]  # the two paired visits",
+            script_lit(pr$visit), script_lit(pr$levels))
+  }
+  pair_lines <- if (!is.null(pr)) {
+    c(script_helpers("pair_rows"),
+      "# One row per subject: the outcome at each paired visit, in columns named by the visit levels.",
+      sprintf("data <- pair_rows(data, %s, %s, %s, %s)$data", script_lit(pr$subject), script_lit(pr$visit),
+              script_lit(pr$outcome), script_lit(pr$levels)))
+  }
   check_lines <- vapply(ctx$checks, function(ch) {
     detail <- if (!is.null(ch$detail) && nzchar(ch$detail)) paste0(" (", ch$detail, ")") else ""
     sprintf("#   %s: %s%s", ch$check, ch$status, detail)
@@ -134,9 +146,12 @@ render_script <- function(entry, ctx) {
     sprintf("data <- data[%s]", script_lit(cols)),
     if (length(factor_lines)) "# Factor levels in the order the run used (the first is the reference unless releveled below).",
     unname(factor_lines),
+    select_lines,
     script_section("missing values"),
     na_lines,
     unname(droplevel_lines),
+    if (!is.null(pr)) script_section("pairing"),
+    pair_lines,
     sprintf("stopifnot(nrow(data) == %dL)  # n_used in the run (%d dropped)", as.integer(ctx$n_used), as.integer(ctx$n_dropped %||% 0L)),
     script_section("preconditions (checked by the run)"),
     if (length(check_lines)) unname(check_lines) else "#   (none)",

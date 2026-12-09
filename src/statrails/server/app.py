@@ -56,7 +56,8 @@ Flow:
    column's label, type, levels and missing count.
 3. run_tool(tool_id, dataset_id, roles, args): bind roles to column names, e.g.
    {"time": "time", "event": "event", "group": "sex"}. Column roles (time, event,
-   event_type) must use the columns the dataset marks with that role.
+   event_type, subject_id, visit) must use the columns the dataset marks with that
+   role. Bind each column to one role only.
 
 4. export_run(run_id): when the user asks how a result was computed or wants to
    rerun it, pass the run_id from run_tool. It returns the run's audit card (tool and
@@ -66,12 +67,16 @@ Flow:
 Results:
 - status "ok": report the outputs following interpretation.guide and pitfalls;
   consider follow_ups.
-- status "needs_decision": the bound columns have missing values. Tell the user the
-  counts (n_missing, n_missing_by_group) and ask whether to drop those rows; only
-  then re-call with na_action="complete_case". Never choose for the user silently.
+- status "needs_decision": the bound columns have missing values, or (paired tools,
+  reason incomplete_pairs) some subjects lack a row at one of the paired visits. Tell
+  the user the counts (n_missing, n_missing_by_group, or incomplete_pairs) and ask
+  whether to drop those rows or subjects; only then re-call with
+  na_action="complete_case". Never choose for the user silently.
 - status "refused": a precondition failed or the data can't support the tool;
   explain the message and suggest the alternative it names.
 - status "error": fix the call (the message says what is wrong) or call check_status.
+  Reason repeated_measures means the dataset has several rows per subject (it marks a
+  visit column) and the tool assumes one; use a tool from `alternatives`.
 Always report n_used / n_dropped alongside results.
 """
 

@@ -34,6 +34,7 @@ def paired_card(**data_roles) -> dict:
     dr.update(data_roles)
     c = card(**dr)
     c["id"] = "testkit.paired"
+    c["na_policy"] = {"outcome": ["refuse", "complete_case"], "subject_id": ["refuse"], "visit": ["refuse"]}
     c["arguments"] = [{"name": "levels", "type": "string[]", "required": False, "doc": "two visit levels"}]
     return c
 
