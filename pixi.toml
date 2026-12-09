@@ -25,6 +25,13 @@ r-arrow = ">=17"
 r-jsonlite = ">=1.8"
 r-yaml = ">=2.3"
 r-digest = ">=0.6"
+# Continuous & longitudinal toolkit (TK2): ANCOVA/MMRM least-squares means,
+# MMRM, and independent references for golden tests (coin, MASS, nlme).
+r-emmeans = "*"
+r-mmrm = "*"
+r-coin = "*"
+r-mass = "*"
+r-nlme = "*"
 
 [feature.build.dependencies]
 rattler-build = "*"
