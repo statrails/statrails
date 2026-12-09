@@ -2,7 +2,7 @@
 #
 #   Rscript runtime/R/prepare_dataset.R < spec.json > metadata.json
 #
-# spec: {id, description, source ("pkg::name"), derive ({column: R expression},
+# spec: {id, description, source ("pkg::name" or an R expression), derive ({column: R expression},
 #        applied in order), column_roles ({time|event|event_type|subject_id|visit: column}),
 #        out_dir}
 #
@@ -32,9 +32,21 @@ fail <- function(msg) {
   quit(status = 1, save = "no")
 }
 
+# `source` is a package dataset ("pkg::name") or an inline R expression that
+# builds the data (e.g. a published 2x2 table expanded with rep()); both are
+# evaluated in baseenv, and exported scripts repeat it verbatim. An inline
+# source runs arbitrary R, as derive steps already do, so it is trusted to
+# the same degree as the datasets file. (Pending Tucker's sign-off.)
 load_source <- function(source) {
-  if (!grepl("^[A-Za-z0-9.]+::[A-Za-z0-9._]+$", source)) fail(sprintf("source must be pkg::name, got '%s'", source))
-  as.data.frame(eval(parse(text = source), envir = baseenv()))
+  if (!is.character(source) || length(source) != 1L || !nzchar(trimws(source))) {
+    fail("source must be pkg::name or an R expression")
+  }
+  data <- tryCatch(eval(parse(text = source), envir = baseenv()),
+                   error = function(e) fail(sprintf("source '%s' failed: %s", source, conditionMessage(e))))
+  if (!is.data.frame(data) && !is.table(data) && !is.matrix(data)) {
+    fail(sprintf("source '%s' is not a data frame (got %s)", source, class(data)[1]))
+  }
+  as.data.frame(data)
 }
 
 # Contracts for the columns a dataset marks with a column role.

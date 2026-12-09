@@ -334,7 +334,12 @@ Never use them as keys or bare values: use `n_subjects`, `min`, etc.
 ## Golden tests
 
 Each test names a public dataset, how roles map to columns (including any
-derivation), the arguments, the expected values and a tolerance. `source`
+derivation), the arguments, the expected values and a tolerance. The
+dataset is a package dataset (`MASS::birthwt`) or an inline R expression
+that builds it, e.g. a published table expanded to one row per subject with
+`rep()` (`data.frame(resp = rep(c(1, 0), c(15, 133)))`). Worker datasets
+accept the same two forms of `source` (inline sources: pending Tucker's
+sign-off); exported scripts repeat it verbatim. `source`
 says where the expected values come from:
 
 - `self`: produced by the same package. This catches regressions only; it is

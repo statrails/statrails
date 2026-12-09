@@ -215,11 +215,18 @@ describe_runtime <- function() {
     calls <- entry$calls
     pkgs <- unique(vapply(calls, function(call) split_call(call)$pkg, character(1)))
     pkgs <- stats::setNames(pkgs, pkgs)
+    # A package missing from this library (possible on an unmanaged runtime)
+    # is reported with a null version and citation instead of failing the
+    # whole description; the tool then fails when run.
+    installed <- vapply(pkgs, function(p) nzchar(system.file(package = p)), logical(1))
     out <- list(
       calls = I(calls),
-      packages = lapply(pkgs, function(p) as.character(utils::packageVersion(p))),
-      citations = lapply(pkgs, function(p) paste(format(utils::citation(p), style = "text"), collapse = "\n\n"))
+      packages = lapply(pkgs, function(p) if (installed[[p]]) as.character(utils::packageVersion(p))),
+      citations = lapply(pkgs, function(p) {
+        if (installed[[p]]) paste(format(utils::citation(p), style = "text"), collapse = "\n\n")
+      })
     )
+    if (!all(installed)) out$missing_packages <- I(unname(pkgs[!installed]))
     # Conditional calls only (call -> R condition); unconditional calls are always required.
     if (length(entry$when)) out$conditions <- entry$when
     out

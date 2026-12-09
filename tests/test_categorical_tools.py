@@ -1,0 +1,257 @@
+"""Categorical toolkit M2 tools: behaviour the golden tests cannot express.
+
+The golden tests (runtime/R/tests/run_golden.R) carry the published,
+textbook and cross-package values; test_export_scripts.py checks that each
+exported script reproduces them. This file covers traced calls, warnings,
+refusals and card structure. R cases run in one R process against the
+shipped cards.
+"""
+
+import json
+
+import pytest
+
+from statrails.paths import RUNTIME_R_DIR, TOOLKITS_DIR, load_cards
+
+from conftest import run_r
+
+M2 = ["proportion_ci", "risk_difference", "risk_ratio", "odds_ratio", "association_test", "trend_test",
+      "paired_proportions"]
+
+DRIVER = r"""
+args <- commandArgs(trailingOnly = TRUE)
+STATRAILS_RUNTIME_DIR <- args[1]
+source(file.path(STATRAILS_RUNTIME_DIR, "run_tool.R"))
+cards_dir <- args[2]
+cases <- jsonlite::fromJSON(args[3], simplifyVector = FALSE)
+out <- list()
+for (case in cases) {
+  data <- eval(parse(text = case$data), envir = globalenv())
+  out[[case$name]] <- tryCatch(run_request(case$req, data, cards_dir),
+                               error = function(e) list(r_error = conditionMessage(e)))
+}
+cat(to_json(out))
+"""
+
+NEWCOMBE_A = ("data.frame(arm = factor(rep(c('control', 'exposed'), c(80, 70)), c('control', 'exposed')), "
+              "resp = c(rep(1, 48), rep(0, 32), rep(1, 56), rep(0, 14)))")
+TWO_STRATA = ("data.frame(site = rep(c('s1', 's2'), c(40, 60)), arm = factor(c(rep(c('control', 'exposed'), each = 20), "
+              "rep(c('control', 'exposed'), each = 30)), c('control', 'exposed')), resp = c(rep(1:0, c(2, 18)), "
+              "rep(1:0, c(5, 15)), rep(1:0, c(4, 26)), rep(1:0, c(10, 20))))")
+TEA = ("data.frame(truth = factor(rep(c('milk', 'milk', 'tea', 'tea'), c(3, 1, 1, 3))), "
+       "guess = factor(rep(c('milk', 'tea', 'milk', 'tea'), c(3, 1, 1, 3))))")
+APPROVAL = ("local({k <- c(794, 150, 86, 570); first <- rep(c('approve', 'approve', 'disapprove', 'disapprove'), k); "
+            "second <- rep(c('approve', 'disapprove', 'approve', 'disapprove'), k); "
+            "data.frame(id = rep(seq_len(1600), 2), survey = factor(rep(c('first', 'second'), each = 1600), "
+            "c('first', 'second')), approval = factor(c(first, second), c('disapprove', 'approve')))})")
+ZERO_EVENTS = ("data.frame(arm = factor(rep(c('control', 'exposed'), c(29, 56)), c('control', 'exposed')), "
+               "resp = c(rep(0, 29), rep(1, 5), rep(0, 51)))")
+ALCOHOL = ("local({lv <- c('0', '<1', '1-2', '3-5', '>=6'); present <- c(48, 38, 5, 1, 1); "
+           "absent <- c(17066, 14464, 788, 126, 37); data.frame(alcohol = factor(rep(rep(lv, 2), c(present, absent)), lv), "
+           "malformation = rep(c(1, 0), c(sum(present), sum(absent))))})")
+
+
+def req(tool, roles, args=None, na_action="refuse"):
+    return {"tool_id": f"categorical.{tool}", "roles": roles, "args": args or {}, "na_action": na_action}
+
+
+RD = {"outcome": "resp", "group": "arm"}
+CASES = [
+    {"name": "rd_default", "data": NEWCOMBE_A, "req": req("risk_difference", RD)},
+    {"name": "rd_strat", "data": TWO_STRATA, "req": req("risk_difference", {**RD, "strata": "site"})},
+    {"name": "rd_wald", "data": NEWCOMBE_A, "req": req("risk_difference", RD, {"method": "wald"})},
+    {"name": "rd_wald_flipped", "data": NEWCOMBE_A, "req": req("risk_difference", RD, {"method": "wald", "outcome_level": "0"})},
+    {"name": "rd_wald_reference", "data": NEWCOMBE_A, "req": req("risk_difference", RD, {"method": "wald", "reference": "exposed"})},
+    {"name": "rd_newcombe_strat", "data": TWO_STRATA,
+     "req": req("risk_difference", {**RD, "strata": "site"}, {"method": "newcombe"})},
+    {"name": "rr_strat_mn", "data": TWO_STRATA, "req": req("risk_ratio", {**RD, "strata": "site"}, {"method": "mn"})},
+    {"name": "or_zero", "data": ZERO_EVENTS, "req": req("odds_ratio", RD)},
+    {"name": "or_wald", "data": NEWCOMBE_A, "req": req("odds_ratio", RD)},
+    {"name": "assoc_auto_tea", "data": TEA, "req": req("association_test", {"outcome": "guess", "group": "truth"})},
+    {"name": "assoc_chisq_tea", "data": TEA,
+     "req": req("association_test", {"outcome": "guess", "group": "truth"}, {"test": "chisq"})},
+    {"name": "trend_bad_scores", "data": ALCOHOL,
+     "req": req("trend_test", {"outcome": "malformation", "group": "alcohol"}, {"scores": [1, 2]})},
+    {"name": "trend_two_levels", "data": NEWCOMBE_A, "req": req("trend_test", {"outcome": "resp", "group": "arm"})},
+    {"name": "paired_ok", "data": APPROVAL,
+     "req": req("paired_proportions", {"subject_id": "id", "visit": "survey", "outcome": "approval"})},
+    {"name": "paired_incomplete", "data": f"{APPROVAL}[-1, ]",
+     "req": req("paired_proportions", {"subject_id": "id", "visit": "survey", "outcome": "approval"})},
+    {"name": "paired_incomplete_cc", "data": f"{APPROVAL}[-1, ]",
+     "req": req("paired_proportions", {"subject_id": "id", "visit": "survey", "outcome": "approval"},
+                na_action="complete_case")},
+]
+
+
+@pytest.fixture(scope="module")
+def r_results(tmp_path_factory) -> dict:
+    home = tmp_path_factory.mktemp("cattools")
+    script = home / "driver.R"
+    script.write_text(DRIVER, encoding="utf-8")
+    proc = run_r(script, [str(RUNTIME_R_DIR), str(TOOLKITS_DIR), json.dumps(CASES)], home=home, timeout=600)
+    assert proc.returncode == 0, proc.stderr
+    return json.loads(proc.stdout.strip().splitlines()[-1])
+
+
+def ok(resp: dict) -> dict:
+    assert resp.get("status") == "ok", resp
+    return resp["outputs"][0]
+
+
+def check(resp: dict, name: str) -> dict:
+    found = [c for c in resp.get("checks") or [] if c["check"] == name]
+    assert len(found) == 1, resp
+    return found[0]
+
+
+# ------------------------------------------------------------------ cards
+
+@pytest.fixture(scope="module")
+def cards() -> dict:
+    return {k: v for k, v in load_cards(TOOLKITS_DIR).items() if k.startswith("categorical.")}
+
+
+def test_m2_cards_ship(cards):
+    assert {f"categorical.{t}" for t in M2} <= set(cards)
+
+
+@pytest.mark.parametrize("tool", M2)
+def test_card_types_its_outcome_and_has_an_independent_golden(cards, tool):
+    card = cards[f"categorical.{tool}"]
+    assert card["data_roles"]["types"]["outcome"] in ("binary", "factor")
+    sources = {t.get("source") for t in card["golden_tests"]}
+    assert sources & {"published", "textbook", "cross_package", "sas"}, sources
+
+
+@pytest.mark.parametrize("tool", [t for t in M2 if t != "association_test"])
+def test_binary_cards_take_outcome_level(cards, tool):
+    card = cards[f"categorical.{tool}"]
+    assert card["data_roles"]["types"]["outcome"] == "binary"
+    assert "outcome_level" in {a["name"] for a in card["arguments"]}
+
+
+def test_paired_card_structure(cards):
+    card = cards["categorical.paired_proportions"]
+    assert card["data_roles"]["paired"] is True
+    assert set(card["data_roles"]["required"]) == {"subject_id", "visit", "outcome"}
+    assert not card["data_roles"].get("optional")
+    assert "levels" in {a["name"] for a in card["arguments"]}
+
+
+# ------------------------------------------------------- risk difference
+
+def test_risk_difference_default_is_scas_and_traces_scoreci(r_results):
+    resp = r_results["rd_default"]
+    assert ok(resp)["method"] == "scas"
+    assert resp["implementation"]["calls"] == ["ratesci::scoreci"]
+    assert set(resp["implementation"]["not_applicable"]) == {"ratesci::moverci", "stats::prop.test"}
+
+
+def test_stratified_score_interval_is_traced(r_results):
+    resp = r_results["rd_strat"]
+    out = ok(resp)
+    assert out["n_strata"] == 2 and out["method"] == "scas"
+    assert resp["implementation"] == {"calls": ["ratesci::scoreci"], "verified": True,
+                                      "not_applicable": ["ratesci::moverci", "stats::prop.test"]}
+
+
+def test_wald_traces_prop_test(r_results):
+    assert r_results["rd_wald"]["implementation"]["calls"] == ["stats::prop.test"]
+
+
+def test_outcome_level_flip_negates_the_difference(r_results):
+    a, b = ok(r_results["rd_wald"]), ok(r_results["rd_wald_flipped"])
+    assert b["p_comparison"] == pytest.approx(1 - a["p_comparison"])
+    assert b["estimate"] == pytest.approx(-a["estimate"])
+    assert (b["lcl"], b["ucl"]) == pytest.approx((-a["ucl"], -a["lcl"]))
+
+
+def test_reference_swaps_the_groups(r_results):
+    a, b = ok(r_results["rd_wald"]), ok(r_results["rd_wald_reference"])
+    assert (b["comparison"], b["reference"]) == ("control", "exposed")
+    assert b["estimate"] == pytest.approx(-a["estimate"])
+
+
+def test_unstratifiable_method_with_strata_is_refused(r_results):
+    resp = r_results["rd_newcombe_strat"]
+    assert resp["status"] == "error" and resp["reason"] == "invalid_arguments", resp
+    assert "scas" in resp["message"] and "mn" in resp["message"]
+
+
+def test_risk_ratio_stratified_mn(r_results):
+    resp = r_results["rr_strat_mn"]
+    out = ok(resp)
+    assert out["method"] == "mn" and out["n_strata"] == 2 and out["lcl"] < out["estimate"] < out["ucl"]
+    assert resp["implementation"]["calls"] == ["ratesci::scoreci"]
+
+
+# ------------------------------------------------------------ odds ratio
+
+def test_zero_events_refused_with_redirect(r_results):
+    resp = r_results["or_zero"]
+    assert resp["status"] == "refused" and resp["reason"] == "precondition_failed", resp
+    c = check(resp, "outcome_both_levels")
+    assert c["status"] == "failed" and c["redirect"] == "categorical.risk_difference"
+
+
+def test_odds_ratio_wald_traces_desctools_and_reports_no_breslow_day(r_results):
+    resp = r_results["or_wald"]
+    out = ok(resp)
+    assert resp["implementation"]["calls"] == ["DescTools::OddsRatio"]
+    assert out["breslow_day_p"] is None
+    assert out["estimate"] == pytest.approx((56 / 14) / (48 / 32))
+
+
+# ------------------------------------------------------ association test
+
+def test_auto_picks_fisher_for_sparse_table(r_results):
+    resp = r_results["assoc_auto_tea"]
+    assert ok(resp)["test"] == "fisher"
+    assert resp["implementation"]["calls"] == ["stats::fisher.test"]
+    assert check(resp, "expected_counts")["status"] == "skipped"
+
+
+def test_forced_chisq_on_sparse_table_warns_and_names_fisher(r_results):
+    resp = r_results["assoc_chisq_tea"]
+    assert ok(resp)["test"] == "chisq"
+    assert resp["implementation"]["calls"] == ["stats::chisq.test"]
+    assert check(resp, "expected_counts")["status"] == "failed"
+    assert any("Fisher" in w for w in resp["warnings"])
+
+
+# ------------------------------------------------------------ trend test
+
+def test_trend_scores_must_match_levels(r_results):
+    resp = r_results["trend_bad_scores"]
+    assert resp["status"] == "error" and resp["reason"] == "invalid_arguments", resp
+    assert "one value per level" in resp["message"]
+
+
+def test_trend_with_two_levels_is_refused(r_results):
+    resp = r_results["trend_two_levels"]
+    assert resp["status"] in ("refused", "error"), resp
+    assert resp["status"] != "ok"
+
+
+# ---------------------------------------------------------------- paired
+
+def test_paired_difference_is_second_minus_first(r_results):
+    resp = r_results["paired_ok"]
+    out = ok(resp)
+    assert (out["first"], out["second"]) == ("first", "second")
+    assert out["p_second"] - out["p_first"] == pytest.approx(-0.04)
+    assert out["lcl"] < out["estimate"] < out["ucl"] < 0
+    assert resp["n_used"] == 1600
+    assert resp["implementation"]["calls"] == ["ratesci::scorepairci", "stats::mcnemar.test"]
+
+
+def test_incomplete_pairs_need_a_decision(r_results):
+    resp = r_results["paired_incomplete"]
+    assert resp["status"] == "needs_decision" and resp["reason"] == "incomplete_pairs", resp
+    assert resp["incomplete_pairs"]["n_subjects"] == 1
+
+
+def test_incomplete_pairs_complete_case_drops_the_subject(r_results):
+    resp = r_results["paired_incomplete_cc"]
+    assert ok(resp)["n_pairs"] == 1599
+    assert resp["n_dropped"] == 1

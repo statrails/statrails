@@ -1,0 +1,144 @@
+id: categorical.trend_test
+version: 0.1.0
+status: draft
+title: Cochran-Armitage trend test
+toolkit: categorical
+
+estimand:
+  concept: linear_trend_in_proportions
+  stato: null  # TODO: map
+  summary: >
+    A test of a linear trend in the proportion with a binary outcome across
+    the ordered levels of a factor (dose, exposure category, age band),
+    with chosen scores.
+
+method:
+  concept: cochran_armitage
+  stato: null  # TODO: map
+  name: Cochran-Armitage test for trend in proportions
+  package: stats
+  function: prop.trend.test
+
+description: >
+  Test whether the proportion with a binary outcome rises or falls
+  steadily across ordered categories such as dose levels, exposure
+  categories or age bands (dose-response). Uses equally spaced scores by
+  default, or scores you give (e.g. category midpoints).
+
+aliases: [Cochran-Armitage, trend test, test for trend, dose-response test, linear trend in proportions, ordered categories]
+
+when_to_use:
+  - Ordered exposure or dose categories and a binary outcome
+  - A monotone dose-response is the scientific question
+
+when_not_to_use:
+  - situation: The categories are not ordered
+    redirect: categorical.association_test
+  - situation: The outcome is ordinal, not binary
+    redirect: categorical.ordinal_logistic  # planned (M5)
+  - situation: The exposure is continuous
+    redirect: categorical.logistic_or_adjusted  # planned (M4)
+
+data_roles:
+  required: [outcome, group]
+  types:
+    outcome: binary
+    group: ordinal
+
+arguments:
+  - name: outcome_level
+    type: string
+    default: null
+    doc: The outcome level counted as the event. Defaults to the second level of a factor outcome, or 1 for a 0/1 outcome.
+  - name: scores
+    type: numeric_vector
+    default: null
+    doc: >
+      One score per level of group, in level order. Defaults to 1, 2, ...,
+      k (equally spaced; SAS PROC FREQ TREND uses the same table scores).
+      The test depends on the scores; choose them before seeing the data.
+  - name: alternative
+    type: string
+    default: two.sided
+    allowed: [two.sided, increasing, decreasing]
+    doc: Direction of the trend in the proportion as the score rises. One-sided p-values come from the signed z.
+
+na_policy:
+  outcome: [refuse, complete_case]
+  group: [refuse, complete_case]
+
+preconditions:
+  - check: n_levels
+    params: {role: group, min: 3}
+    on_fail: refuse
+    redirect: categorical.risk_difference
+    message: A trend needs at least three ordered levels; with two, estimate the risk difference.
+  - check: min_n
+    params: {min: 1, per: group}
+    on_fail: refuse
+    message: A level of the group has no rows.
+
+assumptions:
+  - concept: independent_observations
+    checked_by: null  # design property; must be argued
+  - concept: meaningful_level_order
+    checked_by: null  # the ordinal type cannot tell; must be argued
+
+call: |
+  stats::prop.trend.test(x = events_per_level, n = rows_per_level, score = {scores})
+
+outputs:
+  - {name: n_groups, type: integer}
+  - {name: n_total, type: integer}
+  - {name: events, type: integer}
+  - {name: statistic, type: numeric, doc: Chi-square (1 df) for trend.}
+  - {name: z, type: numeric, doc: Signed square root of the statistic; positive when the proportion rises with the score.}
+  - {name: df, type: integer}
+  - {name: p_value, type: numeric}
+  - {name: alternative, type: string}
+  - {name: scores, type: string, doc: The scores used, in level order.}
+
+interpretation:
+  guide: >
+    Report the statistic, the scores and the p-value, e.g. "Cochran-Armitage
+    chi-square 6.57 (1 df, scores 0, 0.5, 1.5, 4, 7), P = 0.010." Show the
+    proportions by level too.
+  pitfalls:
+    - The test assumes the level order is meaningful; a nominal factor with 3+ levels passes the type check.
+    - Different scores give different answers; prespecify them.
+    - A significant trend does not mean the relationship is linear.
+
+follow_ups:
+  - tool: categorical.proportion_ci
+    reason: Per-level proportions show the shape of the trend.
+
+golden_tests:
+  - name: infant malformation by maternal alcohol, midpoint scores
+    dataset: "local({lv <- c('0', '<1', '1-2', '3-5', '>=6'); present <- c(48, 38, 5, 1, 1); absent <- c(17066, 14464, 788, 126, 37); data.frame(alcohol = factor(rep(rep(lv, 2), c(present, absent)), lv), malformation = rep(c(1, 0), c(sum(present), sum(absent))))})"
+    roles: {outcome: malformation, group: alcohol}
+    args: {scores: [0, 0.5, 1.5, 4, 7]}
+    expected:
+      - {n_total: 32574, events: 93, statistic: 6.57, df: 1, p_value: 0.0104}
+    tolerance: 0.0005
+    source: textbook
+    cross_check: "Agresti (2002) Categorical Data Analysis 2nd ed., Section 3.4.6, infant malformation by alcohol consumption, scores (0, 0.5, 1.5, 4, 7): M2 = 6.57, P = 0.01"
+  - name: infant malformation, increasing
+    dataset: "local({lv <- c('0', '<1', '1-2', '3-5', '>=6'); present <- c(48, 38, 5, 1, 1); absent <- c(17066, 14464, 788, 126, 37); data.frame(alcohol = factor(rep(rep(lv, 2), c(present, absent)), lv), malformation = rep(c(1, 0), c(sum(present), sum(absent))))})"
+    roles: {outcome: malformation, group: alcohol}
+    args: {scores: [0, 0.5, 1.5, 4, 7], alternative: increasing}
+    expected:
+      - {p_value: 0.005185207285}
+    tolerance: 1.0e-6
+    source: self
+    cross_check: "z = sqrt(6.57013394471) with the trend's sign; one-sided p = half the two-sided 0.01037041457"
+  - name: birthwt low birth weight by mother's age band
+    dataset: MASS::birthwt
+    derive: {age_band: "cut(age, c(0, 19, 24, 29, Inf), c('<20', '20-24', '25-29', '30+'))"}
+    roles: {outcome: low, group: age_band}
+    expected:
+      - {n_groups: 4, n_total: 189, events: 59}
+    tolerance: 0
+    source: self
+
+environment:
+  R: 4.5.1

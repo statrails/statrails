@@ -1,0 +1,180 @@
+id: categorical.risk_ratio
+version: 0.1.0
+status: draft
+title: Risk ratio (relative risk)
+toolkit: categorical
+
+estimand:
+  concept: risk_ratio
+  stato: null  # TODO: map
+  summary: >
+    p(comparison) / p(reference): the ratio of the proportions with a binary
+    outcome, with a confidence interval, optionally a common ratio across
+    strata.
+
+method:
+  concept: score_interval_risk_ratio
+  stato: null  # TODO: map
+  name: Skewness-corrected asymptotic score (SCAS) interval (default); Miettinen-Nurminen, MOVER-Wilson or Katz log
+  package: ratesci
+  function: scoreci
+
+description: >
+  Ratio of two proportions of a binary outcome (relative risk), exposed vs.
+  unexposed, from a 2x2 table, with a score interval. SCAS is the default;
+  Miettinen-Nurminen matches SAS PROC FREQ RELRISK(CL=SCORE). With strata,
+  a stratified score interval (Mantel-Haenszel weights by default).
+
+aliases: [relative risk, RR, ratio of proportions, cumulative incidence ratio, Katz interval, 2x2 table relative risk]
+
+when_to_use:
+  - Relative effect of an exposure or treatment on a binary outcome
+  - Cohort studies and trials where risks (not odds) are estimable
+
+when_not_to_use:
+  - situation: Absolute effect
+    redirect: categorical.risk_difference
+  - situation: Case-control sampling (risks are not estimable)
+    redirect: categorical.odds_ratio
+  - situation: Counts over person-time
+    redirect: categorical.rate_ratio  # planned (M3)
+  - situation: More than two groups
+    redirect: categorical.association_test
+
+data_roles:
+  required: [outcome, group]
+  optional: [strata]
+  types:
+    outcome: binary
+    group: factor
+
+arguments:
+  - name: outcome_level
+    type: string
+    default: null
+    doc: The outcome level counted as the event. Defaults to the second level of a factor outcome, or 1 for a 0/1 outcome.
+  - name: reference
+    type: string
+    default: null
+    doc: Reference level of group (the denominator). Defaults to the first level.
+  - name: method
+    type: string
+    default: scas
+    allowed: [scas, mn, mover, katz]
+    doc: >
+      scas: skewness-corrected asymptotic score (ratesci default). mn:
+      Miettinen-Nurminen score (SAS RELRISK(CL=SCORE)). mover: MOVER-Wilson.
+      katz: Wald on the log scale (SAS CL=WALD). Only scas and mn can be
+      stratified.
+  - name: weighting
+    type: string
+    default: MH
+    allowed: [MH, IVS, INV, MN]
+    doc: Stratum weights for scas/mn with strata (ratesci scoreci weighting). Ignored without strata.
+  - name: conf_level
+    type: numeric
+    default: 0.95
+    allowed: "(0, 1)"
+
+na_policy:
+  outcome: [refuse, complete_case]
+  group: [refuse, complete_case]
+  strata: [refuse, complete_case]
+
+preconditions:
+  - check: n_levels
+    params: {role: group, min: 2, max: 2}
+    on_fail: refuse
+    redirect: categorical.association_test
+    message: The group must have exactly two levels (comparison and reference).
+  - check: min_n
+    params: {min: 1, per: group}
+    on_fail: refuse
+    message: A group has no rows.
+  - check: sparse_strata
+    params: {min_per_stratum: 2, per: group}
+    applies_when: "!is.null(strata)"
+    on_fail: warn
+    message: Some strata have very few rows or only one group; they add little to the stratified estimate.
+
+assumptions:
+  - concept: independent_observations
+    checked_by: null  # design property; must be argued
+
+call: |
+  ratesci::scoreci(x1, n1, x2, n2, contrast = "RR", level = {conf_level},
+                   skew = {method == "scas"}, stratified = {!is.null(strata)}, weighting = "{weighting}")
+  ratesci::moverci(x1, n1, x2, n2, contrast = "RR", type = "wilson")        # mover
+  DescTools::BinomRatioCI(x1, n1, x2, n2, method = "katz.log")             # katz
+
+outputs:
+  - {name: comparison, type: string, doc: Group level in the numerator.}
+  - {name: reference, type: string, doc: Reference level (denominator).}
+  - {name: n_comparison, type: integer}
+  - {name: events_comparison, type: integer}
+  - {name: p_comparison, type: numeric}
+  - {name: n_reference, type: integer}
+  - {name: events_reference, type: integer}
+  - {name: p_reference, type: numeric}
+  - {name: estimate, type: numeric, doc: "p(comparison) / p(reference); with strata the weighted common ratio."}
+  - {name: lcl, type: numeric}
+  - {name: ucl, type: numeric}
+  - {name: p_value, type: numeric, doc: Two-sided score test of RR = 1 (scas/mn); NA otherwise.}
+  - {name: method, type: string}
+  - {name: n_strata, type: integer}
+
+interpretation:
+  guide: >
+    Report both proportions, the ratio and its interval with the method,
+    e.g. "32.9% vs 81.5%, RR 0.40 (95% MN CI 0.28 to 0.56)." Pair a relative
+    effect with the absolute one where possible.
+  pitfalls:
+    - The ratio inverts with the reference level; check which group is the denominator.
+    - The RR of "no event" is not 1 / RR of "event"; outcome_level matters.
+    - With zero events in the reference group the ratio is infinite; the Katz interval fails.
+
+follow_ups:
+  - tool: categorical.risk_difference
+    reason: Absolute effects put a relative effect in context.
+
+golden_tests:
+  - name: Fagerland-Newcombe 24/73 vs 53/65, Miettinen-Nurminen
+    dataset: "data.frame(arm = factor(rep(c('control', 'exposed'), c(65, 73)), c('control', 'exposed')), resp = c(rep(1, 53), rep(0, 12), rep(1, 24), rep(0, 49)))"
+    roles: {outcome: resp, group: arm}
+    args: {method: mn}
+    expected:
+      - {comparison: exposed, estimate: 0.40320496, lcl: 0.280, ucl: 0.560}
+    tolerance: 0.0005
+    source: published
+    cross_check: "Fagerland & Newcombe (2013) Stat Med 32:1196, 24/73 vs 53/65: MN score 0.280 to 0.560 (also ratesci tests/testthat/test3.R)"
+  - name: Fagerland-Newcombe 24/73 vs 53/65, MOVER-Wilson
+    dataset: "data.frame(arm = factor(rep(c('control', 'exposed'), c(65, 73)), c('control', 'exposed')), resp = c(rep(1, 53), rep(0, 12), rep(1, 24), rep(0, 49)))"
+    roles: {outcome: resp, group: arm}
+    args: {method: mover}
+    expected:
+      - {lcl: 0.282, ucl: 0.563}
+    tolerance: 0.0005
+    source: published
+    cross_check: "Fagerland & Newcombe (2013): MOVER-Wilson 0.282 to 0.563"
+  - name: Fagerland-Newcombe 24/73 vs 53/65, Katz log
+    dataset: "data.frame(arm = factor(rep(c('control', 'exposed'), c(65, 73)), c('control', 'exposed')), resp = c(rep(1, 53), rep(0, 12), rep(1, 24), rep(0, 49)))"
+    roles: {outcome: resp, group: arm}
+    args: {method: katz}
+    expected:
+      - {estimate: 0.4032049625, lcl: 0.2848192241, ucl: 0.5707979941}
+    tolerance: 1.0e-8
+    source: cross_package
+    cross_check: "epitools 0.5.10.1 riskratio.wald(matrix(c(12, 49, 53, 24), 2))$measure[2, ]"
+  - name: birthwt low birth weight, smokers vs non-smokers, default SCAS
+    dataset: MASS::birthwt
+    derive: {smoke: "factor(smoke, 0:1, c('nonsmoker', 'smoker'))"}
+    roles: {outcome: low, group: smoke}
+    expected:
+      - {method: scas, events_comparison: 30, n_comparison: 74, events_reference: 29, n_reference: 115}
+    tolerance: 0
+    source: self
+
+environment:
+  R: 4.5.1
+  ratesci: 1.1.1
+  DescTools: 0.99.60
