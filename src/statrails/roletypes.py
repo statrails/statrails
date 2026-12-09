@@ -1,0 +1,144 @@
+"""Typed data roles: the named column types a role accepts, and card checks.
+
+A card's analysis roles (outcome, group, exposure, covariate, strata) accept
+columns of named types. Each type is a predicate on a column's metadata (or a
+data signature column), never an R class:
+
+    numeric         numeric or integer storage
+    integer_valued  numeric whose non-missing values are all whole numbers
+                    (metadata `integer_valued: true`). Not the metadata type
+                    `integer`, which means R integer storage.
+    factor          a factor
+
+Roles have default types (ROLE_DEFAULT_TYPES); a card overrides them, or
+declares types for a role with no default (`outcome`), in
+`data_roles.types: {role: type | [types]}`. runtime/R/common.R mirrors the
+predicates on vectors (ROLE_TYPES there); tests/test_roletypes.py checks the
+two agree on a shared fixture table.
+
+Column roles (time, event, event_type, subject_id, visit) are marked on the
+dataset and have contracts checked when it is prepared, not types.
+"""
+
+from __future__ import annotations
+
+from typing import Callable
+
+COLUMN_ROLES = ("time", "event", "event_type", "subject_id", "visit")
+MULTI_COLUMN_ROLES = ("covariate", "strata")
+
+
+def _is_numeric(col: dict) -> bool:
+    return col.get("type") in ("numeric", "integer")
+
+
+ROLE_TYPES: dict[str, Callable[[dict], bool]] = {
+    "numeric": _is_numeric,
+    "integer_valued": lambda col: _is_numeric(col) and bool(col.get("integer_valued")),
+    "factor": lambda col: col.get("type") == "factor",
+}
+
+TYPE_PHRASES = {
+    "numeric": "a numeric column",
+    "integer_valued": "an integer-valued numeric column",
+    "factor": "a factor",
+}
+
+ROLE_DEFAULT_TYPES: dict[str, list[str]] = {
+    "group": ["factor"],
+    "strata": ["factor", "integer_valued"],
+    "exposure": ["factor", "numeric"],
+    "covariate": ["factor", "numeric"],
+}
+
+
+class CardError(ValueError):
+    """A tool card that cannot be loaded."""
+
+
+def _as_list(value) -> list[str]:
+    return [value] if isinstance(value, str) else list(value or [])
+
+
+def card_roles(card: dict) -> list[str]:
+    dr = card["data_roles"]
+    return list(dr.get("required") or []) + list(dr.get("optional") or [])
+
+
+def role_types(card: dict, role: str) -> list[str] | None:
+    """The types `role` accepts on this card (card override, else default); None for column roles."""
+    if role in COLUMN_ROLES:
+        return None
+    declared = (card["data_roles"].get("types") or {}).get(role)
+    if declared is not None:
+        return _as_list(declared)
+    return ROLE_DEFAULT_TYPES.get(role)
+
+
+def type_ok(types: list[str], col: dict) -> bool:
+    return any(ROLE_TYPES[t](col) for t in types)
+
+
+def role_candidates(card: dict, role: str, columns: list[dict]) -> list[str]:
+    """Names of the columns `role` can bind on this card.
+
+    A column role gets the column the dataset marks with it. An analysis role
+    gets the unmarked columns whose type it accepts (marked columns are never
+    offered for analysis roles). Works on dataset metadata columns and search
+    signature columns alike.
+    """
+    types = role_types(card, role)
+    if types is None:
+        return [c["name"] for c in columns if c.get("role") == role]
+    return [c["name"] for c in columns if not c.get("role") and type_ok(types, c)]
+
+
+def repeated_measures_applies(card: dict, columns: list[dict]) -> bool:
+    """The dataset marks a visit column (repeated measurements) and the card doesn't use visit."""
+    return any(c.get("role") == "visit" for c in columns) and "visit" not in card_roles(card)
+
+
+def describe_types(types: list[str]) -> str:
+    """['factor', 'numeric'] -> 'a factor or a numeric column'."""
+    return " or ".join(TYPE_PHRASES[t] for t in types)
+
+
+def check_card(card: dict) -> None:
+    """Raise CardError if the card's data roles can't be typed or paired as declared."""
+    cid = card.get("id", "<card without id>")
+    roles = card_roles(card)
+    declared = card["data_roles"].get("types") or {}
+    for role, value in declared.items():
+        if role not in roles:
+            raise CardError(f"Card {cid}: data_roles.types names role '{role}', which the card does not use.")
+        if role in COLUMN_ROLES:
+            raise CardError(f"Card {cid}: data_roles.types names column role '{role}'; column roles have fixed contracts.")
+        names = _as_list(value)
+        if not names:
+            raise CardError(f"Card {cid}: data_roles.types.{role} is empty.")
+        for name in names:
+            if name not in ROLE_TYPES:
+                raise CardError(
+                    f"Card {cid}: unknown role type '{name}' for role '{role}' (known: {', '.join(ROLE_TYPES)})."
+                )
+    for role in roles:
+        if role not in COLUMN_ROLES and role_types(card, role) is None:
+            raise CardError(
+                f"Card {cid}: role '{role}' has no default type; declare data_roles.types.{role} "
+                f"(one of {', '.join(ROLE_TYPES)})."
+            )
+    if card["data_roles"].get("paired"):
+        _check_paired(card, cid)
+
+
+def _check_paired(card: dict, cid: str) -> None:
+    """data_roles.paired: true needs subject_id + visit (required), a `levels` argument, and no analysis role but outcome."""
+    required = list(card["data_roles"].get("required") or [])
+    missing = [r for r in ("subject_id", "visit", "outcome") if r not in required]
+    if missing:
+        raise CardError(f"Card {cid}: data_roles.paired needs required role(s) {', '.join(missing)}.")
+    others = [r for r in card_roles(card) if r not in COLUMN_ROLES and r != "outcome"]
+    if others:
+        raise CardError(f"Card {cid}: data_roles.paired allows no analysis role but outcome; got {', '.join(others)}.")
+    if "levels" not in {a.get("name") for a in card.get("arguments") or []}:
+        raise CardError(f"Card {cid}: data_roles.paired needs a 'levels' argument (the two visit levels to pair).")

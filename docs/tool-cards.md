@@ -51,7 +51,7 @@ guide, they are one tool.
 | `aliases` | no | Extra retrieval terms (OS, PFS, "time to event", "Kaplan Meier") |
 | `when_to_use` | yes | Bullet list |
 | `when_not_to_use` | yes | List of `{situation, redirect}`; `redirect` is a tool ID (may be planned / not yet built) |
-| `data_roles` | yes | `required` and `optional` role lists, from the shared role vocabulary |
+| `data_roles` | yes | `required` and `optional` role lists, from the shared role vocabulary; optional `types` (role → type or list of types, see [Role types](#role-types)) and `paired: true` (see [Paired data](#paired-data)) |
 | `arguments` | yes | Non-role parameters: `name`, `type`, `default`, `allowed`, `doc` |
 | `na_policy` | yes | For each role the card uses, the allowed `na_action` values (see Decisions). `na_action` itself is a `run_tool` argument common to every tool, not a card argument |
 | `preconditions` | yes | Named checks from the check library (below) with `params`, `on_fail` (`refuse` or `warn`), optional `applies_when`, and `message` |
@@ -78,16 +78,106 @@ Cards refer to **roles**, never to column names. There are two kinds:
 
 The roles below are a first proposal:
 
-| Role | Meaning | Contract the data layer guarantees |
-| --- | --- | --- |
-| `time` | Follow-up time | numeric, `>= 0`, unit recorded in the schema |
-| `event` | Event indicator | integer `{0, 1}`, **1 = event**. Sources coded otherwise (ADaM `CNSR` 1 = censored; `survival::lung` 1/2) are converted by a declared, logged derivation |
-| `event_type` | Competing-risks status | factor: censored + 2 or more event types |
-| `group` | Comparison groups | factor; reference level declared |
-| `exposure` | Predictor of interest in a regression model | factor (reference level declared) or numeric (unit recorded in the schema) |
-| `strata` | Stratification factor(s) | factor(s) |
-| `covariate` | Adjustment variable(s) | numeric or factor |
-| `subject_id` | Unit of analysis | unique per row for single-record survival data |
+| Role | Kind | Meaning | Contract / accepted types |
+| --- | --- | --- | --- |
+| `time` | column | Follow-up time | numeric, `>= 0`, unit recorded in the schema |
+| `event` | column | Event indicator | integer `{0, 1}`, **1 = event**. Sources coded otherwise (ADaM `CNSR` 1 = censored; `survival::lung` 1/2) are converted by a declared, logged derivation |
+| `event_type` | column | Competing-risks status | factor: censored + 2 or more event types |
+| `subject_id` | column | Unit of analysis | no missing values; unique per row, or unique per (subject, visit) when the dataset also marks `visit` |
+| `visit` | column | Time point of a repeated measurement | factor whose **level order is the time order**; no missing values |
+| `outcome` | analysis | The measured response (non-survival tools) | no default type: each card declares it in `data_roles.types` |
+| `group` | analysis | Comparison groups | `factor` (reference level declared) |
+| `exposure` | analysis | Predictor of interest in a regression model | `factor` or `numeric` |
+| `strata` | analysis | Stratification factor(s) | `factor` or `integer_valued` |
+| `covariate` | analysis | Adjustment variable(s) | `factor` or `numeric` |
+
+Column roles are marked on the dataset (`column_roles:` in the worker's
+`datasets.yaml`) and their contracts are checked when it is prepared
+(`prepare_dataset.R`); a binding must use the marked column. Analysis roles
+take unmarked columns only.
+
+> **`subject_id` / `visit` contracts: pending Tucker's sign-off** (data
+> onboarding owns the data interface), as the v0.2 metadata was.
+
+**One column, one role.** A call may not bind the same column to two roles
+(e.g. `exposure` and `covariate`); `run_tool` returns `invalid_roles` (checked
+on the server and again in R). The search filter applies the same rule: the
+required analysis roles must be fillable by *distinct* eligible columns.
+
+### Role types
+
+An analysis role accepts columns of **named types**, not R classes. The
+vocabulary (`src/statrails/roletypes.py`, mirrored on vectors by `ROLE_TYPES`
+in `runtime/R/common.R`; `tests/test_roletypes.py` checks the two agree on a
+shared fixture table):
+
+| Type | A column has it when |
+| --- | --- |
+| `numeric` | its metadata type is `numeric` or `integer` |
+| `integer_valued` | it is numeric and every non-missing value is a whole number (metadata `integer_valued: true`). This is **not** the metadata type `integer`, which means R integer storage: `c(1, 2)` is `integer_valued` but stored as `numeric` |
+| `factor` | it is a factor |
+
+Defaults are in the table above. A card overrides a role's types, or declares
+them for a role with no default, in `data_roles.types`:
+
+```yaml
+data_roles:
+  required: [outcome, group]
+  optional: [covariate]
+  types:
+    outcome: numeric
+    covariate: [factor, numeric]
+```
+
+Loading a card fails if a role it uses has neither a default nor a declared
+type, if a type name is unknown, or if `types` names a role the card doesn't
+use or a column role. The server checks bindings against the metadata; R
+checks them again on the vectors in `check_role_types`, **after**
+character/logical group-like columns are coerced to factors (so such a
+column is converted with a warning, not refused).
+
+### Repeated measures
+
+If a dataset marks a `visit` column, it has several rows per subject. A tool
+whose card doesn't use the `visit` role assumes one row per subject, so:
+
+- `run_tool` refuses it with `reason: repeated_measures` before any job is
+  sent, and lists the tools that take `visit` (from the same toolkit if any)
+  in `alternatives`;
+- `search_tools` lists it under `filtered_out` with a reason starting
+  `repeated_measures:`.
+
+To run such a tool on one visit, register a dataset with one row per subject.
+
+### Paired data
+
+Paired data is registered **long** (`subject_id` + `visit`), never as two
+outcome columns. A card opts in with `data_roles.paired: true`. Loading the
+card checks that it requires `subject_id`, `visit` and `outcome`, uses no
+other analysis role, and has a `levels` argument (the two visit levels to
+pair).
+
+`run_request` pairs the data before preconditions and the tool run:
+
+1. `levels` defaults to both visit levels when `visit` has exactly two;
+   otherwise it is required. It must name two different levels, earlier
+   first (visit level order). The server checks it against the metadata
+   levels (`invalid_arguments`).
+2. Only rows at those two visits take part, including in the missing-value
+   handling.
+3. The `na_policy` runs as usual.
+4. `pair_rows()` gives one row per subject: the `subject_id` column, then the
+   outcome at `levels[1]` and at `levels[2]`, in columns named by those
+   levels. Tools compute **`levels[2] - levels[1]` (later minus earlier)**.
+5. A subject without a row at both levels:
+   - with `na_action: refuse` → `needs_decision`, `reason: incomplete_pairs`,
+     with `incomplete_pairs: {n_subjects, n_rows, n_missing_by_level}`;
+   - with `complete_case` → dropped, and its rows are added to `n_dropped`
+     (allowed only if `na_policy.outcome` includes `complete_case`;
+     otherwise `refused`).
+
+`n_used` is the number of pairs, and the tool reports `n_model` = pairs. The
+exported script inlines `pair_rows()`.
 
 ## Dataset metadata v2 (pending Tucker's review)
 
@@ -140,6 +230,12 @@ search filter. They are never free-form code.
 | `min_at_risk` | `arg`, `min` | At least `min` subjects still at risk at the time-point argument in every group |
 | `events_per_parameter` | `min` | Events per estimated model coefficient is at least `min` |
 | `cause_has_events` | — | The `cause` argument is a non-censoring level of `event_type` with at least one event |
+| `min_n` | `role` (optional), `min`, `per` (`overall` or a role) | At least `min` non-missing values of `role` (rows, without a role) overall or in every level of `per` |
+| `nonzero_variance` | `role`, `per` | The numeric `role` has a standard deviation > 0 (and n ≥ 2) overall or in every level of `per` |
+| `n_per_parameter` | `min` | Rows per estimated model coefficient (from `exposure`, `group` and `covariate`, as `events_per_parameter`) is at least `min` |
+
+On paired data (see [Paired data](#paired-data)) a check's `outcome` role
+means the paired difference `levels[2] - levels[1]`.
 
 Missing values are not a precondition check. `run_tool` handles them for
 every tool from the card's `na_policy` and the call's `na_action` (see

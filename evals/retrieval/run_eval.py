@@ -1,8 +1,14 @@
-"""Score tool-search methods on a retrieval eval set.
+"""Score tool-search methods on the retrieval eval sets.
 
 Run from the repo root:
-    python evals/retrieval/run_eval.py
-    python evals/retrieval/run_eval.py --save   # also write results/<date>-bm25.json
+    python evals/retrieval/run_eval.py                    # every evals/retrieval/<toolkit>.yaml
+    python evals/retrieval/run_eval.py --eval survival    # one eval file
+    python evals/retrieval/run_eval.py --save             # also write results/<date>-<toolkit>-bm25.json
+
+Each eval file is ranked against every toolkit's cards, as the server's
+search_tools does (the "all toolkits" table). The file's own toolkit alone
+is reported too ("<toolkit> cards only"), so a change in a toolkit's
+numbers can be told apart from confusion with other toolkits' cards.
 
 Metrics follow evals/README.md.
 """
@@ -20,10 +26,12 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))  # works without `pip install -e .`
-from statrails.search import BM25Search, eligible_tools, load_cards  # noqa: E402
+from statrails.paths import load_cards as load_all_cards  # noqa: E402
+from statrails.search import BM25Search, eligible_tools  # noqa: E402
 
-EVAL_FILE = ROOT / "evals" / "retrieval" / "survival.yaml"
-TOOLKIT_DIR = ROOT / "toolkits" / "survival"
+EVAL_DIR = ROOT / "evals" / "retrieval"
+TOOLKITS_DIR = ROOT / "toolkits"
+MAIN_METHOD = "title+aliases+desc"  # the field set the server uses
 
 FIELD_SETS = {
     "desc": ["description"],
@@ -182,16 +190,7 @@ def fmt(x) -> str:
     return "  -  " if x is None or (isinstance(x, float) and math.isnan(x)) else f"{x:.2f}"
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--save", action="store_true", help="write a JSON results file")
-    ap.add_argument("--detail", default="+estimand+when_to_use", help="field set to print misses for")
-    args = ap.parse_args()
-
-    ev = yaml.safe_load(EVAL_FILE.read_text(encoding="utf-8"))
-    items, sigs = ev["items"], ev["signatures"]
-    cards = load_cards(TOOLKIT_DIR)
-
+def run_methods(items, sigs, cards) -> dict:
     results = {"random (filter only)": random_baseline(items, sigs, cards)}
     for name, fields in FIELD_SETS.items():
         results[f"bm25 {name}"] = evaluate(BM25Search(cards, fields).search, items, sigs)
@@ -199,29 +198,62 @@ def main() -> None:
         BM25Search(cards, FIELD_SETS["+estimand+when_to_use"], filter_roles=False).search,
         items, sigs,
     )
+    return results
+
+
+def short(tool_id: str) -> str:
+    return tool_id.split(".", 1)[-1]
+
+
+def report(eval_path: Path, all_cards: dict, detail_name: str, save: bool) -> None:
+    toolkit = eval_path.stem
+    ev = yaml.safe_load(eval_path.read_text(encoding="utf-8"))
+    items, sigs = ev["items"], ev["signatures"]
+    own = {t: c for t, c in all_cards.items() if t.split(".")[0] == toolkit}
+    results = run_methods(items, sigs, all_cards)
 
     cols = ["recall@1", "recall@3", "mrr", "ndcg@5", "set_recall@5", "confusion_rate", "abstention_auc"]
-    print(f"{len(items)} items; {cards.__len__()} cards\n")
+    print(f"== {eval_path.name}: {len(items)} items; {len(all_cards)} cards (all toolkits)\n")
     print(f"{'method':<42}" + "".join(f"{c:>15}" for c in cols))
     for name, s in results.items():
         print(f"{name:<42}" + "".join(f"{fmt(s.get(c)):>15}" for c in cols))
 
-    detail = results[f"bm25 {args.detail}"]
-    print(f"\nrecall@1 by phrasing (bm25 {args.detail}):")
+    own_main = evaluate(BM25Search(own, FIELD_SETS[MAIN_METHOD]).search, items, sigs)
+    print(f"\n{toolkit} cards only ({len(own)} cards): bm25 {MAIN_METHOD} "
+          f"recall@1 {fmt(own_main['recall@1'])}  recall@3 {fmt(own_main['recall@3'])}")
+
+    detail = results[f"bm25 {detail_name}"]
+    print(f"\nrecall@1 by phrasing (bm25 {detail_name}):")
     for tag, s in detail["by_tag"].items():
         print(f"  {tag:<16} n={s['n']:<3} r@1={fmt(s['recall@1'])}  r@3={fmt(s['recall@3'])}")
-    print(f"\nmisses at rank 1 (bm25 {args.detail}):")
+    print(f"\nmisses at rank 1 (bm25 {detail_name}):")
     for m in detail["misses_at_1"]:
-        print(f"  {m['id']}  rank={m['rank']}  top3={[t.replace('survival.', '') for t in m['top']]}")
-    print(f"\nconfusions (bm25 {args.detail}):")
+        print(f"  {m['id']}  rank={m['rank']}  top3={[short(t) for t in m['top']]}")
+    print(f"\nconfusions (bm25 {detail_name}):")
     for c in detail["confusions"]:
-        print(f"  {c['id']}  top3={[t.replace('survival.', '') for t in c['top']]}")
+        print(f"  {c['id']}  top3={[short(t) for t in c['top']]}")
 
-    if args.save:
-        out = ROOT / "evals" / "retrieval" / "results" / f"{date.today():%Y%m%d}-bm25.json"
+    if save:
+        out = EVAL_DIR / "results" / f"{date.today():%Y%m%d}-{toolkit}-bm25.json"
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8", newline="\n")
+        payload = {"corpus": "all toolkits", "n_cards": len(all_cards), **results,
+                   f"{toolkit} cards only: bm25 {MAIN_METHOD}": own_main}
+        out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8", newline="\n")
         print(f"\nwrote {out.relative_to(ROOT)}")
+    print()
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--eval", action="append", help="eval file stem (e.g. survival); default: all")
+    ap.add_argument("--save", action="store_true", help="write a JSON results file per eval file")
+    ap.add_argument("--detail", default="+estimand+when_to_use", help="field set to print misses for")
+    args = ap.parse_args()
+
+    all_cards = load_all_cards(TOOLKITS_DIR)
+    paths = [EVAL_DIR / f"{e}.yaml" for e in args.eval] if args.eval else sorted(EVAL_DIR.glob("*.yaml"))
+    for path in paths:
+        report(path, all_cards, args.detail, args.save)
 
 
 if __name__ == "__main__":

@@ -21,6 +21,7 @@ from starlette.websockets import WebSocket, WebSocketDisconnect
 
 from statrails import __version__
 from statrails.paths import TOOLKITS_DIR, card_sha256s, load_cards
+from statrails.roletypes import card_roles
 from statrails.search import BM25, BM25Search, filter_reasons, signature_from_metadata, tokenize
 from statrails.server.eventlog import EventLog
 from statrails.server.registry import JOB_TIMEOUT, Registry, WorkerConn
@@ -55,7 +56,8 @@ Flow:
    column's label, type, levels and missing count.
 3. run_tool(tool_id, dataset_id, roles, args): bind roles to column names, e.g.
    {"time": "time", "event": "event", "group": "sex"}. Column roles (time, event,
-   event_type) must use the columns the dataset marks with that role.
+   event_type, subject_id, visit) must use the columns the dataset marks with that
+   role. Bind each column to one role only.
 
 4. export_run(run_id): when the user asks how a result was computed or wants to
    rerun it, pass the run_id from run_tool. It returns the run's audit card (tool and
@@ -65,12 +67,16 @@ Flow:
 Results:
 - status "ok": report the outputs following interpretation.guide and pitfalls;
   consider follow_ups.
-- status "needs_decision": the bound columns have missing values. Tell the user the
-  counts (n_missing, n_missing_by_group) and ask whether to drop those rows; only
-  then re-call with na_action="complete_case". Never choose for the user silently.
+- status "needs_decision": the bound columns have missing values, or (paired tools,
+  reason incomplete_pairs) some subjects lack a row at one of the paired visits. Tell
+  the user the counts (n_missing, n_missing_by_group, or incomplete_pairs) and ask
+  whether to drop those rows or subjects; only then re-call with
+  na_action="complete_case". Never choose for the user silently.
 - status "refused": a precondition failed or the data can't support the tool;
   explain the message and suggest the alternative it names.
 - status "error": fix the call (the message says what is wrong) or call check_status.
+  Reason repeated_measures means the dataset has several rows per subject (it marks a
+  visit column) and the tool assumes one; use a tool from `alternatives`.
 Always report n_used / n_dropped alongside results.
 """
 
@@ -145,7 +151,7 @@ class StatRailsServer:
         @mcp.tool()
         async def check_status() -> dict:
             """Show connected workers and the catalog of datasets they serve (description, rows,
-            number of columns, hash, and the time/event/event_type columns). Call this first; use
+            number of columns, hash, and the role-marked columns). Call this first; use
             describe_dataset for a dataset's columns."""
             return self.check_status()
 
@@ -339,6 +345,13 @@ class StatRailsServer:
         response["provenance_id"] = event["event_id"]  # deprecated alias of run_id
         return response
 
+    def _visit_tools(self, card: dict) -> list[str]:
+        """Tools to suggest when the repeated_measures guard refuses `card`: the
+        tools that take the visit role, from the card's own toolkit if it has any."""
+        visit = [t for t, c in self.cards.items() if "visit" in card_roles(c)]
+        same = [t for t in visit if t.split(".")[0] == card["id"].split(".")[0]]
+        return sorted(same or visit)
+
     async def _run_tool(self, event: dict, tool_id: str, dataset_id: str, roles, args, na_action) -> dict:
         card = self.cards.get(tool_id)
         if card is None:
@@ -349,9 +362,10 @@ class StatRailsServer:
             return found
         conn, meta = found
         try:
-            roles_n = validate_run(card, meta, roles, args, na_action)
+            roles_n = validate_run(card, meta, roles, args, na_action, alternatives=self._visit_tools(card))
         except ValidationError as e:
-            return {"status": "error", "reason": e.reason, "message": " ".join(e.messages), "errors": e.messages}
+            return {"status": "error", "reason": e.reason, "message": " ".join(e.messages), "errors": e.messages,
+                    **e.extra}
 
         job = {
             "type": "job",
@@ -404,7 +418,8 @@ class StatRailsServer:
             "n_used": r.get("n_used"),
             "n_dropped": r.get("n_dropped"),
         })
-        for key in ("n_missing", "n_missing_by_group", "group_column", "allowed_na_actions", "check", "implementation"):
+        for key in ("n_missing", "n_missing_by_group", "group_column", "allowed_na_actions", "check", "implementation",
+                    "incomplete_pairs"):
             if r.get(key) is not None:
                 response[key] = r[key]
         if r.get("status") == "ok":

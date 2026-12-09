@@ -1,10 +1,10 @@
-"""Tool search: data-role filter + BM25 over tool-card text.
+"""Tool search: per-card data-role filter + BM25 over tool-card text.
 
 Module: src/statrails/search.py (moved from search/bm25.py). Used by the
 server's search_tools and by evals/retrieval/run_eval.py.
 
-Dependency-free on purpose (only PyYAML), so tokenization and field choices
-are easy to inspect. The server uses the title + aliases + description
+Dependency-free on purpose (only PyYAML and statrails.roletypes), so
+tokenization and field choices are easy to inspect. The server uses the title + aliases + description
 fields, the best baseline in evals/retrieval.
 """
 
@@ -16,6 +16,8 @@ from collections import Counter
 from pathlib import Path
 
 import yaml
+
+from statrails.roletypes import COLUMN_ROLES, check_card, repeated_measures_applies, role_candidates
 
 STOP_WORDS = frozenset(
     """a an the of in to for and or is are be was were it its this that these
@@ -47,6 +49,7 @@ def load_cards(toolkit_dir: Path) -> dict[str, dict]:
     cards = {}
     for path in sorted(toolkit_dir.glob("*.yaml")):
         card = yaml.safe_load(path.read_text(encoding="utf-8"))
+        check_card(card)
         cards[card["id"]] = card
     return cards
 
@@ -54,45 +57,62 @@ def load_cards(toolkit_dir: Path) -> dict[str, dict]:
 # ---------------------------------------------------------------- filtering
 
 
-def available_roles(signature: dict) -> set[str]:
-    """Roles a dataset can supply.
+def _distinct_match(candidates: dict[str, list[str]]) -> int:
+    """Size of a maximum matching of roles to distinct columns (augmenting paths;
+    a handful of roles, so speed doesn't matter)."""
+    owner: dict[str, str] = {}  # column -> role
 
-    Column roles (time, event, event_type) come from the schema. Analysis
-    roles are bound per call from the remaining columns: any factor can be a
-    group or stratum, any column an exposure, and a second column a
-    covariate. Must match evals/retrieval/check_evals.R.
+    def assign(role: str, seen: set[str]) -> bool:
+        for col in candidates[role]:
+            if col in seen:
+                continue
+            seen.add(col)
+            if col not in owner or assign(owner[col], seen):
+                owner[col] = role
+                return True
+        return False
+
+    return sum(assign(role, set()) for role in candidates)
+
+
+def card_filter_reason(card: dict, signature: dict) -> str | None:
+    """Why a dataset (signature) can't run this card, or None if it can.
+
+    A card is eligible iff the dataset does not trigger the repeated_measures
+    guard (it marks a visit column the card doesn't use), it marks every
+    required column role, every required analysis role has an eligible column
+    of an accepted type (roletypes), and the required analysis roles can be
+    given distinct columns, since one column can't fill two roles. Optional
+    roles are ignored. Must match evals/retrieval/check_evals.R.
     """
     cols = signature["columns"]
-    roles = {c["role"] for c in cols if c.get("role")}
-    other = [c for c in cols if not c.get("role")]
-    if any(c.get("type") == "factor" for c in other):
-        roles |= {"group", "strata"}
-    if other:
-        roles.add("exposure")
-    if len(other) >= 2:
-        roles.add("covariate")
-    return roles
+    if repeated_measures_applies(card, cols):
+        return ("repeated_measures: the dataset marks a visit column (repeated measurements per subject) "
+                "and this tool assumes one row per subject")
+    required = list(card["data_roles"]["required"])
+    candidates = {role: role_candidates(card, role, cols) for role in required}
+    missing = [r for r in required if not candidates[r]]
+    if missing:
+        return f"needs role(s) the dataset cannot supply: {', '.join(missing)}"
+    analysis = {r: c for r, c in candidates.items() if r not in COLUMN_ROLES}
+    if _distinct_match(analysis) < len(analysis):
+        pool = sorted({c for cs in analysis.values() for c in cs})
+        return (f"needs {len(analysis)} distinct columns for {' + '.join(analysis)}; "
+                f"dataset has {len(pool)} eligible ({', '.join(pool)})")
+    return None
 
 
 def eligible_tools(cards: dict[str, dict], signature: dict) -> list[str]:
-    roles = available_roles(signature)
-    return [
-        tool_id
-        for tool_id, card in cards.items()
-        if set(card["data_roles"]["required"]) <= roles
-    ]
+    return [tool_id for tool_id, card in cards.items() if card_filter_reason(card, signature) is None]
 
 
 def filter_reasons(cards: dict[str, dict], signature: dict) -> dict[str, str]:
     """Why each ineligible tool was filtered out: tool id -> reason."""
-    roles = available_roles(signature)
     reasons = {}
     for tool_id, card in cards.items():
-        missing = [r for r in card["data_roles"]["required"] if r not in roles]
-        if missing:
-            reasons[tool_id] = (
-                f"needs role(s) the dataset cannot supply: {', '.join(missing)}"
-            )
+        reason = card_filter_reason(card, signature)
+        if reason is not None:
+            reasons[tool_id] = reason
     return reasons
 
 
@@ -101,9 +121,10 @@ def signature_from_metadata(metadata: dict) -> dict:
 
     Metadata columns carry `name`, `type` (factor, numeric, integer,
     character, logical), an optional column `role` (time, event,
-    event_type) and, for factors, `levels` and/or `n_levels` (metadata
-    leaves `levels` out above 50 levels). The signature keeps the column
-    role and type and counts levels.
+    event_type, subject_id, visit), `integer_valued` for numeric columns
+    and, for factors, `levels` and/or `n_levels` (metadata leaves `levels`
+    out above 50 levels). The signature keeps the column role, the type and
+    integer_valued (what the role-type predicates read) and counts levels.
     """
     columns = []
     for col in metadata["columns"]:
@@ -112,6 +133,8 @@ def signature_from_metadata(metadata: dict) -> dict:
             entry["role"] = col["role"]
         else:
             entry["type"] = col.get("type")
+            if col.get("integer_valued") is not None:
+                entry["integer_valued"] = col["integer_valued"]
             if col.get("levels") is not None:
                 entry["levels"] = len(col["levels"])
             elif col.get("n_levels") is not None:

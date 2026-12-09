@@ -7,16 +7,26 @@ worker.
 
 from __future__ import annotations
 
-COLUMN_ROLES = ("time", "event", "event_type")
-MULTI_COLUMN_ROLES = ("covariate", "strata")
+from statrails.roletypes import (
+    COLUMN_ROLES,
+    MULTI_COLUMN_ROLES,
+    card_roles,
+    describe_types,
+    repeated_measures_applies,
+    role_candidates,
+    role_types,
+    type_ok,
+)
+
 NA_ACTIONS = ("refuse", "complete_case")
 
 
 class ValidationError(Exception):
-    def __init__(self, reason: str, messages: list[str]):
+    def __init__(self, reason: str, messages: list[str], extra: dict | None = None):
         super().__init__("; ".join(messages))
         self.reason = reason
         self.messages = messages
+        self.extra = extra or {}
 
 
 def normalize_roles(roles: dict | None) -> dict[str, list[str]]:
@@ -35,16 +45,12 @@ def _type_label(col: dict) -> str:
     return str(t)
 
 
-def _type_ok(role: str, col: dict) -> tuple[bool, str]:
-    t = col.get("type")
-    numeric = t in ("numeric", "integer")
-    if role == "group":
-        return t == "factor", "a factor"
-    if role == "strata":
-        return t == "factor" or (numeric and bool(col.get("integer_valued"))), "a factor or an integer-valued numeric column"
-    if role in ("exposure", "covariate"):
-        return t == "factor" or numeric, "a factor or a numeric column"
-    return True, ""
+def _type_ok(card: dict, role: str, col: dict) -> tuple[bool, str]:
+    """Whether `col` can be bound to analysis role `role` on this card, and what the role needs."""
+    types = role_types(card, role)
+    if types is None:  # column roles: checked against the dataset's marks instead
+        return True, ""
+    return type_ok(types, col), describe_types(types)
 
 
 ELIGIBLE_CAP = 20
@@ -53,32 +59,78 @@ ELIGIBLE_CAP = 20
 def eligible_columns(card: dict, metadata: dict, cap: int = ELIGIBLE_CAP) -> tuple[dict[str, list[str]], dict[str, int]]:
     """Columns each of the card's roles can bind, by the rules validate_run applies.
 
-    Column roles (time, event, event_type) get the column the dataset marks
-    with that role. Analysis roles get the unmarked columns whose type
-    passes _type_ok (as search.available_roles, marked columns are not
-    offered for analysis roles). The level count is not a filter. Lists are
-    capped at `cap`; the second dict has the full counts.
+    Column roles get the column the dataset marks with that role. Analysis
+    roles get the unmarked columns whose type the role accepts on this card
+    (roletypes). The level count is not a filter. Lists are capped at `cap`;
+    the second dict has the full counts.
     """
-    roles = list(card["data_roles"].get("required") or []) + list(card["data_roles"].get("optional") or [])
-    cols = metadata["columns"]
     eligible, counts = {}, {}
-    for role in roles:
-        if role in COLUMN_ROLES:
-            names = [c["name"] for c in cols if c.get("role") == role]
-        else:
-            names = [c["name"] for c in cols if not c.get("role") and _type_ok(role, c)[0]]
+    for role in card_roles(card):
+        names = role_candidates(card, role, metadata["columns"])
         eligible[role] = names[:cap]
         counts[role] = len(names)
     return eligible, counts
 
 
-def validate_run(card: dict, metadata: dict, roles: dict | None, args: dict | None, na_action: str | None) -> dict[str, list[str]]:
-    """Return normalized roles, or raise ValidationError listing every problem."""
+def _repeated_measures_error(card: dict, metadata: dict, alternatives: list[str] | None) -> ValidationError:
+    visit = next(c["name"] for c in metadata["columns"] if c.get("role") == "visit")
+    msg = (
+        f"Dataset '{metadata['id']}' marks '{visit}' as its visit column (repeated measurements per subject), "
+        f"and {card['id']} assumes one row per subject."
+    )
+    if alternatives:
+        msg += f" Use a tool that takes the visit role: {', '.join(alternatives)}."
+    else:
+        msg += " No tool for repeated measurements is available; register a dataset with one row per subject (e.g. one visit)."
+    return ValidationError("repeated_measures", [msg], {"alternatives": list(alternatives or [])})
+
+
+def _levels_errors(card: dict, metadata: dict, roles_n: dict, args: dict) -> list[str]:
+    """Checks the paired card's `levels` argument against the bound visit column's levels."""
+    visit = (roles_n.get("visit") or [None])[0]
+    col = next((c for c in metadata["columns"] if c["name"] == visit), None)
+    if col is None or col.get("role") != "visit":
+        return []  # reported as a role error
+    known = col.get("levels")
+    n_levels = col.get("n_levels", len(known) if known is not None else None)
+    value = args.get("levels")
+    if value is None:
+        if n_levels == 2:
+            return []
+        shown = f" ({', '.join(map(str, known))})" if known else ""
+        return [f"Argument 'levels' is required: visit column '{visit}' has {n_levels} levels{shown}; "
+                f"pass the two to pair, earlier first."]
+    lv = [value] if isinstance(value, str) else list(value)
+    if len(lv) != 2 or len(set(map(str, lv))) != 2:
+        return [f"Argument 'levels' must name two different levels of '{visit}'; got {lv}."]
+    if known is None:  # level list truncated in metadata; R checks membership
+        return []
+    known_s = [str(k) for k in known]
+    bad = [str(v) for v in lv if str(v) not in known_s]
+    if bad:
+        return [f"Argument 'levels': {', '.join(repr(b) for b in bad)} not a level of visit column '{visit}' "
+                f"(levels: {', '.join(known_s)})."]
+    if known_s.index(str(lv[0])) > known_s.index(str(lv[1])):
+        return [f"Argument 'levels' must be in the visit order of '{visit}' (earlier first: "
+                f"{', '.join(known_s)}); got {lv[0]}, {lv[1]}."]
+    return []
+
+
+def validate_run(card: dict, metadata: dict, roles: dict | None, args: dict | None, na_action: str | None,
+                 alternatives: list[str] | None = None) -> dict[str, list[str]]:
+    """Return normalized roles, or raise ValidationError listing every problem.
+
+    `alternatives` names the tools to suggest when the repeated_measures guard
+    refuses the run (tools that take the visit role).
+    """
+    if repeated_measures_applies(card, metadata["columns"]):
+        raise _repeated_measures_error(card, metadata, alternatives)
+
     errors: list[str] = []  # role / column problems
     arg_errors: list[str] = []
     roles_n = normalize_roles(roles)
+    used = card_roles(card)
     required = list(card["data_roles"].get("required") or [])
-    optional = list(card["data_roles"].get("optional") or [])
     columns = {c["name"]: c for c in metadata["columns"]}
     role_column = {c["role"]: c["name"] for c in metadata["columns"] if c.get("role")}
 
@@ -88,19 +140,21 @@ def validate_run(card: dict, metadata: dict, roles: dict | None, args: dict | No
     missing = [r for r in required if r not in roles_n]
     if missing:
         errors.append(f"Required role(s) not bound: {', '.join(missing)} (tool needs {', '.join(required)}).")
-    unknown = [r for r in roles_n if r not in required + optional]
+    unknown = [r for r in roles_n if r not in used]
     if unknown:
         errors.append(
             f"Role(s) not used by {card['id']}: {', '.join(unknown)} "
-            f"(allowed: {', '.join(required + optional)})."
+            f"(allowed: {', '.join(used)})."
         )
 
+    bound_to: dict[str, list[str]] = {}
     for role, cols in roles_n.items():
         if role in unknown:
             continue
         if len(cols) > 1 and role not in MULTI_COLUMN_ROLES:
             errors.append(f"Role '{role}' takes exactly one column; got {', '.join(cols)}.")
         for name in cols:
+            bound_to.setdefault(name, []).append(role)
             col = columns.get(name)
             if col is None:
                 errors.append(f"Column '{name}' (role '{role}') is not in dataset '{metadata['id']}'.")
@@ -114,9 +168,15 @@ def validate_run(card: dict, metadata: dict, roles: dict | None, args: dict | No
                         f"'{name}' is not ({hint})."
                     )
                 continue
-            ok, want = _type_ok(role, col)
+            ok, want = _type_ok(card, role, col)
             if not ok:
                 errors.append(f"Role '{role}' needs {want}; column '{name}' is {_type_label(col)}.")
+    for name, bound_roles in bound_to.items():
+        if len(bound_roles) > 1:
+            errors.append(
+                f"Column '{name}' is bound to more than one role ({', '.join(bound_roles)}); "
+                f"bind each column to one role."
+            )
 
     specs = {a["name"]: a for a in card.get("arguments") or []}
     unknown_args = [a for a in (args or {}) if a not in specs]
@@ -125,6 +185,8 @@ def validate_run(card: dict, metadata: dict, roles: dict | None, args: dict | No
     for name, spec in specs.items():
         if spec.get("required") and (args or {}).get(name) is None:
             arg_errors.append(f"Argument '{name}' is required: {' '.join(str(spec.get('doc', '')).split())}")
+    if card["data_roles"].get("paired") and not errors:
+        arg_errors.extend(_levels_errors(card, metadata, roles_n, args or {}))
 
     if errors or arg_errors:
         raise ValidationError("invalid_roles" if errors else "invalid_arguments", errors + arg_errors)

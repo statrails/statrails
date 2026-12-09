@@ -22,13 +22,14 @@ def test_golden_tests_pass():
     proc = run_harness()
     out = proc.stdout
     assert proc.returncode == 0, out + proc.stderr
-    n_tests = sum(len(c["golden_tests"]) for c in load_cards(TOOLKITS_DIR).values())
+    cards = load_cards(TOOLKITS_DIR)
+    n_tests = sum(len(c["golden_tests"]) for c in cards.values())
     assert f"{n_tests} test(s), 0 failed." in out
     assert "no numeric comparison" not in out
     numeric = {}
     for card_id, n in re.findall(r"^PASS  (\S+) :: .*, (\d+) numeric\)$", out, flags=re.M):
         numeric[card_id] = numeric.get(card_id, 0) + int(n)
-    assert len(numeric) == 11 and all(n > 0 for n in numeric.values()), numeric
+    assert set(numeric) == set(cards) and all(n > 0 for n in numeric.values()), numeric
 
 
 def test_golden_detects_one_percent_change(cards_copy):
