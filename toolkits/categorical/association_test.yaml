@@ -21,11 +21,11 @@ method:
 
 description: >
   Test whether a categorical outcome (response category, adverse event
-  yes/no, disease subtype) is associated with a factor such as treatment
-  or exposure, in an R x C contingency table. Pearson chi-square, or
-  Fisher's exact test when expected counts are small (test = auto picks by
-  Cochran's rule). With strata, the Cochran-Mantel-Haenszel test. Gives a
-  p-value, not an effect size.
+  yes/no, disease subtype) is associated with another factor, in an R x C
+  contingency table (crosstab). Pearson chi-square, or Fisher's exact test
+  when expected counts are small (test = auto picks by Cochran's rule).
+  With strata, the Cochran-Mantel-Haenszel test. A test of independence
+  only.
 
 aliases: [chi-square test, chi-squared test of independence, Pearson chi-square, Fisher's exact test, contingency table test, CMH test, crosstab test, R x C table]
 
