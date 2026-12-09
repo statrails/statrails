@@ -3,7 +3,7 @@
 #   Rscript runtime/R/prepare_dataset.R < spec.json > metadata.json
 #
 # spec: {id, description, source ("pkg::name"), derive ({column: R expression},
-#        applied in order), column_roles ({time|event|event_type: column}),
+#        applied in order), column_roles ({time|event|event_type|subject_id|visit: column}),
 #        out_dir}
 #
 # Writes <out_dir>/data.parquet and <out_dir>/metadata.json, and prints the
@@ -19,10 +19,12 @@ suppressPackageStartupMessages({
   library(jsonlite)
 })
 
-local({
+# canonical.R defines column_type, canonical_text, dataset_hash. A caller that
+# sources this file for its functions (tests) sources canonical.R first.
+if (!exists("column_type")) local({
   file_arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
   here <- if (length(file_arg)) dirname(normalizePath(sub("^--file=", "", file_arg[1]))) else getwd()
-  sys.source(file.path(here, "canonical.R"), envir = globalenv())  # column_type, canonical_text, dataset_hash
+  sys.source(file.path(here, "canonical.R"), envir = globalenv())
 })
 
 fail <- function(msg) {
@@ -35,6 +37,13 @@ load_source <- function(source) {
   as.data.frame(eval(parse(text = source), envir = baseenv()))
 }
 
+# Contracts for the columns a dataset marks with a column role.
+#   time        numeric, >= 0
+#   event       integer 0/1 (1 = event)
+#   event_type  factor: censoring level first, then 2+ event types
+#   subject_id  no missing values; one row per subject, or one row per
+#               (subject, visit) when the dataset also marks visit
+#   visit       factor (level order = time order), no missing values
 check_role_contracts <- function(data, roles) {
   for (role in names(roles)) {
     col <- roles[[role]]
@@ -44,8 +53,25 @@ check_role_contracts <- function(data, roles) {
       time = if (!is.numeric(x) || any(x < 0, na.rm = TRUE)) fail(sprintf("time column '%s' must be numeric and >= 0", col)),
       event = if (!is.integer(x) || !all(x %in% c(0L, 1L, NA))) fail(sprintf("event column '%s' must be integer 0/1 (1 = event)", col)),
       event_type = if (!is.factor(x) || nlevels(x) < 3) fail(sprintf("event_type column '%s' must be a factor: censoring level first, then 2+ event types", col)),
+      subject_id = if (anyNA(x)) fail(sprintf("subject_id column '%s' has %d missing value(s)", col, sum(is.na(x)))),
+      visit = {
+        if (!is.factor(x)) fail(sprintf("visit column '%s' must be a factor whose level order is the time order; it is %s", col, class(x)[1]))
+        if (anyNA(x)) fail(sprintf("visit column '%s' has %d missing value(s)", col, sum(is.na(x))))
+      },
       fail(sprintf("unknown column role '%s'", role))
     )
+  }
+  if (!is.null(roles$subject_id)) {
+    key <- if (!is.null(roles$visit)) data[c(roles$subject_id, roles$visit)] else data[roles$subject_id]
+    n_dup <- sum(duplicated(key))
+    if (n_dup) {
+      fail(if (!is.null(roles$visit)) {
+        sprintf("subject_id '%s' and visit '%s': %d duplicated (subject, visit) row(s); each subject has at most one row per visit",
+                roles$subject_id, roles$visit, n_dup)
+      } else {
+        sprintf("subject_id '%s': %d duplicated value(s); without a visit column each subject has one row", roles$subject_id, n_dup)
+      })
+    }
   }
 }
 
@@ -62,6 +88,20 @@ column_labels <- function(data, spec_labels) {
     if (is.character(label) && length(label) == 1 && !is.na(label) && nzchar(label)) out[[name]] <- enc2utf8(label)
   }
   out
+}
+
+# One column's metadata entry. `integer_valued` is what the integer_valued role
+# type reads on the server (ROLE_TYPES in common.R applies the same rule to
+# the vector).
+column_metadata <- function(name, x, role = NULL, label = NULL) {
+  col <- list(name = name, type = column_type(x), role = role, label = label, n_missing = sum(is.na(x)))
+  if (is.factor(x)) {
+    # The level cap only limits what metadata lists; it never limits bindings.
+    col$n_levels <- nlevels(x)
+    if (nlevels(x) <= MAX_LISTED_LEVELS) col$levels <- as.list(levels(x)) else col$levels_truncated <- TRUE
+  }
+  if (is.numeric(x)) col$integer_valued <- all(is.na(x) | x == round(x))
+  col
 }
 
 main <- function() {
@@ -82,16 +122,7 @@ main <- function() {
 
   role_of <- setNames(names(roles), unlist(roles))
   columns <- lapply(names(data), function(name) {
-    x <- data[[name]]
-    col <- list(name = name, type = column_type(x), role = unname(role_of[name]) %||% NULL,
-                label = labels[[name]], n_missing = sum(is.na(x)))
-    if (is.factor(x)) {
-      # The level cap only limits what metadata lists; it never limits bindings.
-      col$n_levels <- nlevels(x)
-      if (nlevels(x) <= MAX_LISTED_LEVELS) col$levels <- as.list(levels(x)) else col$levels_truncated <- TRUE
-    }
-    if (is.numeric(x)) col$integer_valued <- all(is.na(x) | x == round(x))
-    col
+    column_metadata(name, data[[name]], role = unname(role_of[name]) %||% NULL, label = labels[[name]])
   })
   meta <- list(
     id = spec$id,

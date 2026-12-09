@@ -11,11 +11,66 @@ suppressPackageStartupMessages({
   library(yaml)
 })
 
-COLUMN_ROLES <- c("time", "event", "event_type")
+COLUMN_ROLES <- c("time", "event", "event_type", "subject_id", "visit")
 MULTI_ROLES <- c("covariate", "strata")
 NA_ACTIONS <- c("refuse", "complete_case")
 
 `%||%` <- function(a, b) if (is.null(a)) b else a
+
+# ---------------------------------------------------------------------------
+# Role types
+#
+# Named column types an analysis role accepts, as predicates on a vector. They
+# mirror src/statrails/roletypes.py, which applies the same rules to column
+# metadata (tests/test_roletypes.py checks the two agree). `integer_valued` is
+# a numeric vector whose non-missing values are whole numbers, whatever its
+# storage; it is not R's integer class.
+
+ROLE_TYPES <- list(
+  numeric = function(x) is.numeric(x),
+  integer_valued = function(x) is.numeric(x) && all(is.na(x) | x == round(x)),
+  factor = function(x) is.factor(x)
+)
+TYPE_PHRASES <- c(numeric = "a numeric column", integer_valued = "an integer-valued numeric column", factor = "a factor")
+ROLE_DEFAULT_TYPES <- list(
+  group = "factor",
+  strata = c("factor", "integer_valued"),
+  exposure = c("factor", "numeric"),
+  covariate = c("factor", "numeric")
+)
+
+# The types `role` accepts on this card: data_roles.types, else the default.
+# NULL for column roles (they have dataset contracts instead).
+role_types <- function(card, role) {
+  if (role %in% COLUMN_ROLES) return(NULL)
+  types <- unlist(card$data_roles$types[[role]]) %||% ROLE_DEFAULT_TYPES[[role]]
+  if (is.null(types)) {
+    stop_runtime("invalid_card", sprintf("Card %s: role '%s' has no default type and no data_roles.types entry.", card$id, role))
+  }
+  unknown <- setdiff(types, names(ROLE_TYPES))
+  if (length(unknown)) {
+    stop_runtime("invalid_card", sprintf("Card %s: unknown role type '%s' for role '%s'.", card$id, unknown[1], role))
+  }
+  types
+}
+
+# Every bound analysis-role column has a type its role accepts. Runs after
+# coerce_columns(), so a character group column, already converted to a
+# factor there, passes.
+check_role_types <- function(card, roles, data) {
+  for (r in names(roles)) {
+    types <- role_types(card, r)
+    if (is.null(types)) next
+    for (col in roles[[r]]) {
+      x <- data[[col]]
+      if (!any(vapply(types, function(t) isTRUE(ROLE_TYPES[[t]](x)), logical(1)))) {
+        stop_runtime("invalid_roles", sprintf("Role '%s' needs %s; column '%s' is %s.", r,
+                                              paste(TYPE_PHRASES[types], collapse = " or "), col, class(x)[1]))
+      }
+    }
+  }
+  invisible(TRUE)
+}
 
 # ---------------------------------------------------------------------------
 # Tool registry
@@ -181,6 +236,13 @@ validate_roles <- function(card, roles, data) {
     if (length(absent)) {
       stop_runtime("invalid_roles", sprintf("Column(s) bound to '%s' not in the data: %s.", r, paste(absent, collapse = ", ")))
     }
+  }
+  # One column, one role.
+  bound <- unlist(lapply(names(roles), function(r) stats::setNames(unique(roles[[r]]), rep(r, length(unique(roles[[r]]))))))
+  dup <- unique(bound[duplicated(bound)])
+  if (length(dup)) {
+    stop_runtime("invalid_roles", sprintf("Column '%s' is bound to more than one role (%s); bind each column to one role.",
+                                          dup[1], paste(names(bound)[bound == dup[1]], collapse = ", ")))
   }
   invisible(TRUE)
 }
@@ -531,6 +593,7 @@ run_request <- function(req, data, cards_dir = NULL) {
       validate_roles(card, roles, data)
       args <- resolve_args(card, req$args)
       co <- coerce_columns(as.data.frame(data), roles)
+      check_role_types(card, roles, co$data)
       data <- co$data[unique(unlist(roles))]
       na <- apply_na_policy(card, roles, data, req$na_action %||% "refuse")
       data <- na$data

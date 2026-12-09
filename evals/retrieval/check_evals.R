@@ -1,27 +1,63 @@
-# Consistency checks for retrieval eval sets against the tool cards.
-# Run from the repo root:  Rscript evals/retrieval/check_evals.R
+# Consistency checks for a retrieval eval set against the tool cards.
+# Run from the repo root:  Rscript evals/retrieval/check_evals.R [evals/retrieval/<toolkit>.yaml]
+# Cards come from every toolkit (search ranks them all); the per-tool coverage
+# check covers the eval file's own toolkit (its file name).
 suppressWarnings(library(yaml))
 
-cards <- lapply(list.files("toolkits/survival", "[.]yaml$", full.names = TRUE), read_yaml)
+eval_file <- commandArgs(trailingOnly = TRUE)[1]
+if (is.na(eval_file)) eval_file <- "evals/retrieval/survival.yaml"
+toolkit <- sub("[.]ya?ml$", "", basename(eval_file))
+cards <- lapply(list.files("toolkits", "[.]yaml$", recursive = TRUE, full.names = TRUE), read_yaml)
 names(cards) <- vapply(cards, `[[`, "", "id")
-ev <- read_yaml("evals/retrieval/survival.yaml")
+ev <- read_yaml(eval_file)
 items <- ev$items
 bad <- 0
 fail <- function(...) { bad <<- bad + 1; cat("FAIL:", ..., "\n") }
 
-# Roles a data signature can supply. Column roles come from the schema;
-# analysis roles are bound per call from the remaining columns.
-available_roles <- function(sig) {
-  cols <- sig$columns
-  roles <- unlist(lapply(cols, `[[`, "role"))
-  other <- Filter(function(c) is.null(c$role), cols)
-  factors <- Filter(function(c) identical(c$type, "factor"), other)
-  if (length(factors)) roles <- c(roles, "group", "strata")
-  if (length(other)) roles <- c(roles, "exposure")
-  if (length(other) >= 2) roles <- c(roles, "covariate")
-  unique(roles)
+# The per-card data filter. Mirrors src/statrails/search.py card_filter_reason()
+# and roletypes.py: a card is eligible iff the dataset doesn't trigger the
+# repeated_measures guard, marks every required column role, and the required
+# analysis roles can be given distinct columns of an accepted type.
+COLUMN_ROLES <- c("time", "event", "event_type", "subject_id", "visit")
+ROLE_DEFAULT_TYPES <- list(group = "factor", strata = c("factor", "integer_valued"),
+                           exposure = c("factor", "numeric"), covariate = c("factor", "numeric"))
+type_ok <- function(type, col) {
+  num <- isTRUE(col$type %in% c("numeric", "integer"))
+  switch(type, numeric = num, integer_valued = num && isTRUE(col$integer_valued),
+         factor = identical(col$type, "factor"), stop("unknown role type ", type))
 }
-eligible <- function(tool, sig) all(cards[[tool]]$data_roles$required %in% available_roles(sig))
+candidates <- function(card, role, sig) {
+  cols <- sig$columns
+  if (role %in% COLUMN_ROLES) return(unlist(lapply(Filter(function(c) identical(c$role, role), cols), `[[`, "name")))
+  types <- unlist(card$data_roles$types[[role]]) %||% ROLE_DEFAULT_TYPES[[role]]
+  ok <- Filter(function(c) is.null(c$role) && any(vapply(types, type_ok, TRUE, col = c)), cols)
+  unlist(lapply(ok, `[[`, "name"))
+}
+`%||%` <- function(a, b) if (is.null(a)) b else a
+distinct_match <- function(cand) {  # max matching of roles to distinct columns (augmenting paths)
+  owner <- character()
+  assign_role <- function(role, seen) {
+    for (col in cand[[role]]) {
+      if (col %in% seen) next
+      seen <- c(seen, col)
+      if (!(col %in% names(owner))) { owner[[col]] <<- role; return(TRUE) }
+      if (assign_role(owner[[col]], seen)) { owner[[col]] <<- role; return(TRUE) }
+    }
+    FALSE
+  }
+  sum(vapply(names(cand), function(r) assign_role(r, character()), TRUE))
+}
+eligible <- function(tool, sig) {
+  card <- cards[[tool]]
+  roles <- c(unlist(card$data_roles$required), unlist(card$data_roles$optional))
+  marks_visit <- any(vapply(sig$columns, function(c) identical(c$role, "visit"), TRUE))
+  if (marks_visit && !("visit" %in% roles)) return(FALSE)
+  req <- unlist(card$data_roles$required)
+  cand <- lapply(setNames(req, req), candidates, card = card, sig = sig)
+  if (any(lengths(cand) == 0)) return(FALSE)
+  analysis <- cand[setdiff(req, COLUMN_ROLES)]
+  distinct_match(analysis) == length(analysis)
+}
 
 ids <- vapply(items, `[[`, "", "id")
 if (anyDuplicated(ids)) fail("duplicate ids:", ids[duplicated(ids)])
@@ -46,7 +82,8 @@ for (it in items) {
 
 cat(sprintf("items: %d (answerable %d, unanswerable %d)\n", length(items),
             sum(!vapply(items, function(i) isFALSE(i$answerable), TRUE)), sum(vapply(items, function(i) isFALSE(i$answerable), TRUE))))
-cat("\ngrade-2 items per tool:\n"); cov <- table(factor(used, levels = names(cards))); print(cov[order(-cov)])
+own <- names(cards)[startsWith(names(cards), paste0(toolkit, "."))]
+cat("\ngrade-2 items per tool:\n"); cov <- table(factor(used[used %in% own], levels = own)); print(cov[order(-cov)])
 if (any(cov < 3)) fail("tools with fewer than 3 grade-2 items:", names(cov)[cov < 3])
 cat("\ntags:\n"); print(sort(table(unlist(lapply(items, `[[`, "tags"))), decreasing = TRUE))
 cat("\nmust_not tools already removed by the data filter (ranking never sees them):\n")
@@ -60,7 +97,7 @@ words <- function(x) { w <- unique(strsplit(tolower(gsub("[^A-Za-z0-9 ]", " ", x
 ov <- do.call(rbind, lapply(Filter(function(i) length(i$relevant) > 0, items), function(it) {
   t <- it$relevant[[1]]$tool; cd <- cards[[t]]
   qw <- words(it$question); cw <- words(paste(cd$title, paste(unlist(cd$aliases), collapse = " "), cd$description))
-  data.frame(id = it$id, tool = sub("survival.", "", t), overlap = if (length(qw)) round(mean(qw %in% cw), 2) else NA)
+  data.frame(id = it$id, tool = sub("^[a-z0-9_]+[.]", "", t), overlap = if (length(qw)) round(mean(qw %in% cw), 2) else NA)
 }))
 cat(sprintf("\nvocabulary overlap with the correct card: median %.2f; %d of %d items >= 0.75\n",
             median(ov$overlap, na.rm = TRUE), sum(ov$overlap >= 0.75, na.rm = TRUE), nrow(ov)))
