@@ -128,7 +128,7 @@ def test_flow_with_worker(tmp_path, prepared):
     assert s["results"][0]["id"] == "survival.km_median"
     cr = {"survival.cuminc_at_t", "survival.fine_gray_unadjusted", "survival.cs_hr_unadjusted"}
     assert cr.isdisjoint({r["id"] for r in s["results"]})
-    assert {f["id"] for f in s["filtered_out"]} == cr
+    assert {f["id"] for f in s["filtered_out"] if f["id"].startswith("survival.")} == cr
     assert all(f["reason"] for f in s["filtered_out"])
 
     km = out["km"]

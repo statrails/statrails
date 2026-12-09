@@ -1,9 +1,14 @@
-"""Retrieval recall per eval file (plan V4, D6).
+"""Retrieval per eval file (plan V4; V33 as revised 2026-12-09).
 
 Each eval file is ranked against all toolkits' cards, as the server does;
-run_eval.py also reports the file's own toolkit alone. Survival recall@1
-is exactly 0.64 on survival's own cards, and at least 0.64 when every
-toolkit's cards are ranked (plan V4, V33).
+run_eval.py also reports the file's own toolkit alone. Gates:
+- survival recall@1 on its own cards stays exactly 0.64 (survival cards and
+  the search method are unchanged);
+- for every eval file, no answerable item ranks another toolkit's tool first
+  (cross-toolkit confusion, e.g. a t-test for a survival question).
+The all-cards recall is reported, not gated: other toolkits' cards shift
+BM25 term weights, which reorders a toolkit's own tools (user decision
+2026-12-09, replacing the all-cards >= 0.64 floor).
 """
 
 import json
@@ -45,10 +50,17 @@ def test_eval_file_runs_against_all_cards(stem):
     assert float(all_cards) >= 0 and float(own) >= 0
 
 
-def test_survival_recall_at_1_on_both_corpora():
-    """Survival-only stays exactly 0.64; with other toolkits' cards ranked too, 0.64 is a floor (V33)."""
-    all_cards, own = recall_at_1(run_eval("survival"))
-    assert float(all_cards) >= 0.64, all_cards
+def cross_toolkit(out: str) -> str:
+    return re.search(r"^cross-toolkit rank-1 \(bm25 [^)]*\): (.*)$", out, flags=re.M).group(1)
+
+
+@pytest.mark.parametrize("stem", EVAL_FILES)
+def test_no_cross_toolkit_rank_1(stem):
+    assert cross_toolkit(run_eval(stem)) == "0"
+
+
+def test_survival_recall_at_1_on_own_cards():
+    _, own = recall_at_1(run_eval("survival"))
     assert own == "0.64"
     saved = json.loads(SAVED.read_text(encoding="utf-8"))[METHOD]["recall@1"]
     assert f"{saved:.2f}" == "0.64"

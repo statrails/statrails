@@ -79,7 +79,9 @@ def test_guard_refuses_without_dispatch(tmp_path, sleep_meta):
     resp = run_tool(srv, "survival.km_median", sleep_meta, {"time": "extra", "event": "extra"})
     assert resp["status"] == "error" and resp["reason"] == "repeated_measures", resp
     assert "'group' as its visit column" in resp["message"]
-    assert resp["alternatives"] == []  # no shipped tool takes visit yet
+    # The shipped tools that take visit (no survival tool does, so all toolkits are searched).
+    visit_tools = sorted(t for t, c in srv.cards.items() if "visit" in c["data_roles"]["required"] + c["data_roles"].get("optional", []))
+    assert visit_tools and resp["alternatives"] == visit_tools
     assert "run_id" not in resp
     assert srv.events.path.read_text(encoding="utf-8").count('"dispatched": false') == 1
 
