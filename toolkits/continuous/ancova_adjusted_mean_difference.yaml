@@ -1,0 +1,219 @@
+id: continuous.ancova_adjusted_mean_difference
+version: 0.1.0
+status: draft
+title: Covariate-adjusted difference in means between groups (ANCOVA)
+toolkit: continuous
+
+estimand:
+  concept: adjusted_mean_difference
+  stato: null  # TODO: map
+  summary: >
+    The difference in mean outcome between each group and a reference
+    group, adjusted for one or more covariates (typically the baseline
+    value), from a linear model; with least-squares (adjusted) means per
+    group, confidence intervals and p-values.
+
+method:
+  concept: analysis_of_covariance
+  stato: null  # TODO: map
+  name: ANCOVA (linear model) with least-squares means
+  package: emmeans
+  function: emmeans
+
+description: >
+  Compare a continuous outcome between treatment groups while adjusting for
+  baseline covariates, such as final weight adjusted for baseline weight,
+  or a week-12 score adjusted for the baseline score and age. Fits a linear
+  model (analysis of covariance) and reports the adjusted (least-squares)
+  mean in each group and each group's adjusted difference from the
+  reference group with a confidence interval and p-value. Works for two or
+  more groups.
+
+aliases: [ANCOVA, analysis of covariance, adjusted mean difference, least squares means, LS means, LSmeans, estimated marginal means, emmeans, baseline-adjusted comparison, linear regression with treatment and baseline]
+
+when_to_use:
+  - A continuous outcome measured once after treatment, compared between groups, adjusting for baseline or prognostic covariates
+  - A randomized trial where adjusting for the baseline value gains precision
+
+when_not_to_use:
+  - situation: No covariates to adjust for
+    redirect: continuous.mean_difference
+  - situation: The outcome is measured at several post-baseline visits per subject
+    redirect: continuous.mmrm_visit_difference
+  - situation: The same subjects compared at two visits, no between-group comparison
+    redirect: continuous.paired_mean_difference
+
+data_roles:
+  required: [outcome, group, covariate]
+  optional: []
+  types:
+    outcome: numeric
+
+arguments:
+  - name: reference
+    type: string
+    default: null
+    doc: >
+      The reference level of group; each other level is compared with it
+      (level minus reference). Defaults to the first level of the group
+      factor.
+  - name: conf_level
+    type: numeric
+    default: 0.95
+    allowed: "(0, 1)"
+  - name: adjust
+    type: string
+    default: none
+    allowed: [none, dunnettx, bonferroni, holm]
+    doc: >
+      Multiplicity adjustment of the contrasts' p-values and CIs when there
+      are more than two groups. none (default) suits prespecified
+      comparisons; emmeans' own default for treatment-vs-control is
+      dunnettx (approximate Dunnett). No effect with two groups.
+
+na_policy:
+  outcome: [refuse, complete_case]
+  group: [refuse, complete_case]
+  covariate: [refuse, complete_case]
+
+preconditions:
+  - check: n_levels
+    params: {role: group, min: 2}
+    on_fail: refuse
+    message: An adjusted comparison needs at least 2 groups.
+  - check: min_n
+    params: {role: outcome, by: group, min: 2}
+    on_fail: refuse
+    message: Each group needs at least 2 observations.
+  - check: n_per_parameter
+    params: {min: 10}
+    on_fail: warn
+    message: Fewer than 10 observations per estimated coefficient; the adjusted estimates may be unstable. Consider fewer covariates.
+
+assumptions:
+  - concept: independent_observations
+    checked_by: null
+  - concept: linear_covariate_effect
+    checked_by: null
+  - concept: common_covariate_slope_across_groups
+    checked_by: null
+  - concept: constant_residual_variance
+    checked_by: null
+
+call: |
+  fit <- stats::lm(outcome ~ group + covariates, data = data)
+  em <- emmeans::emmeans(fit, specs = "group")
+  emmeans::contrast(em, method = "trt.vs.ctrl", ref = 1, adjust = "{adjust}")
+
+outputs:
+  - {name: type, type: string, doc: '"lsmean" (one row per group) or "contrast" (one row per non-reference group).'}
+  - {name: term, type: string, doc: 'The group level, or "<level> - <reference>".'}
+  - {name: estimate, type: numeric, doc: The adjusted mean, or the adjusted difference in means.}
+  - {name: se, type: numeric}
+  - {name: df, type: numeric, doc: Residual degrees of freedom.}
+  - {name: lcl, type: numeric}
+  - {name: ucl, type: numeric}
+  - {name: t, type: numeric, doc: Contrast rows only.}
+  - {name: p_value, type: numeric, doc: Contrast rows only; adjusted if adjust is not none.}
+  - {name: adjust, type: string}
+  - {name: n_obs, type: integer, doc: Observations in the model.}
+
+interpretation:
+  guide: >
+    Report the adjusted difference with its CI and p-value, naming the
+    covariates, e.g. "Adjusted for baseline weight, family therapy patients
+    weighed 8.7 lb more after treatment than controls (95% CI 4.3 to 13.0;
+    p < 0.001; 72 patients)." Give the adjusted means per group for context.
+  pitfalls:
+    - Adjusted means are at the covariates' average values (factor covariates weighted equally), not the raw group means.
+    - The model assumes the covariate's effect is the same in every group; a strong group-by-covariate interaction makes one adjusted difference misleading.
+    - Adjusting for a variable measured after treatment can remove part of the treatment effect.
+    - Randomization stratification factors belong in covariate.
+
+follow_ups:
+  - tool: continuous.mean_difference
+    reason: The unadjusted difference, to show how much the adjustment changes the estimate.
+
+golden_tests:
+  - name: anorexia, CBT and FT vs Cont adjusted for Prewt (textbook normal equations)
+    dataset: MASS::anorexia
+    roles: {outcome: Postwt, group: Treat, covariate: [Prewt]}
+    args: {reference: Cont}
+    expected:
+      - {term: Cont, type: lsmean, estimate: 81.4772627862365, se: 1.37538532465835, df: 68}
+      - {term: CBT - Cont, type: contrast, estimate: 4.09706552807291, se: 1.89349260696693, t: 2.16376103767088, p_value: 0.033999314720263, df: 68}
+      - {term: FT - Cont, type: contrast, estimate: 8.66012818099170, se: 2.19314941164305, t: 3.94871782789470, p_value: 0.000189023798034247, lcl: 4.28376666807434, ucl: 13.0364896939090}
+      - {n_obs: 72, adjust: none}
+    tolerance: 1.0e-9
+    source: textbook
+    reference_note: >
+      beta = solve(X'X, X'y) and SE = sqrt(diag(s^2 (X'X)^-1)) on the model
+      matrix of Postwt ~ Prewt + Treat (Cont reference): the contrasts are
+      the Treat coefficients, and the Cont LS mean is intercept + slope *
+      mean(Prewt). The same data and model are the ANCOVA example in
+      Venables & Ripley, Modern Applied Statistics with S (4th ed.); the
+      printed table was not checked against the book here.
+  - name: anorexia contrasts vs nlme::gls
+    dataset: MASS::anorexia
+    roles: {outcome: Postwt, group: Treat, covariate: [Prewt]}
+    args: {reference: Cont}
+    expected:
+      - {term: CBT - Cont, estimate: 4.097065528072897, se: 1.893492606966926}
+      - {term: FT - Cont, estimate: 8.660128180991686, se: 2.193149411643052}
+    tolerance: 1.0e-8
+    source: cross_package
+    cross_check: nlme::gls(Postwt ~ Prewt + Treat) (REML) coefficient table, Cont as reference.
+  - name: anorexia, reference CBT flips the comparison
+    dataset: MASS::anorexia
+    roles: {outcome: Postwt, group: Treat, covariate: [Prewt]}
+    args: {reference: CBT}
+    expected:
+      - {term: Cont - CBT, estimate: -4.09706552807291}
+    tolerance: 1.0e-9
+    source: self
+  - name: anorexia, Holm-adjusted p-values (textbook)
+    dataset: MASS::anorexia
+    roles: {outcome: Postwt, group: Treat, covariate: [Prewt]}
+    args: {reference: Cont, adjust: holm}
+    expected:
+      - {term: FT - Cont, p_value: 0.000378047596068494}
+      - {term: CBT - Cont, p_value: 0.033999314720263}
+      - {adjust: holm}
+    tolerance: 1.0e-9
+    source: textbook
+    reference_note: >
+      Holm with 2 contrasts: the smaller unadjusted p (FT, 0.000189023798034247)
+      times 2; the larger (CBT, 0.033999314720263) times 1, kept at least the
+      previous adjusted value.
+  - name: lung weight loss by sex adjusted for age (14 missing, refuse)
+    dataset: survival::lung
+    derive: {sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {outcome: wt.loss, group: sex, covariate: [age]}
+    expected: {status: needs_decision, reason: missing_values, n_missing: {wt.loss: 14}}
+    source: self
+  - name: lung weight loss by sex adjusted for age, complete_case
+    dataset: survival::lung
+    derive: {sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {outcome: wt.loss, group: sex, covariate: [age]}
+    na_action: complete_case
+    expected:
+      - {term: Female - Male, estimate: -3.37656219152246, se: 1.83931903464862, df: 211, lcl: -7.00235781324373, ucl: 0.249233430198812, p_value: 0.0677993854184012}
+      - {n_obs: 214}
+    tolerance: 1.0e-9
+    source: self
+  - name: lung weight loss by sex adjusted for age, complete_case counts
+    dataset: survival::lung
+    derive: {sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {outcome: wt.loss, group: sex, covariate: [age]}
+    na_action: complete_case
+    expected: {status: ok, n_used: 214, n_dropped: 14}
+    source: self
+  - name: one group only refused
+    dataset: survival::lung
+    derive: {sex: "factor(sex, 1:2, c('Male', 'Female'))", one: "factor(ifelse(is.na(age), 'x', 'All'))"}
+    roles: {outcome: time, group: one, covariate: [age]}
+    expected: {status: refused, reason: precondition_failed, check: n_levels}
+    source: self
+
+environment:
+  R: 4.5.1
