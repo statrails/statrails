@@ -34,6 +34,18 @@ r-coin = "*"
 r-mass = "*"
 r-nlme = "*"
 
+# Categorical toolkit (TK3). Only packages that some tool's declared `calls`
+# use; golden-test reference packages (epitools, binom, glmmTMB, ...) are not
+# runtime dependencies. ratesci comes from statrails/conda-addons. MASS is
+# listed once, above.
+r-ratesci = "==1.1.1"
+r-desctools = ">=0.99.60"
+r-exact2x2 = ">=1.7"
+r-logistf = ">=1.26"
+r-marginaleffects = ">=0.25"
+r-ordinal = ">=2023.12"
+r-sandwich = ">=3.1"
+
 [feature.build.dependencies]
 rattler-build = "*"
 rattler-index = "*"
