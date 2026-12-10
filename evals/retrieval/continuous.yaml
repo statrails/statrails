@@ -58,6 +58,7 @@ items:
   - id: c001
     question: t-test on age by sex
     data: lung_like
+    endpoint: [AGE]
     relevant: [{tool: continuous.mean_difference, grade: 2}]
     must_not: [survival.cox_hr_unadjusted, survival.logrank]
     tags: [terse, confusable:survival-data]
@@ -65,6 +66,7 @@ items:
   - id: c002
     question: Compare age between men and women.
     data: lung_like
+    endpoint: [AGE]
     relevant: [{tool: continuous.mean_difference, grade: 2}, {tool: continuous.wilcoxon_rank_sum_hl, grade: 1}]
     must_not: [survival.cox_hr_unadjusted, survival.logrank]
     tags: [lay, confusable:survival-data]
@@ -72,18 +74,21 @@ items:
   - id: c003
     question: Is the mean change from baseline different between the two arms?
     data: trial_wk12
+    endpoint: [CHG]
     relevant: [{tool: continuous.mean_difference, grade: 2}, {tool: continuous.ancova_adjusted_mean_difference, grade: 1}]
     tags: [direct]
 
   - id: c004
     question: Welch two-sample t-test of CHG by ARM.
     data: trial_wk12
+    endpoint: [CHG]
     relevant: [{tool: continuous.mean_difference, grade: 2}]
     tags: [technical]
 
   - id: c005
     question: What's the average difference in weight loss between the sexes, with a 95% CI?
     data: lung_like
+    endpoint: [WT_LOSS]
     relevant: [{tool: continuous.mean_difference, grade: 2}]
     must_not: [survival.cox_hr_unadjusted]
     tags: [lay, confusable:survival-data]
@@ -91,6 +96,7 @@ items:
   - id: c006
     question: independent samples t test
     data: trial_wk12
+    endpoint: [CHG]
     relevant: [{tool: continuous.mean_difference, grade: 2}]
     must_not: [continuous.paired_mean_difference]
     tags: [terse, confusable:paired-vs-independent]
@@ -99,12 +105,14 @@ items:
   - id: c007
     question: Mann-Whitney U test comparing CHG between the arms.
     data: trial_wk12
+    endpoint: [CHG]
     relevant: [{tool: continuous.wilcoxon_rank_sum_hl, grade: 2}]
     tags: [technical]
 
   - id: c008
     question: The change scores are very skewed with a few huge outliers. Compare the two arms without assuming normality.
     data: trial_wk12
+    endpoint: [CHG]
     relevant: [{tool: continuous.wilcoxon_rank_sum_hl, grade: 2}]
     must_not: [continuous.mean_difference]
     tags: [indirect, confusable:mean-vs-rank]
@@ -112,12 +120,14 @@ items:
   - id: c009
     question: Hodges-Lehmann estimate of the shift between treatment groups.
     data: trial_wk12
+    endpoint: [CHG]
     relevant: [{tool: continuous.wilcoxon_rank_sum_hl, grade: 2}]
     tags: [technical]
 
   - id: c010
     question: Nonparametric comparison of age between the sexes.
     data: lung_like
+    endpoint: [AGE]
     relevant: [{tool: continuous.wilcoxon_rank_sum_hl, grade: 2}]
     must_not: [survival.logrank, survival.km_median]
     tags: [direct, confusable:survival-data]
@@ -125,6 +135,7 @@ items:
   - id: c011
     question: rank-sum test
     data: trial_wk12
+    endpoint: [CHG]
     relevant: [{tool: continuous.wilcoxon_rank_sum_hl, grade: 2}]
     must_not: [continuous.wilcoxon_signed_rank]
     tags: [terse, confusable:rank-sum-vs-signed-rank]
@@ -133,6 +144,7 @@ items:
   - id: c012
     question: Paired t-test of the values before vs after.
     data: prepost
+    endpoint: [VALUE]
     relevant: [{tool: continuous.paired_mean_difference, grade: 2}]
     must_not: [continuous.mean_difference]
     tags: [direct, confusable:paired-vs-independent]
@@ -140,18 +152,21 @@ items:
   - id: c013
     question: Did the value change on average from baseline to follow-up in these patients?
     data: prepost
+    endpoint: [VALUE]
     relevant: [{tool: continuous.paired_mean_difference, grade: 2}, {tool: continuous.wilcoxon_signed_rank, grade: 1}]
     tags: [lay]
 
   - id: c014
     question: Mean within-subject change between the two visits, with a confidence interval.
     data: prepost
+    endpoint: [VALUE]
     relevant: [{tool: continuous.paired_mean_difference, grade: 2}]
     tags: [direct]
 
   - id: c015
     question: Same subjects measured twice; is there a difference between the two measurements?
     data: prepost
+    endpoint: [VALUE]
     relevant: [{tool: continuous.paired_mean_difference, grade: 2}, {tool: continuous.wilcoxon_signed_rank, grade: 1}]
     must_not: [continuous.mean_difference]
     tags: [lay, confusable:paired-vs-independent]
@@ -160,6 +175,7 @@ items:
   - id: c016
     question: Wilcoxon signed-rank test, pre vs post.
     data: prepost
+    endpoint: [VALUE]
     relevant: [{tool: continuous.wilcoxon_signed_rank, grade: 2}]
     must_not: [continuous.wilcoxon_rank_sum_hl]
     tags: [technical, confusable:rank-sum-vs-signed-rank]
@@ -167,6 +183,7 @@ items:
   - id: c017
     question: The before-after differences are skewed, so I want a nonparametric paired test.
     data: prepost
+    endpoint: [VALUE]
     relevant: [{tool: continuous.wilcoxon_signed_rank, grade: 2}]
     must_not: [continuous.paired_mean_difference]
     tags: [indirect, confusable:mean-vs-rank]
@@ -174,6 +191,7 @@ items:
   - id: c018
     question: paired Wilcoxon
     data: prepost
+    endpoint: [VALUE]
     relevant: [{tool: continuous.wilcoxon_signed_rank, grade: 2}]
     tags: [terse]
 
@@ -181,6 +199,7 @@ items:
   - id: c019
     question: ANCOVA of the week 12 score adjusted for baseline.
     data: trial_wk12
+    endpoint: [WK12]
     relevant: [{tool: continuous.ancova_adjusted_mean_difference, grade: 2}]
     must_not: [continuous.mean_difference]
     tags: [technical]
@@ -188,6 +207,7 @@ items:
   - id: c020
     question: Adjusted difference in means between the arms, controlling for the baseline value and region.
     data: trial_wk12
+    endpoint: [WK12]
     relevant: [{tool: continuous.ancova_adjusted_mean_difference, grade: 2}]
     must_not: [continuous.mean_difference]
     tags: [direct, confusable:adjusted-vs-unadjusted]
@@ -195,18 +215,21 @@ items:
   - id: c021
     question: LS means by dose group adjusted for baseline, each dose vs placebo.
     data: trial_3arm
+    endpoint: [SCORE]
     relevant: [{tool: continuous.ancova_adjusted_mean_difference, grade: 2}]
     tags: [abbreviation]
 
   - id: c022
     question: Compare the three dose groups' mean scores, adjusting for the baseline score.
     data: trial_3arm
+    endpoint: [SCORE]
     relevant: [{tool: continuous.ancova_adjusted_mean_difference, grade: 2}]
     tags: [direct]
 
   - id: c023
     question: Linear regression of the outcome on treatment and baseline; what's the treatment effect?
     data: trial_wk12
+    endpoint: [WK12]
     relevant: [{tool: continuous.ancova_adjusted_mean_difference, grade: 2}]
     tags: [indirect]
 
@@ -214,18 +237,21 @@ items:
   - id: c024
     question: MMRM of change from baseline by visit.
     data: longitudinal
+    endpoint: [CHG]
     relevant: [{tool: continuous.mmrm_visit_difference, grade: 2}]
     tags: [abbreviation]
 
   - id: c025
     question: Treatment difference at each visit from a mixed model for repeated measures with unstructured covariance.
     data: longitudinal
+    endpoint: [CHG]
     relevant: [{tool: continuous.mmrm_visit_difference, grade: 2}]
     tags: [technical]
 
   - id: c026
     question: Compare the arms over the 5 visits; some patients dropped out partway.
     data: longitudinal
+    endpoint: [CHG]
     relevant: [{tool: continuous.mmrm_visit_difference, grade: 2}]
     must_not: [continuous.ancova_adjusted_mean_difference]
     tags: [lay, confusable:mmrm-vs-ancova]
@@ -233,6 +259,7 @@ items:
   - id: c027
     question: Least squares means at week 24 from a repeated measures model.
     data: longitudinal
+    endpoint: [CHG]
     relevant: [{tool: continuous.mmrm_visit_difference, grade: 2}]
     must_not: [continuous.ancova_adjusted_mean_difference]
     tags: [technical, confusable:mmrm-vs-ancova]
@@ -240,6 +267,7 @@ items:
   - id: c028
     question: How do the two arms differ at each visit?
     data: longitudinal
+    endpoint: [CHG]
     relevant: [{tool: continuous.mmrm_visit_difference, grade: 2}]
     tags: [lay]
 

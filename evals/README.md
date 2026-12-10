@@ -23,6 +23,7 @@ offline on fixed eval sets; online evals use logs from real use.
 - id: s037
   question: Hazard ratio for treatment on relapse.
   data: trial_cr                     # a data signature defined at the top of the file
+  endpoint: [EFS_MONTHS, EFS_STATUS] # optional: the column(s) the question measures
   relevant:                          # graded: 2 = right tool, 1 = acceptable
     - {tool: survival.cs_hr_unadjusted, grade: 2}
     - {tool: survival.fine_gray_unadjusted, grade: 1}
@@ -38,6 +39,14 @@ offline on fixed eval sets; online evals use logs from real use.
   tool that fits: wish-list analyses, planned tools, unmet preconditions, or
   out-of-scope requests. The right behavior is to say so.
   `acceptable_fallback` lists tools that are a reasonable partial answer.
+- **Endpoints** (`endpoint:`, optional) are column names from the item's
+  signature, passed to search as `search_tools`' `endpoint_columns` (see
+  "Endpoint roles" in `docs/tool-cards.md`). Answerable items carry one:
+  the time and event (or event_type) columns for survival, the outcome
+  column otherwise. `run_eval.py` reports the server method with and
+  without endpoints; the gate (`tests/test_retrieval_eval.py`) requires 0
+  cross-toolkit rank-1 items with endpoints. The no-endpoint numbers are
+  reported, not gated.
 - **Tags** slice the results: `confusable:<pair>`, `data_dependent`,
   phrasing style (`direct`, `lay`, `technical`, `terse`, `indirect`),
   `multi_tool`, `unanswerable`.
@@ -132,7 +141,11 @@ Rscript evals/retrieval/check_evals.R
 
 This checks that the eval set is consistent with the cards: unique IDs, known
 tools and signatures, every grade-2 tool's required roles available in the
-item's data, at least 3 grade-2 items per tool, and valid `pair` links. It
+item's data, at least 3 grade-2 items per tool, valid `pair` links, and
+that each item's `endpoint` columns are in its signature and pass every
+grade-2 tool's endpoint filter. `--verdicts` prints only the endpoint
+filter's `<item> <tool> pass|fail` lines (compared with Python's in
+`tests/test_endpoint_filter.py`). It
 also prints coverage by tool and tag, the `must_not` tools the data filter
 removes, and vocabulary overlap. Run it whenever a card or item changes.
 
