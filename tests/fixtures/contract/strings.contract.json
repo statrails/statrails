@@ -1,0 +1,11 @@
+{
+  "contract_version": 1,
+  "n_rows": 10,
+  "hash": "sha256v2:129c0f92ed5f7f1e4ec3e8687a6ecbde2bc221d305f609d40ed9464f74c99095",
+  "columns": [
+    {
+      "name": "s",
+      "type": "character"
+    }
+  ]
+}

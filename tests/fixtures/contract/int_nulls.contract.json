@@ -1,0 +1,15 @@
+{
+  "contract_version": 1,
+  "n_rows": 7,
+  "hash": "sha256v2:f89a59226ef6fa75816c50c385ccf75d2513fd5a62af441668518844e045fce0",
+  "columns": [
+    {
+      "name": "x",
+      "type": "integer"
+    },
+    {
+      "name": "small",
+      "type": "integer"
+    }
+  ]
+}

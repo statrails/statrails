@@ -1,0 +1,11 @@
+{
+  "contract_version": 1,
+  "n_rows": 4,
+  "hash": "sha256v2:589882d37d58f954177858275ecacd14670b26f056ac823c751bc569404a18e7",
+  "columns": [
+    {
+      "name": "b",
+      "type": "logical"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "contract_version": 1,
+  "n_rows": 6,
+  "hash": "sha256v2:71e8a8ed757b8ce74485396f2b9fe902fd567920fbbdf5a57ee1a8cf48e1569f",
+  "columns": [
+    {
+      "name": "arm",
+      "type": "factor",
+      "levels": [
+        "Placebo",
+        "Low",
+        "High",
+        "Unused"
+      ]
+    },
+    {
+      "name": "n",
+      "type": "integer"
+    }
+  ]
+}
