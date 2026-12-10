@@ -20,6 +20,7 @@ from statrails.data import sources
 from statrails.data.infer import infer_levels
 from statrails.data.metadata import build_metadata, source_description
 from statrails.data.prepgen import render_prep
+from statrails.data.profile import derive_check
 from statrails.data.roles import check_role_contracts
 from statrails.data.spec import ENGINE_VERSION, DatasetSpec, recipe_hash, r_package_versions, sha256_file
 from statrails.data.steps import StepState, apply_na_values, apply_steps
@@ -86,7 +87,7 @@ def _from_cache(spec: DatasetSpec, out_dir: Path, rh: str, status: str,
     if not all(f.is_file() for f in files):
         return None
     recipe = _read_json(files[0])
-    if recipe.get("recipe_hash") != rh:
+    if recipe.get("recipe_hash") != rh or "derive_checks" not in recipe:  # a cache from before profiling
         return None
     metadata = _read_json(files[3])
     if _set_status(metadata, status, status_note):  # confirmation changed, data did not
@@ -125,7 +126,13 @@ def build(spec: DatasetSpec, out_dir: Path, rh: str, *, parent: PreparedDataset 
         source_sha = sha256_file(spec.source_path) if spec.source_path is not None else None
 
     df = apply_na_values(df, spec.na_values, spec.id)
-    hook = (lambda col, expr, inputs, result: on_derive(spec.id, col, expr, inputs, result)) if on_derive else None
+    derive_checks: list[dict] = []
+
+    def hook(col, expr, inputs, result):
+        derive_checks.append(derive_check(col, expr, inputs, result, spec.column_roles.get("subject_id")))
+        if on_derive:
+            on_derive(spec.id, col, expr, inputs, result)
+
     df, state = apply_steps(spec.id, df, spec.steps, StepState(on_derive=hook))
 
     # Levels: declared (a levels step) > carried by the source > inferred.
@@ -178,7 +185,7 @@ def build(spec: DatasetSpec, out_dir: Path, rh: str, *, parent: PreparedDataset 
         stages = [stage]
     (out_dir / "prep.py").write_text(render_prep(spec.id, stages, contract["hash"]), encoding="utf-8", newline="\n")
     _write_json(out_dir / "recipe.json", {"recipe_hash": rh, "warnings": warnings, "derived": state.derived,
-                                          "stages": stages})
+                                          "derive_checks": derive_checks, "stages": stages})
     return PreparedDataset(spec.id, out_dir, metadata, contract, rh, spec, warnings, stages)
 
 
