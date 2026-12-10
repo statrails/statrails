@@ -98,9 +98,16 @@ def exported(tmp_path_factory):
         cases.append({"i": i, "name": f"{tool_id} :: {test['name']}", "card": card, "test": test, "ds": prepared[key]})
     worker = Worker("ws://unused", "t", "test", {d.id: d for d in prepared.values()}, TOOLKITS_DIR)
 
+    # At most 4 R processes at once (as for the scripts below): one per golden
+    # test at once exhausts memory as the number of cards grows, and jobs time out.
+    limit = asyncio.Semaphore(4)
+
+    async def one(c):
+        async with limit:
+            return await worker.run_job(job_for(c["card"], c["test"], c["ds"].id, f"ev_{c['i']:016x}"))
+
     async def run_all():
-        return await asyncio.gather(*[
-            worker.run_job(job_for(c["card"], c["test"], c["ds"].id, f"ev_{c['i']:016x}")) for c in cases])
+        return await asyncio.gather(*[one(c) for c in cases])
 
     for c, result in zip(cases, asyncio.run(run_all())):
         c["response"] = result["response"]

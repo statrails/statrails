@@ -36,6 +36,9 @@ def free_port() -> int:
 def write_datasets_config(path: Path) -> Path:
     """The shipped lung + mgus2, plus lung_na_time: lung with time[1] set to NA."""
     config = yaml.safe_load(DEFAULT_CONFIG.read_text(encoding="utf-8"))
+    # Only lung + mgus2: the row-leak check's array-length threshold is the smallest
+    # served dataset, and the jobs here run on lung.
+    config["datasets"] = {k: config["datasets"][k] for k in ("lung", "mgus2")}
     lung = config["datasets"]["lung"]
     config["datasets"]["lung_na_time"] = {
         **lung,

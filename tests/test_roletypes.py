@@ -57,7 +57,7 @@ def card_error(c: dict) -> str:
 
 
 def test_shipped_cards_load_and_keep_default_types():
-    assert len(CARDS) == 11
+    assert sum(t.startswith("survival.") for t in CARDS) == 11
     assert role_types(CARDS["survival.logrank"], "group") == ["factor"]
     assert role_types(CARDS["survival.logrank"], "strata") == ["factor", "integer_valued"]
     assert role_types(CARDS["survival.logrank"], "time") is None

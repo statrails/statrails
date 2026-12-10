@@ -201,6 +201,25 @@ def run_methods(items, sigs, cards) -> dict:
     return results
 
 
+def cross_toolkit_top1(items, sigs, cards, toolkit: str) -> list[tuple[str, str]]:
+    """Answerable items whose rank-1 tool (server method, all cards) is from another toolkit.
+
+    This is the cross-toolkit harm a gate should catch (e.g. a t-test for a
+    survival question). Recall on the all-cards corpus also moves when other
+    toolkits' cards shift BM25 term weights among this toolkit's own tools, so
+    it is reported but not gated on.
+    """
+    search = BM25Search(cards, FIELD_SETS[MAIN_METHOD]).search
+    out = []
+    for it in items:
+        if not is_answerable(it):
+            continue
+        ranked = search(it["question"], sigs[it["data"]])
+        if ranked and ranked[0][0].split(".")[0] != toolkit:
+            out.append((it["id"], ranked[0][0]))
+    return out
+
+
 def short(tool_id: str) -> str:
     return tool_id.split(".", 1)[-1]
 
@@ -221,6 +240,9 @@ def report(eval_path: Path, all_cards: dict, detail_name: str, save: bool) -> No
     own_main = evaluate(BM25Search(own, FIELD_SETS[MAIN_METHOD]).search, items, sigs)
     print(f"\n{toolkit} cards only ({len(own)} cards): bm25 {MAIN_METHOD} "
           f"recall@1 {fmt(own_main['recall@1'])}  recall@3 {fmt(own_main['recall@3'])}")
+    cross = cross_toolkit_top1(items, sigs, all_cards, toolkit)
+    print(f"cross-toolkit rank-1 (bm25 {MAIN_METHOD}): {len(cross)}"
+          + (f"  {[f'{i}: {t}' for i, t in cross]}" if cross else ""))
 
     detail = results[f"bm25 {detail_name}"]
     print(f"\nrecall@1 by phrasing (bm25 {detail_name}):")
@@ -237,7 +259,8 @@ def report(eval_path: Path, all_cards: dict, detail_name: str, save: bool) -> No
         out = EVAL_DIR / "results" / f"{date.today():%Y%m%d}-{toolkit}-bm25.json"
         out.parent.mkdir(parents=True, exist_ok=True)
         payload = {"corpus": "all toolkits", "n_cards": len(all_cards), **results,
-                   f"{toolkit} cards only: bm25 {MAIN_METHOD}": own_main}
+                   f"{toolkit} cards only: bm25 {MAIN_METHOD}": own_main,
+                   "cross_toolkit_top1": [list(c) for c in cross]}
         out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8", newline="\n")
         print(f"\nwrote {out.relative_to(ROOT)}")
     print()

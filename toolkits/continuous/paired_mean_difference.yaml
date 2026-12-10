@@ -1,0 +1,188 @@
+id: continuous.paired_mean_difference
+version: 0.1.0
+status: draft
+title: Mean of paired differences between two visits (paired t-test)
+toolkit: continuous
+
+estimand:
+  concept: paired_mean_difference
+  stato: null  # TODO: map
+  summary: >
+    The mean within-subject change of a continuous outcome between two
+    visits or conditions (later minus earlier), with a confidence interval
+    and a paired t-test p-value.
+
+method:
+  concept: paired_t_test
+  stato: null  # TODO: map
+  name: Paired t-test
+  package: stats
+  function: t.test
+
+description: >
+  Compare a continuous measurement taken twice on the same subjects, such
+  as before and after treatment, at baseline and week 12, or under two
+  conditions. Gives the mean within-subject change with a confidence
+  interval and paired t-test p-value, plus the mean at each visit and the
+  SD of the changes. The data are long (one row per subject and visit).
+
+aliases: [paired t-test, paired t test, dependent samples t-test, repeated measures t-test, matched pairs t-test, before and after, pre-post comparison, change from baseline, within-subject change, mean change]
+
+when_to_use:
+  - The same subjects measured at two visits or under two conditions, continuous outcome
+  - The mean within-subject change is the quantity of interest
+
+when_not_to_use:
+  - situation: Two independent groups of different subjects
+    redirect: continuous.mean_difference
+  - situation: Skewed changes or outliers where a location shift (not the mean) is the question
+    redirect: continuous.wilcoxon_signed_rank
+  - situation: Comparing treatment arms at one post-baseline visit (change or value, adjusted for baseline)
+    redirect: continuous.ancova_adjusted_mean_difference
+  - situation: Comparing treatment arms at several post-baseline visits
+    redirect: continuous.mmrm_visit_difference
+  - situation: One group measured at more than two visits
+    redirect: null  # one-group repeated measures (e.g. Friedman): wish list
+
+data_roles:
+  required: [outcome, subject_id, visit]
+  optional: []
+  paired: true
+  types:
+    outcome: numeric
+
+arguments:
+  - name: levels
+    type: string[]
+    default: null
+    doc: >
+      The two visit levels to pair, earlier first (in the visit column's
+      level order). Defaults to both levels when the visit has exactly two;
+      required otherwise. The difference is the second minus the first.
+  - name: conf_level
+    type: numeric
+    default: 0.95
+    allowed: "(0, 1)"
+  - name: alternative
+    type: string
+    default: two.sided
+    allowed: [two.sided, less, greater]
+    doc: Direction of the change (second minus first). A one-sided test omits the infinite CI bound.
+
+na_policy:
+  outcome: [refuse, complete_case]
+  subject_id: [refuse]
+  visit: [refuse]
+
+preconditions:
+  - check: min_n
+    params: {min: 2}
+    on_fail: refuse
+    message: The paired t-test needs at least 2 complete pairs.
+  - check: nonzero_variance
+    params: {role: outcome}
+    on_fail: refuse
+    message: All within-subject changes are equal, so their variance is zero and the t-test is undefined.
+
+assumptions:
+  - concept: independent_subjects
+    checked_by: null
+  - concept: approximately_normal_mean_change
+    checked_by: null
+
+call: |
+  stats::t.test(data[["{levels[2]}"]], data[["{levels[1]}"]], paired = TRUE,
+                alternative = "{alternative}", conf.level = {conf_level})
+
+outputs:
+  - {name: comparison, type: string, doc: '"<second level> - <first level>".'}
+  - {name: estimate, type: numeric, doc: Mean of the within-subject differences (second minus first).}
+  - {name: lcl, type: numeric}
+  - {name: ucl, type: numeric}
+  - {name: se, type: numeric}
+  - {name: t, type: numeric}
+  - {name: df, type: numeric, doc: Number of pairs minus 1.}
+  - {name: p_value, type: numeric}
+  - {name: method, type: string}
+  - {name: n_pairs, type: integer}
+  - {name: mean_first, type: numeric}
+  - {name: mean_second, type: numeric}
+  - {name: sd_difference, type: numeric}
+
+interpretation:
+  guide: >
+    Report the mean change with its CI, naming the direction and the
+    visits, e.g. "Sleep increased by 1.58 hours on average with drug 2
+    compared with drug 1 (95% CI 0.70 to 2.46; paired t-test p = 0.003;
+    10 patients)." Report the number of pairs and, if any subjects were
+    dropped for lacking a visit, how many.
+  pitfalls:
+    - The difference is second minus first; check the levels order.
+    - Subjects without both visits are not used; if many are missing, the remaining pairs may not be representative.
+    - A change from baseline in a single arm is not a treatment effect; compare arms with continuous.ancova_adjusted_mean_difference
+      (one post-baseline visit) or continuous.mmrm_visit_difference (several visits).
+
+follow_ups:
+  - tool: continuous.wilcoxon_signed_rank
+    reason: A rank-based sensitivity check when the changes are skewed or have outliers.
+
+golden_tests:
+  - name: sleep, drug 2 - drug 1 (Student 1908, published)
+    dataset: datasets::sleep
+    roles: {outcome: extra, subject_id: ID, visit: group}
+    expected: {estimate: 1.58, t: 4.06, df: 9, n_pairs: 10}
+    tolerance: 2.0e-3
+    source: published
+    reference_note: >
+      Student (1908), The probable error of a mean, Biometrika 6:1-25, on
+      Cushny & Peebles' data (datasets::sleep): mean difference 1.58 hours,
+      t = 4.06 on 9 df. Tolerance covers the published rounding.
+  - name: sleep, drug 2 - drug 1, full precision
+    dataset: datasets::sleep
+    roles: {outcome: extra, subject_id: ID, visit: group}
+    args: {levels: ['1', '2']}
+    expected:
+      comparison: 2 - 1
+      estimate: 1.58
+      se: 0.38895872388840
+      t: 4.06212768338204
+      df: 9
+      p_value: 0.00283289019738
+      lcl: 0.70011423672302
+      ucl: 2.45988576327698
+      n_used: 10
+      n_dropped: 0
+    tolerance: 1.0e-9
+    source: self
+  - name: ChickWeight day 0 to 21, chicks without day 21 (refuse)
+    dataset: datasets::ChickWeight
+    derive: {day: "factor(Time)"}
+    roles: {outcome: weight, subject_id: Chick, visit: day}
+    args: {levels: ['0', '21']}
+    expected: {status: needs_decision, reason: incomplete_pairs}
+    source: self
+  - name: ChickWeight day 0 to 21, complete_case drops 5 chicks
+    dataset: datasets::ChickWeight
+    derive: {day: "factor(Time)"}
+    roles: {outcome: weight, subject_id: Chick, visit: day}
+    args: {levels: ['0', '21']}
+    na_action: complete_case
+    expected:
+      comparison: 21 - 0
+      estimate: 177.622222222222
+      t: 16.5808222810580
+      df: 44
+      n_pairs: 45
+      n_used: 45
+      n_dropped: 5
+    tolerance: 1.0e-9
+    source: self
+  - name: ChickWeight without levels (12 visits) refused
+    dataset: datasets::ChickWeight
+    derive: {day: "factor(Time)"}
+    roles: {outcome: weight, subject_id: Chick, visit: day}
+    expected: {status: error, reason: invalid_arguments}
+    source: self
+
+environment:
+  R: 4.5.1

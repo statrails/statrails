@@ -471,6 +471,23 @@ pair_rows <- function(data, subject, visit, outcome, levels) {
   )
 }
 
+# Paired cards: refuse missing subject_id or visit values anywhere in the
+# bound data, whatever the card's na_policy says (they are the pairing keys).
+check_pair_keys <- function(roles, data) {
+  keys <- c(subject_id = roles$subject_id, visit = roles$visit)
+  n_missing <- vapply(keys, function(col) sum(is.na(data[[col]])), integer(1))
+  if (any(n_missing > 0)) {
+    bad <- n_missing[n_missing > 0]
+    stop_runtime("missing_values",
+                 sprintf("Missing values in the pairing role(s) %s (%s); paired tools need every row's subject and visit. Fix them upstream in the dataset derivation.",
+                         paste(names(bad), collapse = ", "), paste(sprintf("%s: %d", keys[names(bad)], bad), collapse = ", ")),
+                 status = "refused",
+                 extra = list(n_missing = as.list(stats::setNames(as.list(bad), keys[names(bad)])),
+                              affected_roles = as.list(names(bad)), allowed_na_actions = list("refuse")))
+  }
+  invisible(TRUE)
+}
+
 # The pairing step in run_request. When a subject lacks a level: with
 # na_action refuse, stops with needs_decision / incomplete_pairs; with
 # complete_case, drops the subject. As in apply_na_policy, dropping needs the
@@ -736,9 +753,14 @@ run_request <- function(req, data, cards_dir = NULL) {
       data <- co$data[unique(unlist(roles))]
       paired <- isTRUE(card$data_roles$paired)
       if (paired) {
+        # The pairing keys must be complete before rows are selected by visit;
+        # otherwise a row with a missing visit (or a whole subject) would vanish
+        # uncounted.
+        check_pair_keys(roles, data)
         # Only the rows at the two paired visits take part (also in the na_policy).
         args$levels <- resolve_pair_levels(roles, data, args$levels)
         data <- data[as.character(data[[roles$visit]]) %in% args$levels, , drop = FALSE]
+        n_subjects_at_levels <- length(unique(data[[roles$subject_id]]))
       }
       na <- apply_na_policy(card, roles, data, req$na_action %||% "refuse")
       data <- na$data
@@ -752,8 +774,12 @@ run_request <- function(req, data, cards_dir = NULL) {
       if (paired) {
         pr <- apply_pairing(card, roles, data, args$levels, req$na_action %||% "refuse")
         data <- pr$data
-        resp$n_dropped <- as.integer(resp$n_dropped + pr$n_rows_incomplete)
+        # Paired counts are in subjects: n_used = pairs, n_dropped = subjects
+        # with a row at either paired visit that did not end up in a pair
+        # (missing outcome or missing visit row; a subject missing the outcome
+        # at both visits counts too).
         resp$n_used <- nrow(data)
+        resp$n_dropped <- as.integer(n_subjects_at_levels - nrow(data))
       }
       pre <- run_preconditions(card, roles, data, args)
       resp$checks <- pre$checks

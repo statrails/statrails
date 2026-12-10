@@ -1,0 +1,189 @@
+id: continuous.wilcoxon_signed_rank
+version: 0.1.0
+status: draft
+title: Location shift of paired differences between two visits (Wilcoxon signed-rank)
+toolkit: continuous
+
+estimand:
+  concept: paired_location_shift_hodges_lehmann
+  stato: null  # TODO: map
+  summary: >
+    The location of the within-subject differences between two visits or
+    conditions (later minus earlier), estimated by the Hodges-Lehmann
+    pseudomedian, with a confidence interval and the Wilcoxon signed-rank
+    test p-value. Not a mean change.
+
+method:
+  concept: wilcoxon_signed_rank_test
+  stato: null  # TODO: map
+  name: Wilcoxon signed-rank test with Hodges-Lehmann estimate
+  package: stats
+  function: wilcox.test
+
+description: >
+  Compare a measurement taken twice on the same subjects without assuming
+  normality: a rank-based test of the within-subject differences that is
+  robust to skew and outliers. Gives the Hodges-Lehmann pseudomedian of the
+  differences with a confidence interval and the Wilcoxon signed-rank
+  p-value, plus the number of pairs, zero differences and the median
+  difference. The data are long (one row per subject and visit).
+
+aliases: [Wilcoxon signed-rank test, Wilcoxon signed rank, signed rank test, paired Wilcoxon, nonparametric paired test, non-parametric paired test, Hodges-Lehmann pseudomedian, paired rank test, before and after without normality]
+
+when_to_use:
+  - The same subjects measured at two visits or under two conditions, with skewed changes or outliers
+  - A nonparametric sensitivity analysis next to a paired t-test
+
+when_not_to_use:
+  - situation: The mean within-subject change is the quantity of interest
+    redirect: continuous.paired_mean_difference
+  - situation: Two independent groups of different subjects
+    redirect: continuous.wilcoxon_rank_sum_hl
+  - situation: Comparing treatment arms at one post-baseline visit (change or value, adjusted for baseline)
+    redirect: continuous.ancova_adjusted_mean_difference
+  - situation: Comparing treatment arms at several post-baseline visits
+    redirect: continuous.mmrm_visit_difference
+  - situation: One group measured at more than two visits
+    redirect: null  # one-group repeated measures (e.g. Friedman): wish list
+
+data_roles:
+  required: [outcome, subject_id, visit]
+  optional: []
+  paired: true
+  types:
+    outcome: numeric
+
+arguments:
+  - name: levels
+    type: string[]
+    default: null
+    doc: >
+      The two visit levels to pair, earlier first (in the visit column's
+      level order). Defaults to both levels when the visit has exactly two;
+      required otherwise. The differences are the second minus the first.
+  - name: conf_level
+    type: numeric
+    default: 0.95
+    allowed: "(0, 1)"
+  - name: alternative
+    type: string
+    default: two.sided
+    allowed: [two.sided, less, greater]
+    doc: Direction of the change (second minus first).
+
+na_policy:
+  outcome: [refuse, complete_case]
+  subject_id: [refuse]
+  visit: [refuse]
+
+preconditions:
+  - check: min_n
+    params: {min: 2}
+    on_fail: refuse
+    message: The signed-rank test needs at least 2 complete pairs.
+
+assumptions:
+  - concept: independent_subjects
+    checked_by: null
+  - concept: symmetric_differences
+    checked_by: null
+
+call: |
+  stats::wilcox.test(data[["{levels[2]}"]], data[["{levels[1]}"]], paired = TRUE,
+                     alternative = "{alternative}", conf.int = TRUE, conf.level = {conf_level})
+
+outputs:
+  - {name: comparison, type: string, doc: '"<second level> - <first level>".'}
+  - {name: estimate, type: numeric, doc: Hodges-Lehmann pseudomedian of the differences (second minus first).}
+  - {name: lcl, type: numeric}
+  - {name: ucl, type: numeric}
+  - {name: v, type: numeric, doc: Signed-rank statistic V (sum of the ranks of the positive differences).}
+  - {name: p_value, type: numeric}
+  - {name: exact, type: logical, doc: "true if the exact distribution was used (R does so with < 50 pairs, no ties and no zero differences); else the normal approximation with continuity correction."}
+  - {name: method, type: string}
+  - {name: n_pairs, type: integer}
+  - {name: n_zero, type: integer, doc: Pairs with a zero difference; the test leaves them out (Wilcoxon's method).}
+  - {name: median_difference, type: numeric}
+
+interpretation:
+  guide: >
+    Report the pseudomedian change with its CI and the p-value, naming the
+    visits, e.g. "With drug 2, sleep was typically 1.4 hours longer than
+    with drug 1 (Hodges-Lehmann 1.40, 95% CI 1.05 to 2.95; Wilcoxon
+    signed-rank p = 0.009; 10 patients, 1 with no change)." Say whether the
+    p-value is exact.
+  pitfalls:
+    - The pseudomedian is not the mean change and not the median of the differences.
+    - Zero differences are dropped from the test (and reported as n_zero); many zeros weaken it.
+    - With ties or zeros, R cannot give an exact p-value and says so in a warning.
+
+follow_ups:
+  - tool: continuous.paired_mean_difference
+    reason: If the mean change is the quantity of interest, report the paired t-test alongside.
+
+golden_tests:
+  - name: sleep (tie-broken), drug 2 - drug 1, exact (coin + textbook)
+    dataset: datasets::sleep
+    derive:
+      extra2: "extra + ifelse(group == '2', as.integer(ID) * 0.01, 0)"   # distinct non-zero differences (D5)
+    roles: {outcome: extra2, subject_id: ID, visit: group}
+    expected:
+      comparison: 2 - 1
+      estimate: 1.375
+      lcl: 0.96
+      ucl: 2.785
+      v: 55
+      p_value: 0.001953125
+      exact: true
+      n_pairs: 10
+      n_zero: 0
+    tolerance: 1.0e-9
+    source: cross_package
+    cross_check: >
+      coin::wilcoxsign_test(second ~ first, distribution = "exact",
+      zero.method = "Wilcoxon"): p 0.001953125. Textbook: V = 55 (all 10
+      differences positive), exact p = 2 * P(V >= 55) = 2 / 2^10, the HL
+      pseudomedian is the median of the 55 Walsh averages (1.375), and the
+      exact 95% CI is the 9th Walsh average from each end
+      (k = qsignrank(0.025, 10)): 0.96 and 2.785.
+  - name: sleep, drug 2 - drug 1 (ties and one zero difference; normal approximation)
+    dataset: datasets::sleep
+    roles: {outcome: extra, subject_id: ID, visit: group}
+    expected:
+      estimate: 1.40002084226989
+      lcl: 1.05001799066454
+      ucl: 2.94992079954078
+      v: 45
+      p_value: 0.00909069801593
+      exact: false
+      n_pairs: 10
+      n_zero: 1
+    tolerance: 1.0e-6
+    source: self
+  - name: ChickWeight day 0 to 21, chicks without day 21 (refuse)
+    dataset: datasets::ChickWeight
+    derive: {day: "factor(Time)"}
+    roles: {outcome: weight, subject_id: Chick, visit: day}
+    args: {levels: ['0', '21']}
+    expected: {status: needs_decision, reason: incomplete_pairs}
+    source: self
+  - name: ChickWeight day 0 to 21, complete_case
+    dataset: datasets::ChickWeight
+    derive: {day: "factor(Time)"}
+    roles: {outcome: weight, subject_id: Chick, visit: day}
+    args: {levels: ['0', '21']}
+    na_action: complete_case
+    expected:
+      estimate: 177.499953887265
+      lcl: 154.499981935980
+      ucl: 199.500005172685
+      v: 1035
+      p_value: 5.35020746464668e-09
+      n_pairs: 45
+      n_used: 45
+      n_dropped: 5
+    tolerance: 1.0e-6
+    source: self
+
+environment:
+  R: 4.5.1

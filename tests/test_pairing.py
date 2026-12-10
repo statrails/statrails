@@ -114,7 +114,7 @@ def test_incomplete_pair_refuse_needs_decision(tmp_path, cards_dir):
 
 
 def test_incomplete_pair_complete_case_drops_subject(tmp_path, cards_dir):
-    """V11 (n_dropped = the dropped subject's rows) and V12 (n_used = pairs, status ok)."""
+    """V11 and V12: paired counts are in subjects (n_used = pairs, n_dropped = dropped subjects); blind audit 2026-12-09."""
     resp = run(tmp_path, cards_dir, "drop_row", na_action="complete_case")
     assert resp["status"] == "ok", resp
     assert resp["n_dropped"] == 1
@@ -130,14 +130,34 @@ def test_incomplete_pair_refused_when_na_policy_allows_only_refuse(tmp_path):
     assert resp["allowed_na_actions"] == ["refuse"]
 
 
-def test_missing_outcome_then_pairing_counts_both_rows(tmp_path, cards_dir):
-    """A missing outcome drops its row (na_policy), then its subject's other row (pairing)."""
+def test_missing_outcome_then_pairing_counts_one_subject(tmp_path, cards_dir):
+    """A missing outcome drops its row (na_policy), then its subject's other row (pairing): one subject dropped."""
     ds = {"id": "sleep", "source": "datasets::sleep", "derive": {"extra": "ifelse(ID == '5' & group == '1', NA, extra)"}}
     refused = run(tmp_path, cards_dir, dataset=ds)
     assert refused["status"] == "needs_decision" and refused["reason"] == "missing_values", refused
     resp = run(tmp_path, cards_dir, dataset=ds, na_action="complete_case")
     assert resp["status"] == "ok", resp
-    assert (resp["n_used"], resp["n_dropped"]) == (9, 2)  # 10 subjects - subject 5; its NA row + its other row
+    assert (resp["n_used"], resp["n_dropped"]) == (9, 1)  # 10 subjects - subject 5
+
+
+def test_outcome_missing_at_both_visits_counts_the_subject(tmp_path, cards_dir):
+    """Blind audit: a subject losing both rows to the na_policy is still counted as one dropped subject."""
+    ds = {"id": "sleep", "source": "datasets::sleep", "derive": {"extra": "ifelse(ID == '5', NA, extra)"}}
+    resp = run(tmp_path, cards_dir, dataset=ds, na_action="complete_case")
+    assert resp["status"] == "ok", resp
+    assert (resp["n_used"], resp["n_dropped"]) == (9, 1)
+    assert "5" not in diffs(resp)
+
+
+@pytest.mark.parametrize("ids", ["ID == '3' & group == '2'", "ID == '3'"])
+def test_missing_visit_is_refused_before_level_selection(tmp_path, cards_dir, ids):
+    """Blind audit finding 2: a missing visit (one row, or all of a subject's rows) refuses, even under complete_case."""
+    ds = {"id": "sleep", "source": "datasets::sleep",
+          "derive": {"group": f"factor(ifelse({ids}, NA, as.character(group)), c('1', '2'))"}}
+    for na_action in ("refuse", "complete_case"):
+        resp = run(tmp_path, cards_dir, dataset=ds, na_action=na_action, args={"levels": ["1", "2"]})
+        assert resp["status"] == "refused" and resp["reason"] == "missing_values", resp
+        assert resp["affected_roles"] == ["visit"] and "pairing role(s) visit" in resp["message"]
 
 
 def test_three_visits_need_levels(tmp_path, cards_dir):

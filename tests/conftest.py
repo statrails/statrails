@@ -24,7 +24,7 @@ def statrails_home(tmp_path_factory) -> Path:
 
 @pytest.fixture(scope="session")
 def prepared(statrails_home):
-    """lung and mgus2 prepared once per session from the shipped datasets.yaml."""
+    """Every dataset in the shipped datasets.yaml, prepared once per session."""
     from statrails.worker.datasets import prepare_all
 
     return prepare_all(cache_dir=statrails_home / "cache")

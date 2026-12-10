@@ -163,8 +163,10 @@ pair).
    otherwise it is required. It must name two different levels, earlier
    first (visit level order). The server checks it against the metadata
    levels (`invalid_arguments`).
-2. Only rows at those two visits take part, including in the missing-value
-   handling.
+2. Missing `subject_id` or `visit` values anywhere in the bound data are
+   refused (`missing_values`) whatever the `na_policy`: they are the
+   pairing keys. Then only rows at the two visits take part, including in
+   the missing-value handling.
 3. The `na_policy` runs as usual.
 4. `pair_rows()` gives one row per subject: the `subject_id` column, then the
    outcome at `levels[1]` and at `levels[2]`, in columns named by those
@@ -172,12 +174,14 @@ pair).
 5. A subject without a row at both levels:
    - with `na_action: refuse` → `needs_decision`, `reason: incomplete_pairs`,
      with `incomplete_pairs: {n_subjects, n_rows, n_missing_by_level}`;
-   - with `complete_case` → dropped, and its rows are added to `n_dropped`
-     (allowed only if `na_policy.outcome` includes `complete_case`;
-     otherwise `refused`).
+   - with `complete_case` → dropped (allowed only if `na_policy.outcome`
+     includes `complete_case`; otherwise `refused`).
 
-`n_used` is the number of pairs, and the tool reports `n_model` = pairs. The
-exported script inlines `pair_rows()`.
+Paired counts are in **subjects**: `n_used` is the number of pairs (the tool
+reports `n_model` = pairs), and `n_dropped` is the number of subjects with a
+row at either paired visit that did not end up in a pair, whether the row
+was dropped for a missing outcome or was never there. The exported script
+inlines `pair_rows()`.
 
 ## Dataset metadata v2 (pending Tucker's review)
 

@@ -1,0 +1,230 @@
+id: continuous.mean_difference
+version: 0.1.0
+status: draft
+title: Difference in means between two independent groups (t-test)
+toolkit: continuous
+
+estimand:
+  concept: mean_difference
+  stato: null  # TODO: map
+  summary: >
+    The difference in the mean of a continuous outcome between two
+    independent groups (comparison minus reference), with a confidence
+    interval and a t-test p-value.
+
+method:
+  concept: two_sample_t_test
+  stato: null  # TODO: map
+  name: Two-sample t-test (Welch by default, Student with var_equal)
+  package: stats
+  function: t.test
+
+description: >
+  Compare the average of a continuous measurement between two independent
+  groups, such as age by sex or a lab value between treatment groups.
+  Gives the difference in means with a confidence interval (CI) and
+  p-value (Welch's unequal-variance t-test by default; Student's pooled
+  t-test on request), plus each group's n, mean and SD.
+
+aliases: [t-test, t test, two-sample t-test, independent samples t-test, unpaired t-test, Welch t-test, Welch's t-test, Student t-test, Student's t-test, compare means, difference in means]
+
+when_to_use:
+  - Two independent groups and a continuous outcome whose mean is the quantity of interest
+  - Roughly symmetric data, or groups large enough for the mean to be well estimated
+
+when_not_to_use:
+  - situation: The same subjects measured twice (before/after, two conditions)
+    redirect: continuous.paired_mean_difference
+  - situation: Skewed data or outliers where a location shift (not the mean) is the question
+    redirect: continuous.wilcoxon_rank_sum_hl
+  - situation: Adjusting for baseline or other covariates
+    redirect: continuous.ancova_adjusted_mean_difference
+  - situation: Repeated measurements over visits
+    redirect: continuous.mmrm_visit_difference
+  - situation: More than two groups
+    redirect: null  # one-way ANOVA: wish list
+
+data_roles:
+  required: [outcome, group]
+  optional: []
+  types:
+    outcome: numeric
+
+arguments:
+  - name: reference
+    type: string
+    default: null
+    doc: >
+      The comparator level of group. The estimate is the other level minus
+      this one. Defaults to the first level of the group factor.
+  - name: var_equal
+    type: boolean
+    default: false
+    allowed: [true, false]
+    doc: >
+      false (default) is Welch's t-test (unequal variances, Welch-Satterthwaite
+      df), the R default. true is Student's pooled-variance t-test. SAS PROC
+      TTEST prints both (Satterthwaite and Pooled rows).
+  - name: conf_level
+    type: numeric
+    default: 0.95
+    allowed: "(0, 1)"
+  - name: alternative
+    type: string
+    default: two.sided
+    allowed: [two.sided, less, greater]
+    doc: >
+      Direction of comparison minus reference. A one-sided test gives a
+      one-sided confidence interval: the infinite bound is left out of the
+      output row (as other missing values are).
+
+na_policy:
+  outcome: [refuse, complete_case]
+  group: [refuse, complete_case]
+
+preconditions:
+  - check: n_levels
+    params: {role: group, min: 2, max: 2}
+    on_fail: refuse
+    message: A difference in means compares exactly 2 groups. For more groups, compare pairs explicitly.
+  - check: min_n
+    params: {role: outcome, min: 2, per: group}
+    on_fail: refuse
+    message: Each group needs at least 2 observations to estimate its variance.
+  - check: nonzero_variance
+    params: {role: outcome, per: group}
+    on_fail: warn
+    message: A group has no spread in the outcome (all values equal); the standard error rests on the other group only.
+
+assumptions:
+  - concept: independent_observations
+    checked_by: null
+  - concept: approximately_normal_group_means
+    checked_by: null
+
+call: |
+  s <- two_group_split(data, "{outcome}", "{group}", {reference})
+  stats::t.test(s$x, s$y, alternative = "{alternative}", var.equal = {var_equal}, conf.level = {conf_level})
+
+outputs:
+  - {name: comparison, type: string, doc: '"<level> vs <reference>".'}
+  - {name: estimate, type: numeric, doc: Mean of the comparison group minus mean of the reference group.}
+  - {name: lcl, type: numeric}
+  - {name: ucl, type: numeric}
+  - {name: se, type: numeric, doc: Standard error of the difference.}
+  - {name: t, type: numeric}
+  - {name: df, type: numeric, doc: Welch-Satterthwaite df (Welch) or n1 + n2 - 2 (Student).}
+  - {name: p_value, type: numeric}
+  - {name: method, type: string}
+  - {name: n_comparison, type: integer}
+  - {name: mean_comparison, type: numeric}
+  - {name: sd_comparison, type: numeric}
+  - {name: n_reference, type: integer}
+  - {name: mean_reference, type: numeric}
+  - {name: sd_reference, type: numeric}
+
+interpretation:
+  guide: >
+    Lead with the difference and its CI in the outcome's units, naming the
+    direction, e.g. "Women were on average 2.3 years younger than men
+    (61.1 vs. 63.3; difference -2.3, 95% CI -4.7 to 0.1; Welch t-test
+    p = 0.064)." Report each group's n, mean and SD. Say which t-test was
+    used.
+  pitfalls:
+    - The sign is comparison minus reference; state which group is which.
+    - A non-significant p-value is not evidence of no difference; report the CI.
+    - Welch is the safer default; Student's test can mislead when variances and group sizes differ.
+    - With strong skew in small groups the mean may not summarize the groups well; consider the Wilcoxon rank-sum tool.
+
+follow_ups:
+  - tool: continuous.wilcoxon_rank_sum_hl
+    reason: A rank-based sensitivity check when the data are skewed or have outliers.
+  - tool: continuous.ancova_adjusted_mean_difference
+    reason: Adjust for baseline or prognostic covariates (randomized trials).
+
+golden_tests:
+  - name: lung age, Female vs Male, Welch (textbook formulas)
+    dataset: survival::lung
+    derive: {sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {outcome: age, group: sex}
+    args: {reference: Male}
+    expected:
+      comparison: Female vs Male
+      estimate: -2.2628019323672
+      se: 1.2144863118206
+      df: 194.7154982813846
+      t: -1.8631761513846
+      p_value: 0.0639433611989
+      lcl: -4.6580386099392
+      ucl: 0.1324347452049
+      n_comparison: 90
+      n_reference: 138
+      mean_comparison: 61.0777777777778
+      mean_reference: 63.3405797101449
+      sd_comparison: 8.8473036300952
+      sd_reference: 9.1392283346021
+      n_used: 228
+    tolerance: 1.0e-9
+    source: textbook
+    reference_note: >
+      Welch's t-test by formula (Welch 1947; Satterthwaite 1946): estimate =
+      mean(F) - mean(M), se = sqrt(s1^2/n1 + s2^2/n2), Welch-Satterthwaite df,
+      t = est/se, two-sided p and CI from the t distribution. Computed from
+      group means and variances, not with t.test.
+  - name: lung age, Female vs Male, Welch estimate and SE vs nlme::gls
+    dataset: survival::lung
+    derive: {sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {outcome: age, group: sex}
+    args: {reference: Male}
+    expected: {estimate: -2.26280193237, se: 1.21448606141}
+    tolerance: 1.0e-5
+    source: cross_package
+    cross_check: "nlme::gls(age ~ sex, weights = nlme::varIdent(form = ~ 1 | sex)) (REML), coefficient sexFemale; SE agrees to ~2e-7 relative (gls convergence)"
+  - name: lung age, Female vs Male, Student (textbook + nlme::gls)
+    dataset: survival::lung
+    derive: {sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {outcome: age, group: sex}
+    args: {reference: Male, var_equal: true}
+    expected:
+      estimate: -2.2628019323672
+      se: 1.2228488879057
+      df: 226
+      t: -1.8504346323956
+      p_value: 0.0655560708124
+      lcl: -4.6724455283324
+      ucl: 0.1468416635981
+    tolerance: 1.0e-9
+    source: textbook
+    cross_check: "pooled-variance formula; nlme::gls(age ~ sex) gives estimate -2.26280193237, SE 1.22284888791"
+  - name: lung age, reference Female flips the sign
+    dataset: survival::lung
+    derive: {sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {outcome: age, group: sex}
+    args: {reference: Female}
+    expected: {comparison: Male vs Female, estimate: 2.2628019323672, lcl: -0.1324347452049, ucl: 4.6580386099392}
+    tolerance: 1.0e-9
+    source: self
+  - name: lung age, one-sided greater
+    dataset: survival::lung
+    derive: {sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {outcome: age, group: sex}
+    args: {reference: Male, alternative: greater}
+    expected: {p_value: 0.968028319401, lcl: -4.270003908247}  # ucl = Inf is omitted
+    tolerance: 1.0e-9
+    source: self
+  - name: weight loss has missing values
+    dataset: survival::lung
+    derive: {sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {outcome: wt.loss, group: sex}
+    args: {reference: Male}
+    expected: {status: needs_decision, reason: missing_values, n_missing: {wt.loss: 14}}
+    source: self
+  - name: three groups refused
+    dataset: survival::lung
+    derive: {grp3: "factor(rep(c('a', 'b', 'c'), length.out = length(age)))"}
+    roles: {outcome: age, group: grp3}
+    expected: {status: refused, reason: precondition_failed, check: n_levels}
+    source: self
+
+environment:
+  R: 4.5.1

@@ -1,0 +1,179 @@
+id: continuous.wilcoxon_rank_sum_hl
+version: 0.1.0
+status: draft
+title: Location shift between two independent groups (Wilcoxon rank-sum, Hodges-Lehmann)
+toolkit: continuous
+
+estimand:
+  concept: location_shift_hodges_lehmann
+  stato: null  # TODO: map
+  summary: >
+    The location shift between two independent groups (comparison minus
+    reference), estimated by Hodges-Lehmann (the median of all pairwise
+    differences), with a confidence interval and the Wilcoxon rank-sum
+    (Mann-Whitney) test p-value. Not a difference in means or in medians.
+
+method:
+  concept: wilcoxon_rank_sum_test
+  stato: null  # TODO: map
+  name: Wilcoxon rank-sum (Mann-Whitney U) test with Hodges-Lehmann estimate
+  package: stats
+  function: wilcox.test
+
+description: >
+  Compare a continuous or ordered measurement between two independent groups
+  without assuming normality: a rank-based test that is robust to skew and
+  outliers. Gives the Hodges-Lehmann shift (how much one group's values are
+  shifted relative to the other's) with a confidence interval and the
+  Wilcoxon rank-sum / Mann-Whitney p-value, plus each group's n and median.
+
+aliases: [Wilcoxon rank-sum test, Wilcoxon rank sum, Mann-Whitney, Mann-Whitney U test, Mann Whitney U, Wilcoxon-Mann-Whitney, nonparametric two-sample test, non-parametric test, rank test, Hodges-Lehmann estimate, location shift, compare distributions without normality]
+
+when_to_use:
+  - Two independent groups, a continuous or ordinal outcome, and skewed data or outliers
+  - A nonparametric sensitivity analysis next to a t-test
+
+when_not_to_use:
+  - situation: The difference in means is the quantity of interest
+    redirect: continuous.mean_difference
+  - situation: The same subjects measured twice (before/after, two conditions)
+    redirect: continuous.wilcoxon_signed_rank
+  - situation: Adjusting for covariates
+    redirect: continuous.ancova_adjusted_mean_difference
+  - situation: Repeated measurements over visits
+    redirect: continuous.mmrm_visit_difference
+  - situation: More than two groups
+    redirect: null  # Kruskal-Wallis: wish list
+
+data_roles:
+  required: [outcome, group]
+  optional: []
+  types:
+    outcome: numeric
+
+arguments:
+  - name: reference
+    type: string
+    default: null
+    doc: >
+      The comparator level of group. The shift is the other level minus this
+      one. Defaults to the first level of the group factor.
+  - name: conf_level
+    type: numeric
+    default: 0.95
+    allowed: "(0, 1)"
+  - name: alternative
+    type: string
+    default: two.sided
+    allowed: [two.sided, less, greater]
+    doc: Direction of comparison minus reference.
+
+na_policy:
+  outcome: [refuse, complete_case]
+  group: [refuse, complete_case]
+
+preconditions:
+  - check: n_levels
+    params: {role: group, min: 2, max: 2}
+    on_fail: refuse
+    message: The rank-sum test compares exactly 2 groups.
+  - check: min_n
+    params: {role: outcome, min: 2, per: group}
+    on_fail: refuse
+    message: Each group needs at least 2 observations for a confidence interval.
+
+assumptions:
+  - concept: independent_observations
+    checked_by: null
+  - concept: shift_model_same_shape
+    checked_by: null
+
+call: |
+  s <- two_group_split(data, "{outcome}", "{group}", {reference})
+  stats::wilcox.test(s$x, s$y, alternative = "{alternative}", conf.int = TRUE, conf.level = {conf_level})
+
+outputs:
+  - {name: comparison, type: string, doc: '"<level> vs <reference>".'}
+  - {name: estimate, type: numeric, doc: Hodges-Lehmann shift, comparison minus reference.}
+  - {name: lcl, type: numeric}
+  - {name: ucl, type: numeric}
+  - {name: w, type: numeric, doc: "Wilcoxon W (R's convention: rank sum of the comparison group minus n(n+1)/2, i.e. the Mann-Whitney U of the comparison group)."}
+  - {name: p_value, type: numeric}
+  - {name: exact, type: logical, doc: "true if the exact distribution was used (R does so when both groups have < 50 values and there are no ties); else the normal approximation with continuity correction."}
+  - {name: method, type: string}
+  - {name: n_comparison, type: integer}
+  - {name: median_comparison, type: numeric}
+  - {name: n_reference, type: integer}
+  - {name: median_reference, type: numeric}
+
+interpretation:
+  guide: >
+    Report the shift with its CI and the p-value, e.g. "Women's ages were
+    shifted by -2.0 years relative to men's (Hodges-Lehmann, 95% CI -5.0 to
+    0.0; Wilcoxon rank-sum p = 0.057)." Report each group's median for
+    context. Say whether the p-value is exact or approximate.
+  pitfalls:
+    - The Hodges-Lehmann shift is not the difference in medians and not the difference in means.
+    - The test compares whole distributions; read the shift as a location difference only if the groups have a similar shape.
+    - With ties or 50+ observations per group, the p-value and CI use the normal approximation (R warns when ties prevent an exact result).
+
+follow_ups:
+  - tool: continuous.mean_difference
+    reason: If the mean is the quantity of interest, report the t-test alongside.
+
+golden_tests:
+  - name: anorexia weight change (tie-broken), FT vs Cont, exact (coin + textbook)
+    dataset: MASS::anorexia
+    derive:
+      chg: "Postwt - Prewt + seq_along(Postwt) / 1000"   # row-index offsets break the ties (D5)
+      grp: "factor(Treat, c('Cont', 'FT'))"              # CBT -> NA, dropped by complete_case
+    roles: {outcome: chg, group: grp}
+    args: {reference: Cont}
+    na_action: complete_case
+    expected:
+      comparison: FT vs Cont
+      estimate: 8.052
+      lcl: 2.859
+      ucl: 13.268
+      w: 336
+      p_value: 0.00366669274286
+      exact: true
+      n_used: 43
+      n_dropped: 29
+    tolerance: 1.0e-9
+    source: cross_package
+    cross_check: >
+      coin::wilcox_test(chg ~ grp, distribution = "exact", conf.int = TRUE)
+      with grp levels (FT, Cont): p 0.00366669274286, estimate 8.052, CI
+      (2.859, 13.268). Textbook: the median of the 442 pairwise differences
+      FT - Cont is 8.052, and W = #pairs with FT > Cont = 336.
+  - name: lung age, Female vs Male (ties; normal approximation)
+    dataset: survival::lung
+    derive: {sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {outcome: age, group: sex}
+    args: {reference: Male}
+    expected:
+      comparison: Female vs Male
+      estimate: -2.00000456571
+      lcl: -4.99993043230
+      ucl: 2.66484247915e-05
+      w: 5283.5
+      p_value: 0.0570062814517
+      exact: false
+    tolerance: 1.0e-6
+    source: self
+  - name: weight loss has missing values
+    dataset: survival::lung
+    derive: {sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {outcome: wt.loss, group: sex}
+    expected: {status: needs_decision, reason: missing_values, n_missing: {wt.loss: 14}}
+    source: self
+  - name: three groups refused
+    dataset: survival::lung
+    derive: {grp3: "factor(rep(c('a', 'b', 'c'), length.out = length(age)))"}
+    roles: {outcome: age, group: grp3}
+    expected: {status: refused, reason: precondition_failed, check: n_levels}
+    source: self
+
+environment:
+  R: 4.5.1

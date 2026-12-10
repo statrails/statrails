@@ -63,3 +63,49 @@ datasets:
     column_roles:
       time: etime
       event_type: event_type
+
+  sleep:
+    description: >
+      Student's (1908) sleep data (datasets::sleep). Extra hours of sleep
+      for 10 patients, each given two soporific drugs (paired, long format:
+      one row per patient and drug).
+    source: datasets::sleep
+    labels:  # from ?datasets::sleep
+      extra: Increase in hours of sleep
+      group: Drug given (1 or 2). Each patient took both, so this is the visit (condition) for paired analyses; level order 1 then 2
+      ID: Patient ID
+    column_roles:
+      subject_id: ID
+      visit: group
+
+  anorexia:
+    description: >
+      Anorexia trial (MASS::anorexia). Weight change in 72 young female
+      patients under cognitive behavioural treatment, family treatment or a
+      control treatment; one row per patient with weight before and after.
+    source: MASS::anorexia
+    labels:  # from ?MASS::anorexia
+      Treat: Treatment (Cont = control, CBT = cognitive behavioural treatment, FT = family treatment)
+      Prewt: Weight of patient before study period, in lbs
+      Postwt: Weight of patient after study period, in lbs
+
+  fev:
+    description: >
+      Simulated COPD trial (mmrm::fev_data). FEV1 at 4 visits for 200
+      patients (placebo vs treatment), long format with missing visits;
+      baseline FEV1, race, sex, weight.
+    source: mmrm::fev_data
+    labels:  # from ?mmrm::fev_data
+      USUBJID: Unique subject identifier
+      AVISIT: Visit number (VIS1 to VIS4, in time order)
+      ARMCD: Treatment, TRT or PBO
+      RACE: Race (3 categories)
+      SEX: Sex
+      FEV1_BL: FEV1 at baseline (percent of predicted)
+      FEV1: FEV1 at the visit (percent of predicted); missing for missed visits
+      WEIGHT: Weighting variable
+      VISITN: Integer order of the visit
+      VISITN2: Coordinates of the visit for distance calculation in spatial covariance structures
+    column_roles:
+      subject_id: USUBJID
+      visit: AVISIT

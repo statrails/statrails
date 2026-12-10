@@ -1,0 +1,482 @@
+{
+  "corpus": "all toolkits",
+  "n_cards": 17,
+  "random (filter only)": {
+    "recall@1": 0.3403679653679654,
+    "recall@3": 0.8961038961038961
+  },
+  "bm25 desc": {
+    "n_single": 28,
+    "recall@1": 0.8214285714285714,
+    "recall@3": 0.9642857142857143,
+    "mrr": 0.894047619047619,
+    "ndcg@5": 0.9255592460117119,
+    "set_recall@5": NaN,
+    "confusion_rate": 0.06666666666666667,
+    "n_confusable": 15,
+    "abstention_auc": 0.6488095238095238,
+    "by_tag": {
+      "direct": {
+        "n": 6,
+        "recall@1": 0.6666666666666666,
+        "recall@3": 0.8333333333333334
+      },
+      "technical": {
+        "n": 7,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      },
+      "lay": {
+        "n": 6,
+        "recall@1": 0.8333333333333334,
+        "recall@3": 1.0
+      },
+      "terse": {
+        "n": 4,
+        "recall@1": 0.75,
+        "recall@3": 1.0
+      },
+      "indirect": {
+        "n": 3,
+        "recall@1": 0.6666666666666666,
+        "recall@3": 1.0
+      }
+    },
+    "misses_at_1": [
+      {
+        "id": "c003",
+        "rank": 2,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "continuous.mean_difference",
+          "continuous.wilcoxon_rank_sum_hl"
+        ]
+      },
+      {
+        "id": "c005",
+        "rank": 3,
+        "top": [
+          "survival.rmst_difference",
+          "continuous.ancova_adjusted_mean_difference",
+          "continuous.mean_difference"
+        ]
+      },
+      {
+        "id": "c010",
+        "rank": 5,
+        "top": [
+          "continuous.mean_difference",
+          "survival.cox_hr_adjusted",
+          "survival.cox_hr_unadjusted"
+        ]
+      },
+      {
+        "id": "c017",
+        "rank": 2,
+        "top": [
+          "continuous.paired_mean_difference",
+          "continuous.wilcoxon_signed_rank"
+        ]
+      },
+      {
+        "id": "c018",
+        "rank": 2,
+        "top": [
+          "continuous.paired_mean_difference",
+          "continuous.wilcoxon_signed_rank"
+        ]
+      }
+    ],
+    "confusions": [
+      {
+        "id": "c017",
+        "top": [
+          "continuous.paired_mean_difference",
+          "continuous.wilcoxon_signed_rank"
+        ]
+      }
+    ]
+  },
+  "bm25 title+aliases+desc": {
+    "n_single": 28,
+    "recall@1": 0.8571428571428571,
+    "recall@3": 1.0,
+    "mrr": 0.9226190476190477,
+    "ndcg@5": 0.9556283938347904,
+    "set_recall@5": NaN,
+    "confusion_rate": 0.0,
+    "n_confusable": 15,
+    "abstention_auc": 0.75,
+    "by_tag": {
+      "direct": {
+        "n": 6,
+        "recall@1": 0.6666666666666666,
+        "recall@3": 1.0
+      },
+      "technical": {
+        "n": 7,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      },
+      "lay": {
+        "n": 6,
+        "recall@1": 0.6666666666666666,
+        "recall@3": 1.0
+      },
+      "terse": {
+        "n": 4,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      },
+      "indirect": {
+        "n": 3,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      }
+    },
+    "misses_at_1": [
+      {
+        "id": "c003",
+        "rank": 2,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "continuous.mean_difference",
+          "continuous.wilcoxon_rank_sum_hl"
+        ]
+      },
+      {
+        "id": "c005",
+        "rank": 3,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "survival.rmst_difference",
+          "continuous.mean_difference"
+        ]
+      },
+      {
+        "id": "c010",
+        "rank": 2,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "continuous.wilcoxon_rank_sum_hl",
+          "survival.rmst_difference"
+        ]
+      },
+      {
+        "id": "c015",
+        "rank": 2,
+        "top": [
+          "continuous.wilcoxon_signed_rank",
+          "continuous.paired_mean_difference"
+        ]
+      }
+    ],
+    "confusions": []
+  },
+  "bm25 +estimand+when_to_use": {
+    "n_single": 28,
+    "recall@1": 0.8928571428571429,
+    "recall@3": 1.0,
+    "mrr": 0.9404761904761906,
+    "ndcg@5": 0.9688094740643811,
+    "set_recall@5": NaN,
+    "confusion_rate": 0.0,
+    "n_confusable": 15,
+    "abstention_auc": 0.75,
+    "by_tag": {
+      "direct": {
+        "n": 6,
+        "recall@1": 0.8333333333333334,
+        "recall@3": 1.0
+      },
+      "technical": {
+        "n": 7,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      },
+      "lay": {
+        "n": 6,
+        "recall@1": 0.6666666666666666,
+        "recall@3": 1.0
+      },
+      "terse": {
+        "n": 4,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      },
+      "indirect": {
+        "n": 3,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      }
+    },
+    "misses_at_1": [
+      {
+        "id": "c003",
+        "rank": 2,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "continuous.mean_difference",
+          "continuous.wilcoxon_rank_sum_hl"
+        ]
+      },
+      {
+        "id": "c005",
+        "rank": 3,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "survival.rmst_difference",
+          "continuous.mean_difference"
+        ]
+      },
+      {
+        "id": "c015",
+        "rank": 2,
+        "top": [
+          "continuous.wilcoxon_signed_rank",
+          "continuous.paired_mean_difference"
+        ]
+      }
+    ],
+    "confusions": []
+  },
+  "bm25 +when_not_to_use": {
+    "n_single": 28,
+    "recall@1": 0.8214285714285714,
+    "recall@3": 1.0,
+    "mrr": 0.8988095238095238,
+    "ndcg@5": 0.9377712509776475,
+    "set_recall@5": NaN,
+    "confusion_rate": 0.0,
+    "n_confusable": 15,
+    "abstention_auc": 0.7619047619047619,
+    "by_tag": {
+      "direct": {
+        "n": 6,
+        "recall@1": 0.8333333333333334,
+        "recall@3": 1.0
+      },
+      "technical": {
+        "n": 7,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      },
+      "lay": {
+        "n": 6,
+        "recall@1": 0.3333333333333333,
+        "recall@3": 1.0
+      },
+      "terse": {
+        "n": 4,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      },
+      "indirect": {
+        "n": 3,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      }
+    },
+    "misses_at_1": [
+      {
+        "id": "c003",
+        "rank": 2,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "continuous.mean_difference",
+          "continuous.wilcoxon_rank_sum_hl"
+        ]
+      },
+      {
+        "id": "c005",
+        "rank": 3,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "survival.rmst_difference",
+          "continuous.mean_difference"
+        ]
+      },
+      {
+        "id": "c015",
+        "rank": 2,
+        "top": [
+          "continuous.wilcoxon_signed_rank",
+          "continuous.paired_mean_difference"
+        ]
+      },
+      {
+        "id": "c026",
+        "rank": 3,
+        "top": [
+          "continuous.paired_mean_difference",
+          "continuous.wilcoxon_signed_rank",
+          "continuous.mmrm_visit_difference"
+        ]
+      },
+      {
+        "id": "c028",
+        "rank": 2,
+        "top": [
+          "continuous.paired_mean_difference",
+          "continuous.mmrm_visit_difference",
+          "continuous.wilcoxon_signed_rank"
+        ]
+      }
+    ],
+    "confusions": []
+  },
+  "bm25 +estimand+when_to_use, no filter": {
+    "n_single": 28,
+    "recall@1": 0.8214285714285714,
+    "recall@3": 0.9642857142857143,
+    "mrr": 0.8920068027210883,
+    "ndcg@5": 0.9131267194291487,
+    "set_recall@5": NaN,
+    "confusion_rate": 0.0,
+    "n_confusable": 15,
+    "abstention_auc": 0.8095238095238095,
+    "by_tag": {
+      "direct": {
+        "n": 6,
+        "recall@1": 0.8333333333333334,
+        "recall@3": 0.8333333333333334
+      },
+      "technical": {
+        "n": 7,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      },
+      "lay": {
+        "n": 6,
+        "recall@1": 0.5,
+        "recall@3": 1.0
+      },
+      "terse": {
+        "n": 4,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      },
+      "indirect": {
+        "n": 3,
+        "recall@1": 0.6666666666666666,
+        "recall@3": 1.0
+      }
+    },
+    "misses_at_1": [
+      {
+        "id": "c003",
+        "rank": 7,
+        "top": [
+          "continuous.paired_mean_difference",
+          "survival.logrank",
+          "continuous.ancova_adjusted_mean_difference"
+        ]
+      },
+      {
+        "id": "c005",
+        "rank": 3,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "survival.rmst_difference",
+          "continuous.mean_difference"
+        ]
+      },
+      {
+        "id": "c008",
+        "rank": 2,
+        "top": [
+          "continuous.wilcoxon_signed_rank",
+          "continuous.wilcoxon_rank_sum_hl",
+          "continuous.paired_mean_difference"
+        ]
+      },
+      {
+        "id": "c013",
+        "rank": 2,
+        "top": [
+          "survival.rmst",
+          "continuous.paired_mean_difference",
+          "survival.fine_gray_unadjusted"
+        ]
+      },
+      {
+        "id": "c015",
+        "rank": 2,
+        "top": [
+          "continuous.wilcoxon_signed_rank",
+          "continuous.paired_mean_difference",
+          "continuous.mmrm_visit_difference"
+        ]
+      }
+    ],
+    "confusions": []
+  },
+  "continuous cards only: bm25 title+aliases+desc": {
+    "n_single": 28,
+    "recall@1": 0.8928571428571429,
+    "recall@3": 1.0,
+    "mrr": 0.9404761904761906,
+    "ndcg@5": 0.9703454220176511,
+    "set_recall@5": NaN,
+    "confusion_rate": 0.0,
+    "n_confusable": 15,
+    "abstention_auc": 0.7738095238095238,
+    "by_tag": {
+      "direct": {
+        "n": 6,
+        "recall@1": 0.6666666666666666,
+        "recall@3": 1.0
+      },
+      "technical": {
+        "n": 7,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      },
+      "lay": {
+        "n": 6,
+        "recall@1": 0.8333333333333334,
+        "recall@3": 1.0
+      },
+      "terse": {
+        "n": 4,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      },
+      "indirect": {
+        "n": 3,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      }
+    },
+    "misses_at_1": [
+      {
+        "id": "c003",
+        "rank": 2,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "continuous.mean_difference",
+          "continuous.wilcoxon_rank_sum_hl"
+        ]
+      },
+      {
+        "id": "c010",
+        "rank": 3,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "continuous.mean_difference",
+          "continuous.wilcoxon_rank_sum_hl"
+        ]
+      },
+      {
+        "id": "c015",
+        "rank": 2,
+        "top": [
+          "continuous.wilcoxon_signed_rank",
+          "continuous.paired_mean_difference"
+        ]
+      }
+    ],
+    "confusions": []
+  },
+  "cross_toolkit_top1": []
+}

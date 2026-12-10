@@ -106,7 +106,7 @@ def test_websocket_round_trip(prepared):
     asyncio.run(scenario())
     hello = seen["hello"]
     assert hello["type"] == "hello" and hello["token"] == "tok"
-    assert {d["id"] for d in hello["datasets"]} == {"lung", "mgus2"}
+    assert {d["id"] for d in hello["datasets"]} == set(load_config())
     assert hello["cards"]["survival.km_median"] == "0.1.0"
     assert seen["result"]["response"]["status"] == "ok"
     # Protocol 2: the hello carries each runtime's description.
