@@ -235,3 +235,22 @@ def test_review_list_only_for_drafts(tmp_path):
     assert profile(p)["review"][-1] == "then: statrails data confirm d"
     p.metadata["status"] = "confirmed"
     assert profile(p)["review"] == []
+
+
+def test_sentinel_in_an_integer_column(tmp_path):
+    df = pl.DataFrame({"age": [999, -99] + list(range(30, 48))})
+    (f,) = of_kind(profile(prepare(tmp_path, df)), "sentinel")
+    assert f["suggestion"] == "- na_values: {age: [-99, 999]}"
+    assert prepare(tmp_path, df, apply({}, f["suggestion"])).metadata["columns"][0]["n_missing"] == 2
+
+
+def test_filter_suggestion_skips_unused_levels(tmp_path):
+    df = pl.concat([trial(12).with_columns(PARAMCD=pl.lit(code)) for code in ("OS", "PFS")])
+    entry = {"steps": [{"levels": {"PARAMCD": ["EFS", "OS", "PFS"]}}]}
+    (f,) = of_kind(profile(prepare(tmp_path, df, entry)), "duplicate_subject")
+    assert "PARAMCD = 'OS'" in f["suggestion"] and "EFS" not in f["message"]
+
+
+def test_empty_dataset_has_no_findings(tmp_path):
+    out = profile(prepare(tmp_path, trial().head(0)))
+    assert out["status"] == "ok" and out["n_rows"] == 0 and out["findings"] == []

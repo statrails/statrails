@@ -310,7 +310,9 @@ def _duplicate_findings(df: pl.DataFrame, types: dict[str, str], levels: dict[st
         return [_finding("duplicate_subject", [sid], f"{sid} repeats, and no single column tells a subject's rows "
                          "apart. A subject_id role needs one row per subject, or per subject and visit.")]
     name = next((c for c in splitters if re.search(SPLIT_NAME, c, re.IGNORECASE)), splitters[0])
-    values = levels.get(name) or df.get_column(name).drop_nulls().unique().sort().to_list()
+    values = df.get_column(name).drop_nulls().unique().sort().to_list()
+    if name in levels:  # level order, without unused levels (a filter on one would keep no rows)
+        values = [v for v in levels[name] if v in set(values)]
     listed = ", ".join(str(_plain(v)) for v in values)
     if re.search(r"visit|^week$", name, re.IGNORECASE):
         order = "" if types[name] == "factor" else (
@@ -339,7 +341,7 @@ def _column_findings(name: str, ctype: str, s: pl.Series, role: str | None, subj
     found: list = []
     if ctype in ("numeric", "integer") and not hidden:
         found = [v for v in NUMBER_SENTINELS if (values == v).any()]
-        n = int(values.is_in([float(v) for v in found]).sum()) if found else 0
+        n = int(values.cast(pl.Float64).is_in([float(v) for v in found]).sum()) if found else 0
     elif ctype in ("character", "factor") and not hidden:
         text = values.cast(pl.String).str.strip_chars()
         hit = text.is_in(list(TEXT_SENTINELS))
@@ -419,6 +421,8 @@ def _role_finding(df: pl.DataFrame, types: dict[str, str]) -> dict | None:
 
 def findings(df: pl.DataFrame, metadata: dict, contract: dict, derive_checks: list[dict]) -> list[dict]:
     """Everything worth a person's attention, dataset-wide checks first."""
+    if not df.height:  # n_rows says it all; every column would be "all missing"
+        return []
     cols = {c["name"]: c for c in metadata["columns"]}
     types = {n: c["type"] for n, c in cols.items()}
     levels = {c["name"]: c.get("levels") for c in contract["columns"] if c["type"] == "factor"}
