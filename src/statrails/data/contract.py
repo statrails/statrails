@@ -281,7 +281,8 @@ def write_prepared(df: pl.DataFrame, columns: list[dict], out_dir: Path) -> dict
     out_dir.mkdir(parents=True, exist_ok=True)
     contract = build_contract(df, columns)
     df.write_parquet(out_dir / "data.parquet")
-    (out_dir / "contract.json").write_text(json.dumps(contract, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    (out_dir / "contract.json").write_text(json.dumps(contract, indent=2, ensure_ascii=False) + "\n", encoding="utf-8",
+                                            newline="\n")
     return contract
 
 
