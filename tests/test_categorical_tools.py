@@ -1,4 +1,4 @@
-"""Categorical toolkit M2-M4 tools: behaviour the golden tests cannot express.
+"""Categorical toolkit M2-M5 tools: behaviour the golden tests cannot express.
 
 The golden tests (runtime/R/tests/run_golden.R) carry the published,
 textbook and cross-package values; test_export_scripts.py checks that each
@@ -19,7 +19,8 @@ from conftest import run_r
 M2 = ["proportion_ci", "risk_difference", "risk_ratio", "odds_ratio", "association_test", "trend_test",
       "paired_proportions", "logistic_or_adjusted", "marginal_risk_difference", "marginal_risk_ratio",
       "rate_ci", "poisson_rate_ratio_unadjusted", "poisson_rate_ratio_adjusted", "negbin_rate_ratio_unadjusted",
-      "negbin_rate_ratio_adjusted"]
+      "negbin_rate_ratio_adjusted", "proportional_odds_or_unadjusted", "proportional_odds_or_adjusted"]
+ORDINAL = [t for t in M2 if t.startswith("proportional_odds")]
 COUNT = [t for t in M2 if "rate" in t and "risk" not in t]
 
 DRIVER = r"""
@@ -66,12 +67,24 @@ SEPARATED = ("data.frame(y = c(rep(0:1, 20), rep(0, 20)), x = factor(rep(c('a', 
              "z = c(seq_len(40) %% 7, seq_len(20) %% 5))")
 ADJ = {"outcome": "low", "exposure": "smoke", "covariate": ["age", "lwt", "race"]}
 
+WINE = "ordinal::wine"
+# Non-proportional odds: group A sits in the middle category, group B at both ends.
+NONPO = ("data.frame(y = factor(c(rep('mid', 100), rep(c('low', 'high'), 50)), c('low', 'mid', 'high')), "
+         "g = factor(rep(c('A', 'B'), each = 100)))")
 QUINE = "MASS::quine"
 INSURANCE = "MASS::Insurance"
 INS_ADJ = {"outcome": "Claims", "exposure": "District", "covariate": ["Group", "Age"], "person_time": "Holders"}
 
 RD = {"outcome": "resp", "group": "arm"}
 CASES = [
+    {"name": "po_no_cov", "data": WINE,
+     "req": req("proportional_odds_or_adjusted", {"outcome": "rating", "exposure": "temp"})},
+    {"name": "po_wine", "data": WINE,
+     "req": req("proportional_odds_or_adjusted", {"outcome": "rating", "exposure": "temp", "covariate": "contact"})},
+    {"name": "po_ref", "data": WINE,
+     "req": req("proportional_odds_or_adjusted", {"outcome": "rating", "exposure": "temp", "covariate": "contact"},
+                {"reference": "warm"})},
+    {"name": "po_nonpo", "data": NONPO, "req": req("proportional_odds_or_unadjusted", {"outcome": "y", "exposure": "g"})},
     {"name": "pois_quine", "data": QUINE, "req": req("poisson_rate_ratio_unadjusted", {"outcome": "Days", "exposure": "Eth"})},
     {"name": "nb_quine", "data": QUINE, "req": req("negbin_rate_ratio_unadjusted", {"outcome": "Days", "exposure": "Eth"})},
     {"name": "pois_ins", "data": INSURANCE, "req": req("poisson_rate_ratio_adjusted", INS_ADJ)},
@@ -160,7 +173,7 @@ def test_card_types_its_outcome_and_has_an_independent_golden(cards, tool):
     assert sources & {"published", "textbook", "cross_package", "sas"}, sources
 
 
-@pytest.mark.parametrize("tool", [t for t in M2 if t != "association_test" and t not in COUNT])
+@pytest.mark.parametrize("tool", [t for t in M2 if t != "association_test" and t not in COUNT + ORDINAL])
 def test_binary_cards_take_outcome_level(cards, tool):
     card = cards[f"categorical.{tool}"]
     assert card["data_roles"]["types"]["outcome"] == "binary"
@@ -419,3 +432,53 @@ def test_unadjusted_rate_ratio_rejects_strata_on_the_server(cards):
         validate_run(card, COUNT_META, {"outcome": "n", "exposure": "arm", "strata": "site"}, None, "refuse")
     assert e.value.reason == "invalid_roles"
     assert validate_run(card, COUNT_META, {"outcome": "n", "exposure": "arm", "person_time": "pt"}, None, "refuse")
+
+
+# ---------------------------------------------------------------- ordinal
+
+def test_card_ordinal_outcomes(cards):
+    for t in ORDINAL:
+        assert cards[f"categorical.{t}"]["data_roles"]["types"]["outcome"] == "ordinal"
+
+
+def test_adjusted_proportional_odds_requires_a_covariate(r_results):
+    resp = r_results["po_no_cov"]
+    assert resp["status"] == "error" and resp["reason"] == "invalid_roles", resp
+
+
+def test_proportional_odds_rows_and_trace(r_results):
+    resp = r_results["po_wine"]
+    assert resp["status"] == "ok", resp
+    assert resp["implementation"]["calls"] == ["ordinal::clm"]
+    rows = {r["term"]: r for r in resp["outputs"]}
+    assert [r["kind"] for r in resp["outputs"]] == ["threshold"] * 4 + ["exposure", "covariate"]
+    t = rows["tempwarm"]
+    assert t["or"] > 1 and t["lcl"] < t["or"] < t["ucl"] and t["po_p"] > 0.05
+    assert rows["1|2"]["or"] is None and rows["1|2"]["n_levels"] == 5
+    assert not any("Proportional odds" in w for w in resp["warnings"])
+
+
+def test_reference_inverts_the_cumulative_or(r_results):
+    a = next(r for r in r_results["po_wine"]["outputs"] if r["is_exposure"])
+    b = next(r for r in r_results["po_ref"]["outputs"] if r["is_exposure"])
+    assert b["term"] == "tempcold" and b["coef"] == pytest.approx(-a["coef"], rel=1e-5)
+
+
+def test_non_proportional_odds_warns(r_results):
+    resp = r_results["po_nonpo"]
+    assert resp["status"] == "ok", resp
+    gB = next(r for r in resp["outputs"] if r["term"] == "gB")
+    assert gB["po_p"] < 0.001
+    assert any("Proportional odds may not hold for g" in w for w in resp["warnings"]), resp["warnings"]
+
+
+def test_ordinal_outcome_rejects_two_levels_on_the_server(cards):
+    meta = {"id": "o", "columns": [
+        {"name": "y2", "type": "factor", "n_levels": 2, "levels": ["no", "yes"]},
+        {"name": "y3", "type": "factor", "n_levels": 3, "levels": ["low", "mid", "high"]},
+        {"name": "arm", "type": "factor", "n_levels": 2, "levels": ["A", "B"]}]}
+    card = cards["categorical.proportional_odds_or_unadjusted"]
+    with pytest.raises(ValidationError) as e:
+        validate_run(card, meta, {"outcome": "y2", "exposure": "arm"}, None, "refuse")
+    assert e.value.reason == "invalid_roles"
+    assert validate_run(card, meta, {"outcome": "y3", "exposure": "arm"}, None, "refuse")

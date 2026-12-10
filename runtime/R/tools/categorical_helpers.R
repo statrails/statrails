@@ -201,3 +201,70 @@ count_model_script <- function(family) {
     cat_script("count_model_core", c("%||%", "cat_term_is"), relevel = "exposure")(ctx)
   }
 }
+
+# ---------------------------------------------------------------------------
+# Proportional-odds (cumulative logit) model shared by the ordinal tools
+# (plain R: inlined into scripts). ordinal::clm parametrizes
+#   logit P(Y <= j) = theta_j - x'beta,
+# so exp(beta) is the odds ratio for a HIGHER outcome category. Rows: one per
+# threshold, then one per term. The proportional-odds assumption is checked
+# per variable by the likelihood-ratio test of ordinal::nominal_test (against
+# a partial-proportional-odds model); a p-value below 0.05 raises an R warning,
+# which the run reports.
+po_core <- function(data, roles, args) {
+  vars <- c(roles$exposure, roles$covariate)
+  f <- stats::as.formula(paste0("`", roles$outcome, "` ~ ", paste0("`", vars, "`", collapse = " + ")), env = globalenv())
+  fit <- ordinal::clm(f, data = data, link = "logit")
+  X <- stats::model.matrix(stats::as.formula(paste("~", paste0("`", vars, "`", collapse = " + "))), data)
+  beta <- fit$beta
+  th <- fit$alpha
+  se <- sqrt(diag(stats::vcov(fit)))
+  ci <- if (args$ci == "profile") {
+    suppressMessages(stats::confint(fit, level = args$conf_level, type = "profile"))
+  } else {
+    stats::confint(fit, level = args$conf_level, type = "Wald")[names(beta), , drop = FALSE]
+  }
+  # ordinal::nominal_test(fit) refits through update() in the caller's
+  # frame and returns NAs inside a function, so the same likelihood-ratio
+  # test is computed directly: the variable's effect is made threshold-
+  # specific (clm's `nominal` argument) and compared with the PO fit.
+  po <- function(v) {
+    alt <- tryCatch(ordinal::clm(f, nominal = stats::as.formula(paste0("~ `", v, "`"), env = globalenv()),
+                                 data = data, link = "logit"), error = function(e) NULL)
+    if (is.null(alt)) return(c(NA_real_, NA_real_, NA_real_))
+    lrt <- 2 * (as.numeric(alt$logLik) - as.numeric(fit$logLik))
+    df <- alt$edf - fit$edf
+    c(lrt, df, stats::pchisq(lrt, df, lower.tail = FALSE))
+  }
+  term_var <- vapply(names(beta), function(t) {
+    assign_idx <- attr(X, "assign")[-1][match(t, colnames(X)[-1])]
+    vars[assign_idx]
+  }, character(1))
+  pos <- t(vapply(term_var, po, numeric(3)))
+  bad <- unique(term_var[!is.na(pos[, 3]) & pos[, 3] < 0.05])
+  if (length(bad)) {
+    warning(sprintf("Proportional odds may not hold for %s (nominal_test likelihood-ratio p < 0.05); the common OR averages over thresholds that differ.",
+                    paste(bad, collapse = ", ")), call. = FALSE)
+  }
+  n <- nrow(data)
+  thr <- data.frame(term = names(th), kind = "threshold", is_exposure = FALSE, or = NA_real_,
+                    lcl = NA_real_, ucl = NA_real_, coef = unname(th), se = unname(se[names(th)]),
+                    p_value = NA_real_, po_lrt = NA_real_, po_df = NA_real_, po_p = NA_real_, stringsAsFactors = FALSE)
+  trm <- data.frame(term = names(beta), kind = ifelse(term_var == roles$exposure, "exposure", "covariate"),
+                    is_exposure = term_var == roles$exposure, or = exp(unname(beta)),
+                    lcl = exp(unname(ci[names(beta), 1])), ucl = exp(unname(ci[names(beta), 2])),
+                    coef = unname(beta), se = unname(se[names(beta)]),
+                    p_value = 2 * stats::pnorm(-abs(unname(beta / se[names(beta)]))),
+                    po_lrt = unname(pos[, 1]), po_df = unname(pos[, 2]), po_p = unname(pos[, 3]), stringsAsFactors = FALSE)
+  out <- rbind(thr, trm)
+  out$n_total <- n
+  out$n_levels <- nlevels(droplevels(factor(data[[roles$outcome]])))
+  out$ci <- args$ci
+  rownames(out) <- NULL
+  out
+}
+
+run_po <- function(data, roles, args) {
+  data <- relevel_reference(data, roles$exposure, args$reference)
+  list(outputs = po_core(data, roles, args), n_model = nrow(data))
+}
