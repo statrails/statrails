@@ -7,6 +7,7 @@ name = "statrails"
 version = "0.2.0"
 description = "Validated statistical tools served to AI agents over MCP, with data kept on a local worker."
 requires-python = ">=3.11"
+license = {text = "Apache-2.0"}
 dependencies = [
     "mcp>=2.3,<3",  # uses mcp.server.mcpserver.MCPServer (2.x API)
     "starlette",

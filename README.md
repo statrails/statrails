@@ -209,6 +209,6 @@ To run the tests:
 pixi run Rscript runtime/R/tests/run_golden.R     # golden tests only
 ```
 
-## Open questions
+## License
 
-- License
+Apache License 2.0. See [LICENSE](LICENSE).
