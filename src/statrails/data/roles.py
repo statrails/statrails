@@ -17,7 +17,7 @@ import polars as pl
 from statrails.roletypes import COLUMN_ROLES
 
 
-class RoleError(ValueError):
+class RoleError(RuntimeError):
     pass
 
 

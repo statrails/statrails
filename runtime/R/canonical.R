@@ -2,7 +2,10 @@
 #   column_type()       the contract type of an R column
 #   read_contract()     the R loader: data.parquet + contract.json -> data frame
 #   dataset_hash_v2()   hash v2 of a data frame as read_contract() returns it
-#   dataset_hash()      the v1 hash (kept until exported scripts move to v2)
+#
+# The v1 hash (sha256:, values at 17 significant digits) is gone: Windows R
+# misrounds some doubles at %.17g, so it could differ between platforms.
+# Scripts exported before v2 inline their own copy of it.
 #
 # Exported scripts inline these functions, so they use base R, jsonlite,
 # arrow and digest only.
@@ -117,30 +120,4 @@ canonical_text_v2 <- function(data) {
 
 dataset_hash_v2 <- function(data) {
   paste0("sha256v2:", digest::digest(enc2utf8(canonical_text_v2(data)), algo = "sha256", serialize = FALSE))
-}
-
-# ---------------------------------------------------------------- hash v1
-
-# v1 (prepare_dataset.R): values at 17 significant digits. Windows R misrounds
-# some doubles at %.17g, so v1 can differ between platforms; superseded by v2.
-canonical_text <- function(data) {
-  cols <- lapply(names(data), function(name) {
-    x <- data[[name]]
-    type <- column_type(x)
-    header <- paste(name, type, if (is.factor(x)) paste(levels(x), collapse = "|") else "", sep = "\t")
-    vals <- if (is.factor(x) || is.character(x)) {
-      as.character(x)
-    } else if (is.numeric(x) && !is.integer(x)) {
-      sprintf("%.17g", x)
-    } else {
-      as.character(x)
-    }
-    vals[is.na(x)] <- "NA"
-    paste(c(header, vals), collapse = "\n")
-  })
-  paste(c(sprintf("rows\t%d", nrow(data)), unlist(cols)), collapse = "\n")
-}
-
-dataset_hash <- function(data) {
-  paste0("sha256:", digest::digest(canonical_text(data), algo = "sha256", serialize = FALSE))
 }

@@ -46,12 +46,6 @@ def _fail(spec: DatasetSpec, msg: str) -> SourceError:
 # ------------------------------------------------------------------ files
 
 
-def _csv_null_values(na_values) -> list[str] | None:
-    if isinstance(na_values, list):
-        return [str(v) for v in na_values]
-    return None
-
-
 def read_parquet_levels(path: Path) -> SourceData:
     """A parquet file with the level lists it stores: Enum categories, else a
     dictionary column's arrow dictionary when all chunks share it."""
@@ -90,38 +84,38 @@ def read_parquet_levels(path: Path) -> SourceData:
     return out
 
 
-def _read_stat(spec: DatasetSpec, path: Path) -> SourceData:
+def read_data_file(path, fmt: str, na_values=None) -> tuple[pl.DataFrame, dict]:
+    """Read a data file into polars: (frame, column labels). The exported
+    prep.py inlines this function, so it uses polars and pyreadstat only."""
+    if fmt == "csv":
+        null_values = [str(v) for v in na_values] if isinstance(na_values, list) else None
+        return pl.read_csv(path, infer_schema_length=None, null_values=null_values), {}
+    if fmt == "parquet":
+        return pl.read_parquet(path), {}
+    if fmt == "excel":
+        return pl.read_excel(path), {}
     import pyreadstat
 
     reader = {"sas7bdat": pyreadstat.read_sas7bdat, "xpt": pyreadstat.read_xport,
-              "sav": pyreadstat.read_sav, "dta": pyreadstat.read_dta}[spec.file_format]
-    try:
-        df, meta = reader(str(path), output_format="polars")
-    except Exception as e:
-        raise _fail(spec, f"cannot read {path.name}: {e}") from e
+              "sav": pyreadstat.read_sav, "dta": pyreadstat.read_dta}[fmt]
+    df, meta = reader(str(path), output_format="polars")
     # Native missing values arrive as NaN: the contract's missing value is null.
     df = df.with_columns(pl.col(pl.Float32, pl.Float64).fill_nan(None))
     labels = {k: v for k, v in (meta.column_names_to_labels or {}).items() if isinstance(v, str) and v.strip()}
-    return SourceData(df=df, labels=labels)
+    return df, labels
 
 
 def read_file(spec: DatasetSpec) -> SourceData:
     path = spec.source_path
     if not path.is_file():
         raise _fail(spec, f"source file not found: {spec.source}")
-    fmt = spec.file_format
     try:
-        if fmt == "csv":
-            return SourceData(df=pl.read_csv(path, infer_schema_length=None, null_values=_csv_null_values(spec.na_values)))
-        if fmt == "parquet":
+        if spec.file_format == "parquet":
             return read_parquet_levels(path)
-        if fmt == "excel":
-            return SourceData(df=pl.read_excel(path))
-    except SourceError:
-        raise
+        df, labels = read_data_file(path, spec.file_format, spec.na_values)
     except Exception as e:
         raise _fail(spec, f"cannot read {path.name}: {e}") from e
-    return _read_stat(spec, path)
+    return SourceData(df=df, labels=labels)
 
 
 # ------------------------------------------------------------------ R and scripts

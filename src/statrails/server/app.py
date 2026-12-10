@@ -103,7 +103,8 @@ Flow:
 4. export_run(run_id): when the user asks how a result was computed or wants to
    rerun it, pass the run_id from run_tool. It returns the run's audit card (tool and
    card version, dataset hash, package functions called, environment) and, for ok
-   runs, a standalone R script that recomputes the result from the source data.
+   runs, two scripts: prep.py rebuilds the prepared data from the source, and a
+   standalone R script recomputes the result from that data.
 
 Results:
 - status "ok": report the outputs following interpretation.guide and pitfalls;
@@ -310,8 +311,9 @@ class StatRailsServer:
 
         @mcp.tool()
         async def export_run(run_id: str, include_script: bool = True) -> dict:
-            """Get the audit card of an earlier run_tool call and, for ok runs, a standalone R
-            script that recomputes its result from the source data (no StatRails needed). Use it
+            """Get the audit card of an earlier run_tool call and, for ok runs, prep.py (rebuilds
+            the prepared data from the source) and a standalone R script that recomputes the result
+            from that data (no StatRails needed). Use it
             when the user asks how a result was computed or wants to rerun it. `run_id` is the
             run_id returned by run_tool."""
             return self.export_run(run_id, include_script, owner=self._caller())
@@ -353,11 +355,16 @@ class StatRailsServer:
             out["paths"] = run["paths"]  # server-absolute paths only make sense locally
         if include_script:
             out["script"] = run["script"]
+            out["prep_script"] = run.get("prep_script")
             if run["script"] is None:
                 out["script_note"] = "Only runs with status ok have an exported script."
             else:
-                out["script_usage"] = ("Save as script.R and run it from the StatRails repo root with "
-                                       "`pixi run Rscript script.R`; it needs only the pinned R packages.")
+                out["script_usage"] = (
+                    "Two parts. Save prep_script as prep.py and script as script.R in one directory. "
+                    "`python prep.py [SOURCE]` rebuilds data.parquet and contract.json from the source "
+                    "(needs polars); without Python, copy them from the worker with "
+                    "`statrails data export <dataset> <dir>`. Then `pixi run Rscript script.R` from that "
+                    "directory recomputes the result; it needs only the pinned R packages.")
         self._log({**event, "status": "ok", "has_script": run["script"] is not None}, owner)
         return out
 
@@ -577,7 +584,8 @@ class StatRailsServer:
             response=r, timings=event["timings"], owner=owner, retention=self._retention(owner),
         )
         script = r.get("script") if r.get("status") == "ok" else None
-        event["run_files"] = self.runs.write(audit, script)
+        prep_script = r.get("prep_script") if script is not None else None
+        event["run_files"] = self.runs.write(audit, script, prep_script)
         event.update({k: r.get(k) for k in ("versions", "outputs", "warnings", "n_used", "n_dropped", "checks")})
 
         response = {k: r.get(k) for k in ("status", "reason", "message") if r.get(k) is not None}

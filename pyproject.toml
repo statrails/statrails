@@ -32,7 +32,7 @@ statrails = "statrails.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-"statrails.worker" = ["datasets.yaml"]
+"statrails.worker" = ["datasets.yaml", "datasets.confirmations.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "evals/retrieval"]

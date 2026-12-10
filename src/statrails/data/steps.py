@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 import polars as pl
 
 
-class StepError(ValueError):
+class StepError(RuntimeError):
     pass
 
 
@@ -94,7 +94,12 @@ def _pivot_longer(df: pl.DataFrame, arg: dict, where: str) -> pl.DataFrame:
         if new in index:
             raise StepError(f"{where}: '{new}' already names a column that is kept")
     dtypes = {df.schema[c] for c in on}
-    if len(dtypes) > 1:
+    if len(dtypes) > 1 and all(t.is_numeric() for t in dtypes):
+        # Mixed numbers (e.g. one CSV column read as integers, another as
+        # decimals) share one type: Float64 if any is a decimal, else Int64.
+        common = pl.Float64 if any(t.is_float() for t in dtypes) else pl.Int64
+        df = df.with_columns(pl.col(on).cast(common))
+    elif len(dtypes) > 1:
         raise StepError(f"{where}: the columns to pivot have different types ({', '.join(sorted(map(str, dtypes)))}); "
                         "make them the same with a derive step first")
     row, order = "__statrails_row", "__statrails_col"

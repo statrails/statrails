@@ -1,10 +1,12 @@
 # Exported (L2) scripts: a standalone R script per ok run that recomputes the
-# result from the source data with the pinned packages only. It never sources
-# StatRails code and needs no repository files.
+# result from the prepared data (data.parquet + contract.json beside it, made
+# by the exported prep.py or copied with `statrails data export`) with the
+# pinned packages only. It never sources StatRails code and needs no
+# repository files.
 #
 # render_script(entry, ctx) builds the shared parts, in this order:
-#   header -> collation (backup) -> library() -> version guard -> source data
-#   and derive steps -> inlined canonical_text() + hash check -> inlined
+#   header -> collation (backup) -> library() -> version guard -> inlined
+#   read_contract() + dataset_hash_v2() -> data and hash check -> inlined
 #   coerce_columns() -> bound columns with explicit factor levels -> (paired
 #   cards) the two paired visits -> missing values, droplevels -> (paired
 #   cards) inlined pair_rows() -> preconditions (as comments) -> the tool's own lines
@@ -71,16 +73,12 @@ render_script <- function(entry, ctx) {
   tool <- entry$script(ctx)
   # Packages of the calls that applied to the run (all declared calls if not given).
   calls <- ctx$calls %||% entry$calls
-  pkgs <- unique(c("survival", vapply(calls, function(call) split_call(call)$pkg, character(1)), "digest"))
+  pkgs <- unique(c("survival", vapply(calls, function(call) split_call(call)$pkg, character(1)),
+                   "arrow", "jsonlite", "digest"))
   pins <- c(R = paste(R.version$major, R.version$minor, sep = "."),
             vapply(pkgs, function(p) as.character(utils::packageVersion(p)), character(1)))
   ds <- ctx$dataset
   cols <- unique(unlist(ctx$roles))
-  canonical <- readLines(file.path(STATRAILS_RUNTIME_DIR, "canonical.R"), encoding = "UTF-8", warn = FALSE)
-
-  derive <- vapply(names(ds$derive %||% list()), function(name) {
-    sprintf("data[[%s]] <- eval(quote(%s), envir = data, enclos = baseenv())", script_lit(name), ds$derive[[name]])
-  }, character(1))
 
   factor_lines <- vapply(names(ctx$levels), function(col) {
     sprintf("data[[%s]] <- factor(data[[%s]], levels = %s)", script_lit(col), script_lit(col), script_lit(ctx$levels[[col]]))
@@ -114,12 +112,17 @@ render_script <- function(entry, ctx) {
   }, character(1))
 
   lines <- c(
-    "# StatRails exported run: recomputes one result from the source data.",
+    "# StatRails exported run: recomputes one result from the prepared data.",
     sprintf("# run:       %s", ctx$run_id %||% "(not recorded)"),
     sprintf("# tool:      %s (card %s)", ctx$card$id, ctx$card$version),
     sprintf("# dataset:   %s (%s)", ds$id %||% "", ds$hash),
+    if (!is.null(ds$status)) sprintf("# status:    %s registration%s", ds$status,
+                                     if (identical(ds$status, "draft")) " (not confirmed by a person)" else ""),
     sprintf("# pixi.lock: %s", ctx$lockfile_sha256 %||% "(R was not run from a pixi environment)"),
-    "# Run with:  pixi run Rscript script.R",
+    "# Data:      data.parquet and contract.json in this directory. Make them with",
+    "#            prep.py (python prep.py [SOURCE]), or, without Python, copy them",
+    sprintf("#            from the worker: statrails data export %s <this directory>", ds$id %||% "<dataset>"),
+    "# Run with:  pixi run Rscript script.R   (from this directory)",
     "# Needs only the R packages loaded below, at the versions pinned in the version",
     "# guard. It does not use StatRails.",
     "",
@@ -138,17 +141,13 @@ render_script <- function(entry, ctx) {
     '         paste(sprintf("%s %s (the run used %s)", bad, got[bad], pins[bad]), collapse = "; "), call. = FALSE)',
     "  }",
     "})",
-    script_section("source data and derive steps (as the worker prepared it)"),
-    sprintf("data <- as.data.frame(%s)", ds$source),
-    unname(derive),
-    "for (name in names(data)) {",
-    '  attributes(data[[name]])[setdiff(names(attributes(data[[name]])), c("levels", "class"))] <- NULL',
-    "}",
+    script_section("prepared data, read under the data contract"),
+    script_helpers(c("column_type", "read_contract", "hash_s", "hash_tokens", "canonical_text_v2", "dataset_hash_v2")),
+    'data <- read_contract("data.parquet", "contract.json")',
     script_section("hash check: the data must be the data the run used"),
-    canonical,
-    sprintf("if (!identical(dataset_hash(data), %s)) {", script_lit(ds$hash)),
-    sprintf('  stop("Data hash mismatch: got ", dataset_hash(data), ", the run used %s. ",', ds$hash),
-    '       "The source data or a derive step differs from the run.", call. = FALSE)',
+    sprintf("if (!identical(dataset_hash_v2(data), %s)) {", script_lit(ds$hash)),
+    sprintf('  stop("Data hash mismatch: got ", dataset_hash_v2(data), ", the run used %s. ",', ds$hash),
+    '       "data.parquet differs from the data the run used.", call. = FALSE)',
     "}",
     script_section("bound columns"),
     script_helpers("coerce_columns"),

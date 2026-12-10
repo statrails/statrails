@@ -111,6 +111,11 @@ def _check_steps(ds_id: str, steps) -> list[dict]:
             raise _fail(ds_id, f"{where}: must map column names to SQL expressions")
         if kind == "levels" and not (isinstance(arg, dict) and arg and all(isinstance(v, list) for v in arg.values())):
             raise _fail(ds_id, f"{where}: must map column names to level lists")
+        if kind == "levels":
+            for col, lv in arg.items():
+                if any(isinstance(v, bool) for v in lv):
+                    raise _fail(ds_id, f"{where}: levels of '{col}' contain true/false; YAML reads unquoted "
+                                       "yes/no/on/off/true/false as booleans, so quote them (e.g. ['no', 'yes'])")
         if kind in ("select", "drop") and not (isinstance(arg, list) and arg and all(isinstance(v, str) for v in arg)):
             raise _fail(ds_id, f"{where}: must be a list of column names")
         if kind == "na_values":

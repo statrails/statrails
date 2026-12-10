@@ -8,11 +8,13 @@ the exported script is checked against the run like tests/test_export_scripts.py
 """
 
 import json
+import shutil
 from pathlib import Path
 
 import pytest
 
 from statrails.paths import RUNTIME_R_DIR
+from statrails.worker.datasets import prepare_dataset
 
 from conftest import run_r
 from test_export_scripts import run_script
@@ -43,9 +45,12 @@ script_paired_echo <- function(ctx) {
 register_tool("testkit.paired", run_paired_echo, calls = "stats::var", script = script_paired_echo)
 
 req <- jsonlite::fromJSON(args[3], simplifyVector = FALSE)
-data <- as.data.frame(datasets::sleep)
-for (name in names(req$dataset$derive)) {
-  data[[name]] <- eval(parse(text = req$dataset$derive[[name]]), envir = data, enclos = baseenv())
+# With a prepared dataset directory (exported-script tests), the data is read
+# under the data contract as the worker reads it; otherwise datasets::sleep.
+data <- if (length(args) >= 5) {
+  read_contract(file.path(args[5], "data.parquet"), file.path(args[5], "contract.json"))
+} else {
+  as.data.frame(datasets::sleep)
 }
 scenario <- args[4]
 if (scenario == "drop_row") data <- data[!(data$ID == "3" & data$group == "2"), ]
@@ -60,7 +65,7 @@ if (scenario == "three_visits") {
 }
 if (scenario == "duplicate") data <- rbind(data, data[1, ])
 if (scenario == "visit_not_factor") data$group <- as.integer(data$group)
-if (!is.null(req$dataset)) req$dataset$hash <- dataset_hash(data)
+if (!is.null(req$dataset)) req$dataset$hash <- dataset_hash_v2(data)
 cat(to_json(run_request(req, data, args[2])))
 """
 
@@ -70,13 +75,16 @@ def cards_dir(tmp_path_factory) -> Path:
     return write_cards(tmp_path_factory.mktemp("cards"), paired_card())
 
 
-def run(tmp_path, cards_dir, scenario="sleep", args=None, na_action="refuse", dataset=None) -> dict:
+def run(tmp_path, cards_dir, scenario="sleep", args=None, na_action="refuse", dataset=None,
+        data_dir: Path | None = None) -> dict:
     req = {"tool_id": "testkit.paired", "roles": ROLES, "args": args or {}, "na_action": na_action}
     if dataset is not None:
         req["dataset"] = dataset
     script = tmp_path / "pair.R"
     script.write_text(DRIVER, encoding="utf-8")
-    proc = run_r(script, [str(RUNTIME_R_DIR), str(cards_dir), json.dumps(req), scenario], home=tmp_path, timeout=120)
+    extra = [str(data_dir)] if data_dir else []
+    proc = run_r(script, [str(RUNTIME_R_DIR), str(cards_dir), json.dumps(req), scenario, *extra],
+                 home=tmp_path, timeout=120)
     assert proc.returncode == 0, proc.stderr
     return json.loads(proc.stdout)
 
@@ -202,14 +210,16 @@ def test_visit_must_be_factor(tmp_path, cards_dir):
 ])
 def test_exported_script_reproduces_paired_run(tmp_path, cards_dir, derive, na_action, n_used):
     """The script inlines pair_rows and its row-count check runs on the paired data."""
-    ds = {"id": "sleep", "source": "datasets::sleep", "derive": derive}
-    resp = run(tmp_path, cards_dir, dataset=ds, na_action=na_action)
+    # The script reads data.parquet + contract.json beside it: prepare them there.
+    out_dir = tmp_path / "script"
+    prepared = prepare_dataset("sleep", {"source": "datasets::sleep", **({"derive": derive} if derive else {})},
+                               cache_dir=tmp_path / "cache")
+    shutil.copytree(prepared.out_dir, out_dir)
+    resp = run(tmp_path, cards_dir, dataset=prepared.job_dataset(), na_action=na_action, data_dir=out_dir)
     assert resp["status"] == "ok" and resp["n_used"] == n_used, resp
     script = resp["script"]
     assert "pair_rows <- function" in script
     assert f"stopifnot(nrow(data) == {n_used}L)" in script
-    out_dir = tmp_path / "script"
-    out_dir.mkdir()
     (out_dir / "script.R").write_text(script, encoding="utf-8")
     proc = run_script(out_dir / "script.R", out_dir / "result.json")
     assert proc.returncode == 0, proc.stdout + proc.stderr

@@ -19,6 +19,7 @@ from statrails.data import contract as C
 from statrails.data import sources
 from statrails.data.infer import infer_levels
 from statrails.data.metadata import build_metadata, source_description
+from statrails.data.prepgen import render_prep
 from statrails.data.roles import check_role_contracts
 from statrails.data.spec import ENGINE_VERSION, DatasetSpec, recipe_hash, r_package_versions, sha256_file
 from statrails.data.steps import StepState, apply_na_values, apply_steps
@@ -37,6 +38,7 @@ class PreparedDataset:
     recipe_hash: str
     spec: DatasetSpec
     warnings: list[str] = field(default_factory=list)
+    stages: list[dict] = field(default_factory=list)  # the `from:` chain, root first (prepgen.py)
 
     @property
     def data_path(self) -> Path:
@@ -45,6 +47,18 @@ class PreparedDataset:
     @property
     def contract_path(self) -> Path:
         return self.out_dir / "contract.json"
+
+    def job_dataset(self) -> dict:
+        """The dataset part of a tool request (run_tool.R reads the data
+        through contract.json; render_script writes the hash check)."""
+        return {"id": self.id, "hash": self.metadata.get("hash"), "source": self.metadata.get("source"),
+                "status": self.metadata.get("status"), "recipe_hash": self.recipe_hash}
+
+    @property
+    def prep_script(self) -> str | None:
+        """The standalone prep.py (export part 1)."""
+        path = self.out_dir / "prep.py"
+        return path.read_text(encoding="utf-8") if path.is_file() else None
 
 
 def _write_json(path: Path, obj) -> None:
@@ -56,7 +70,7 @@ def _read_json(path: Path):
 
 
 def _from_cache(spec: DatasetSpec, out_dir: Path, rh: str, status: str) -> PreparedDataset | None:
-    files = [out_dir / n for n in ("recipe.json", "data.parquet", "contract.json", "metadata.json")]
+    files = [out_dir / n for n in ("recipe.json", "data.parquet", "contract.json", "metadata.json", "prep.py")]
     if not all(f.is_file() for f in files):
         return None
     recipe = _read_json(files[0])
@@ -66,7 +80,8 @@ def _from_cache(spec: DatasetSpec, out_dir: Path, rh: str, status: str) -> Prepa
     if metadata.get("status") != status:  # confirmation changed, data did not
         metadata["status"] = status
         _write_json(files[3], metadata)
-    return PreparedDataset(spec.id, out_dir, metadata, _read_json(files[2]), rh, spec, list(recipe.get("warnings") or []))
+    return PreparedDataset(spec.id, out_dir, metadata, _read_json(files[2]), rh, spec,
+                           list(recipe.get("warnings") or []), list(recipe.get("stages") or []))
 
 
 def _view_input(parent: PreparedDataset) -> tuple[pl.DataFrame, dict, dict, dict]:
@@ -95,8 +110,8 @@ def build(spec: DatasetSpec, out_dir: Path, rh: str, *, parent: PreparedDataset 
         src_levels_source = {n: "source" for n in src_levels}
         source = source_description(spec)
         source_sha = sha256_file(spec.source_path) if spec.source_path is not None else None
-        df = apply_na_values(df, spec.na_values, spec.id)
 
+    df = apply_na_values(df, spec.na_values, spec.id)
     df, state = apply_steps(spec.id, df, spec.steps, StepState())
 
     # Levels: declared (a levels step) > carried by the source > inferred.
@@ -134,8 +149,22 @@ def build(spec: DatasetSpec, out_dir: Path, rh: str, *, parent: PreparedDataset 
         recipe_hash=rh, status=status, source=source, source_sha256=source_sha,
         prepared_with={"engine": ENGINE_VERSION, "polars": pl.__version__})
     _write_json(out_dir / "metadata.json", metadata)
-    _write_json(out_dir / "recipe.json", {"recipe_hash": rh, "warnings": warnings, "derived": state.derived})
-    return PreparedDataset(spec.id, out_dir, metadata, contract, rh, spec, warnings)
+    stage = {"id": spec.id, "na_values": spec.na_values, "steps": spec.steps, "columns": contract["columns"]}
+    if parent is not None:
+        stages = parent.stages + [stage]
+    else:
+        stage["source"] = {
+            "kind": spec.source_kind, "format": spec.file_format,
+            "basename": Path(spec.source).name if spec.source_path is not None else None,
+            "sha256": source_sha,
+            "r_source": spec.source if spec.source_kind in ("r_pkg", "r_expr") else None,
+            "r_derive": spec.r_derive or None,
+        }
+        stages = [stage]
+    (out_dir / "prep.py").write_text(render_prep(spec.id, stages, contract["hash"]), encoding="utf-8", newline="\n")
+    _write_json(out_dir / "recipe.json", {"recipe_hash": rh, "warnings": warnings, "derived": state.derived,
+                                          "stages": stages})
+    return PreparedDataset(spec.id, out_dir, metadata, contract, rh, spec, warnings, stages)
 
 
 def prepare(spec: DatasetSpec, cache_dir: Path, *, parent: PreparedDataset | None = None, refresh: bool = False,
