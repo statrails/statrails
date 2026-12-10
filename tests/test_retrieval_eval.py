@@ -57,7 +57,12 @@ def test_eval_file_runs_against_all_cards(stem):
 # Known cross-toolkit flips, allowed until the fix named in the reason lands.
 # Each entry needs the user's approval; remove it when the fix merges.
 # (c005 was removed when the endpoint filter landed.)
-KNOWN_CROSS_TOOLKIT: dict[tuple[str, str], str] = {}
+KNOWN_CROSS_TOOLKIT: dict[tuple[str, str], str] = {
+    # Approved by the user 2026-12-10 (TK4 M5): keyword search can't split
+    # "describe" from "compare" on these words; revisit with better search.
+    ("descriptive", "d004"): "'Mean FEV1 at each visit by arm' ranks continuous.mmrm_visit_difference first",
+    ("descriptive", "d007"): "'Average age.' ranks continuous.mean_difference first",
+}
 
 
 def cross_toolkit_ids(out: str, label: str = ", with endpoints") -> set[str]:
@@ -106,3 +111,37 @@ def test_categorical_recall_at_1_floor():
     saved = json.loads((EVAL_DIR / "results" / "20261209-categorical-bm25.json").read_text(encoding="utf-8"))
     own = saved[f"categorical cards only: {METHOD}, with endpoints"]["recall@1"]
     assert f"{own:.2f}" == f"{CATEGORICAL_MEASURED:.2f}"
+
+
+# Descriptive floor (TK4 plan M5): measured 2026-12-10 on the descriptive
+# cards alone with endpoints, recall@1 0.81 (results/
+# 20261210-descriptive-bm25.json), minus a 0.05 margin.
+DESCRIPTIVE_MEASURED = 0.81
+DESCRIPTIVE_FLOOR = round(DESCRIPTIVE_MEASURED - 0.05, 2)
+
+
+def test_descriptive_recall_at_1_floor():
+    out = run_eval("descriptive")
+    m = re.search(r"descriptive cards only \(\d+ cards\): " + re.escape(METHOD)
+                  + r", with endpoints recall@1 (\S+)", out)
+    assert m, out
+    assert float(m.group(1)) >= DESCRIPTIVE_FLOOR
+    saved = json.loads((EVAL_DIR / "results" / "20261210-descriptive-bm25.json").read_text(encoding="utf-8"))
+    own = saved[f"descriptive cards only: {METHOD}, with endpoints"]["recall@1"]
+    assert f"{own:.2f}" == f"{DESCRIPTIVE_MEASURED:.2f}"
+
+
+# All-cards floors (TK4 plan M5): recall@1 against every toolkit's cards with
+# endpoints, as the server searches, minus a 0.05 margin. Survival, continuous
+# and categorical were measured at TK4 M0 (2026-12-10, before the descriptive
+# cards); descriptive at M5. A new toolkit's cards that pull an existing
+# file's items below its floor fail here.
+ALL_CARDS_MEASURED = {"survival": 0.64, "continuous": 0.89, "categorical": 0.71, "descriptive": 0.84}
+
+
+@pytest.mark.parametrize("stem", sorted(ALL_CARDS_MEASURED))
+def test_all_cards_recall_at_1_floor(stem):
+    out = run_eval(stem)
+    line = next(ln for ln in out.splitlines() if ln.startswith(f"{METHOD}, with endpoints "))
+    got = float(line[len(f"{METHOD}, with endpoints"):].split()[0])
+    assert got >= round(ALL_CARDS_MEASURED[stem] - 0.05, 2), (stem, got)

@@ -1,0 +1,1230 @@
+{
+  "corpus": "all toolkits",
+  "n_cards": 42,
+  "random (filter only)": {
+    "recall@1": 0.06472816444680608,
+    "recall@3": 0.1937236638473307
+  },
+  "bm25 desc": {
+    "n_single": 31,
+    "recall@1": 0.6129032258064516,
+    "recall@3": 0.8387096774193549,
+    "mrr": 0.7435483870967742,
+    "ndcg@5": 0.7694541571584033,
+    "set_recall@5": NaN,
+    "confusion_rate": 0.4,
+    "n_confusable": 20,
+    "abstention_auc": 0.6008064516129032,
+    "by_tag": {
+      "direct": {
+        "n": 14,
+        "recall@1": 0.7142857142857143,
+        "recall@3": 0.9285714285714286
+      },
+      "technical": {
+        "n": 3,
+        "recall@1": 0.6666666666666666,
+        "recall@3": 1.0
+      },
+      "lay": {
+        "n": 9,
+        "recall@1": 0.5555555555555556,
+        "recall@3": 0.6666666666666666
+      },
+      "terse": {
+        "n": 2,
+        "recall@1": 0.0,
+        "recall@3": 0.5
+      },
+      "indirect": {
+        "n": 3,
+        "recall@1": 0.6666666666666666,
+        "recall@3": 1.0
+      }
+    },
+    "misses_at_1": [
+      {
+        "id": "d003",
+        "rank": 2,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "descriptive.summary_continuous",
+          "continuous.oneway_anova"
+        ]
+      },
+      {
+        "id": "d004",
+        "rank": 2,
+        "top": [
+          "continuous.mmrm_visit_difference",
+          "descriptive.summary_continuous",
+          "continuous.paired_mean_difference"
+        ]
+      },
+      {
+        "id": "d005",
+        "rank": 3,
+        "top": [
+          "descriptive.correlation",
+          "continuous.mean_difference",
+          "descriptive.summary_continuous"
+        ]
+      },
+      {
+        "id": "d007",
+        "rank": 5,
+        "top": [
+          "continuous.mean_difference",
+          "categorical.trend_test",
+          "continuous.oneway_anova"
+        ]
+      },
+      {
+        "id": "d009",
+        "rank": 6,
+        "top": [
+          "descriptive.baseline_characteristics",
+          "categorical.risk_ratio",
+          "categorical.risk_difference"
+        ]
+      },
+      {
+        "id": "d011",
+        "rank": 3,
+        "top": [
+          "descriptive.shift_table",
+          "continuous.mmrm_visit_difference",
+          "descriptive.summary_categorical"
+        ]
+      },
+      {
+        "id": "d018",
+        "rank": 10,
+        "top": [
+          "descriptive.summary_categorical",
+          "descriptive.summary_continuous",
+          "continuous.mean_difference"
+        ]
+      },
+      {
+        "id": "d024",
+        "rank": 6,
+        "top": [
+          "continuous.mean_difference",
+          "continuous.ancova_adjusted_mean_difference",
+          "descriptive.standardized_mean_difference"
+        ]
+      },
+      {
+        "id": "d025",
+        "rank": 2,
+        "top": [
+          "categorical.rate_ci",
+          "descriptive.baseline_characteristics",
+          "categorical.association_test"
+        ]
+      },
+      {
+        "id": "d026",
+        "rank": 2,
+        "top": [
+          "descriptive.correlation",
+          "categorical.proportion_ci",
+          "categorical.trend_test"
+        ]
+      },
+      {
+        "id": "d027",
+        "rank": 2,
+        "top": [
+          "descriptive.summary_continuous",
+          "continuous.mean_difference",
+          "categorical.trend_test"
+        ]
+      },
+      {
+        "id": "d031",
+        "rank": 4,
+        "top": [
+          "continuous.oneway_anova",
+          "categorical.trend_test",
+          "categorical.proportion_ci"
+        ]
+      }
+    ],
+    "confusions": [
+      {
+        "id": "d004",
+        "top": [
+          "continuous.mmrm_visit_difference",
+          "descriptive.summary_continuous",
+          "continuous.paired_mean_difference"
+        ]
+      },
+      {
+        "id": "d005",
+        "top": [
+          "descriptive.correlation",
+          "continuous.mean_difference",
+          "descriptive.summary_continuous"
+        ]
+      },
+      {
+        "id": "d009",
+        "top": [
+          "descriptive.baseline_characteristics",
+          "categorical.risk_ratio",
+          "categorical.risk_difference"
+        ]
+      },
+      {
+        "id": "d011",
+        "top": [
+          "descriptive.shift_table",
+          "continuous.mmrm_visit_difference",
+          "descriptive.summary_categorical"
+        ]
+      },
+      {
+        "id": "d018",
+        "top": [
+          "descriptive.summary_categorical",
+          "descriptive.summary_continuous",
+          "continuous.mean_difference"
+        ]
+      },
+      {
+        "id": "d027",
+        "top": [
+          "descriptive.summary_continuous",
+          "continuous.mean_difference",
+          "categorical.trend_test"
+        ]
+      },
+      {
+        "id": "d032",
+        "top": [
+          "descriptive.summary_categorical",
+          "continuous.wilcoxon_rank_sum_hl",
+          "descriptive.summary_continuous"
+        ]
+      },
+      {
+        "id": "d034",
+        "top": [
+          "descriptive.correlation",
+          "continuous.ancova_adjusted_mean_difference",
+          "descriptive.summary_categorical"
+        ]
+      }
+    ]
+  },
+  "bm25 title+aliases+desc": {
+    "n_single": 31,
+    "recall@1": 0.7741935483870968,
+    "recall@3": 0.9354838709677419,
+    "mrr": 0.8669354838709677,
+    "ndcg@5": 0.8814820891783277,
+    "set_recall@5": NaN,
+    "confusion_rate": 0.2,
+    "n_confusable": 20,
+    "abstention_auc": 0.6935483870967742,
+    "by_tag": {
+      "direct": {
+        "n": 14,
+        "recall@1": 0.9285714285714286,
+        "recall@3": 1.0
+      },
+      "technical": {
+        "n": 3,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      },
+      "lay": {
+        "n": 9,
+        "recall@1": 0.5555555555555556,
+        "recall@3": 0.7777777777777778
+      },
+      "terse": {
+        "n": 2,
+        "recall@1": 0.0,
+        "recall@3": 1.0
+      },
+      "indirect": {
+        "n": 3,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      }
+    },
+    "misses_at_1": [
+      {
+        "id": "d004",
+        "rank": 2,
+        "top": [
+          "continuous.mmrm_visit_difference",
+          "descriptive.summary_continuous",
+          "descriptive.shift_table"
+        ]
+      },
+      {
+        "id": "d005",
+        "rank": 2,
+        "top": [
+          "descriptive.correlation",
+          "descriptive.summary_continuous",
+          "continuous.mean_difference"
+        ]
+      },
+      {
+        "id": "d006",
+        "rank": 2,
+        "top": [
+          "descriptive.summary_categorical",
+          "descriptive.summary_continuous",
+          "categorical.proportion_ci"
+        ]
+      },
+      {
+        "id": "d007",
+        "rank": 2,
+        "top": [
+          "continuous.mean_difference",
+          "descriptive.summary_continuous",
+          "categorical.trend_test"
+        ]
+      },
+      {
+        "id": "d018",
+        "rank": 8,
+        "top": [
+          "descriptive.summary_categorical",
+          "continuous.mean_difference",
+          "descriptive.summary_continuous"
+        ]
+      },
+      {
+        "id": "d027",
+        "rank": 2,
+        "top": [
+          "categorical.trend_test",
+          "continuous.mean_difference",
+          "descriptive.summary_continuous"
+        ]
+      },
+      {
+        "id": "d031",
+        "rank": 4,
+        "top": [
+          "categorical.trend_test",
+          "continuous.oneway_anova",
+          "categorical.proportion_ci"
+        ]
+      }
+    ],
+    "confusions": [
+      {
+        "id": "d004",
+        "top": [
+          "continuous.mmrm_visit_difference",
+          "descriptive.summary_continuous",
+          "descriptive.shift_table"
+        ]
+      },
+      {
+        "id": "d018",
+        "top": [
+          "descriptive.summary_categorical",
+          "continuous.mean_difference",
+          "descriptive.summary_continuous"
+        ]
+      },
+      {
+        "id": "d032",
+        "top": [
+          "descriptive.summary_categorical",
+          "continuous.wilcoxon_rank_sum_hl",
+          "descriptive.summary_continuous"
+        ]
+      },
+      {
+        "id": "d034",
+        "top": [
+          "descriptive.correlation",
+          "continuous.ancova_adjusted_mean_difference",
+          "continuous.oneway_anova"
+        ]
+      }
+    ]
+  },
+  "bm25 +estimand+when_to_use": {
+    "n_single": 31,
+    "recall@1": 0.8064516129032258,
+    "recall@3": 0.9354838709677419,
+    "mrr": 0.8772401433691756,
+    "ndcg@5": 0.8828154623712474,
+    "set_recall@5": NaN,
+    "confusion_rate": 0.25,
+    "n_confusable": 20,
+    "abstention_auc": 0.6693548387096774,
+    "by_tag": {
+      "direct": {
+        "n": 14,
+        "recall@1": 0.9285714285714286,
+        "recall@3": 1.0
+      },
+      "technical": {
+        "n": 3,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      },
+      "lay": {
+        "n": 9,
+        "recall@1": 0.6666666666666666,
+        "recall@3": 0.7777777777777778
+      },
+      "terse": {
+        "n": 2,
+        "recall@1": 0.0,
+        "recall@3": 1.0
+      },
+      "indirect": {
+        "n": 3,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      }
+    },
+    "misses_at_1": [
+      {
+        "id": "d004",
+        "rank": 2,
+        "top": [
+          "continuous.mmrm_visit_difference",
+          "descriptive.summary_continuous",
+          "descriptive.shift_table"
+        ]
+      },
+      {
+        "id": "d005",
+        "rank": 3,
+        "top": [
+          "descriptive.correlation",
+          "continuous.mean_difference",
+          "descriptive.summary_continuous"
+        ]
+      },
+      {
+        "id": "d007",
+        "rank": 2,
+        "top": [
+          "continuous.mean_difference",
+          "descriptive.summary_continuous",
+          "categorical.trend_test"
+        ]
+      },
+      {
+        "id": "d018",
+        "rank": 9,
+        "top": [
+          "descriptive.summary_continuous",
+          "descriptive.summary_categorical",
+          "continuous.mean_difference"
+        ]
+      },
+      {
+        "id": "d027",
+        "rank": 2,
+        "top": [
+          "categorical.trend_test",
+          "continuous.mean_difference",
+          "descriptive.summary_continuous"
+        ]
+      },
+      {
+        "id": "d031",
+        "rank": 4,
+        "top": [
+          "categorical.trend_test",
+          "continuous.oneway_anova",
+          "categorical.proportion_ci"
+        ]
+      }
+    ],
+    "confusions": [
+      {
+        "id": "d004",
+        "top": [
+          "continuous.mmrm_visit_difference",
+          "descriptive.summary_continuous",
+          "descriptive.shift_table"
+        ]
+      },
+      {
+        "id": "d005",
+        "top": [
+          "descriptive.correlation",
+          "continuous.mean_difference",
+          "descriptive.summary_continuous"
+        ]
+      },
+      {
+        "id": "d018",
+        "top": [
+          "descriptive.summary_continuous",
+          "descriptive.summary_categorical",
+          "continuous.mean_difference"
+        ]
+      },
+      {
+        "id": "d032",
+        "top": [
+          "descriptive.summary_categorical",
+          "descriptive.summary_continuous",
+          "continuous.wilcoxon_rank_sum_hl"
+        ]
+      },
+      {
+        "id": "d034",
+        "top": [
+          "descriptive.correlation",
+          "continuous.ancova_adjusted_mean_difference",
+          "continuous.oneway_anova"
+        ]
+      }
+    ]
+  },
+  "bm25 +when_not_to_use": {
+    "n_single": 31,
+    "recall@1": 0.7741935483870968,
+    "recall@3": 0.9354838709677419,
+    "mrr": 0.8505376344086022,
+    "ndcg@5": 0.8664236859548117,
+    "set_recall@5": NaN,
+    "confusion_rate": 0.4,
+    "n_confusable": 20,
+    "abstention_auc": 0.4435483870967742,
+    "by_tag": {
+      "direct": {
+        "n": 14,
+        "recall@1": 0.8571428571428571,
+        "recall@3": 1.0
+      },
+      "technical": {
+        "n": 3,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      },
+      "lay": {
+        "n": 9,
+        "recall@1": 0.6666666666666666,
+        "recall@3": 0.7777777777777778
+      },
+      "terse": {
+        "n": 2,
+        "recall@1": 0.0,
+        "recall@3": 1.0
+      },
+      "indirect": {
+        "n": 3,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      }
+    },
+    "misses_at_1": [
+      {
+        "id": "d004",
+        "rank": 2,
+        "top": [
+          "continuous.mmrm_visit_difference",
+          "descriptive.summary_continuous",
+          "descriptive.summary_categorical"
+        ]
+      },
+      {
+        "id": "d005",
+        "rank": 3,
+        "top": [
+          "descriptive.correlation",
+          "continuous.mean_difference",
+          "descriptive.summary_continuous"
+        ]
+      },
+      {
+        "id": "d007",
+        "rank": 3,
+        "top": [
+          "continuous.mean_difference",
+          "categorical.trend_test",
+          "descriptive.summary_continuous"
+        ]
+      },
+      {
+        "id": "d011",
+        "rank": 2,
+        "top": [
+          "descriptive.shift_table",
+          "descriptive.summary_categorical",
+          "continuous.mmrm_visit_difference"
+        ]
+      },
+      {
+        "id": "d018",
+        "rank": 5,
+        "top": [
+          "descriptive.summary_continuous",
+          "descriptive.summary_categorical",
+          "continuous.mean_difference"
+        ]
+      },
+      {
+        "id": "d027",
+        "rank": 3,
+        "top": [
+          "descriptive.summary_continuous",
+          "categorical.trend_test",
+          "continuous.mean_difference"
+        ]
+      },
+      {
+        "id": "d031",
+        "rank": 6,
+        "top": [
+          "categorical.proportion_ci",
+          "categorical.trend_test",
+          "descriptive.summary_categorical"
+        ]
+      }
+    ],
+    "confusions": [
+      {
+        "id": "d004",
+        "top": [
+          "continuous.mmrm_visit_difference",
+          "descriptive.summary_continuous",
+          "descriptive.summary_categorical"
+        ]
+      },
+      {
+        "id": "d005",
+        "top": [
+          "descriptive.correlation",
+          "continuous.mean_difference",
+          "descriptive.summary_continuous"
+        ]
+      },
+      {
+        "id": "d011",
+        "top": [
+          "descriptive.shift_table",
+          "descriptive.summary_categorical",
+          "continuous.mmrm_visit_difference"
+        ]
+      },
+      {
+        "id": "d018",
+        "top": [
+          "descriptive.summary_continuous",
+          "descriptive.summary_categorical",
+          "continuous.mean_difference"
+        ]
+      },
+      {
+        "id": "d027",
+        "top": [
+          "descriptive.summary_continuous",
+          "categorical.trend_test",
+          "continuous.mean_difference"
+        ]
+      },
+      {
+        "id": "d031",
+        "top": [
+          "categorical.proportion_ci",
+          "categorical.trend_test",
+          "descriptive.summary_categorical"
+        ]
+      },
+      {
+        "id": "d032",
+        "top": [
+          "descriptive.summary_categorical",
+          "descriptive.baseline_characteristics",
+          "descriptive.summary_continuous"
+        ]
+      },
+      {
+        "id": "d034",
+        "top": [
+          "descriptive.correlation",
+          "continuous.oneway_anova",
+          "continuous.ancova_adjusted_mean_difference"
+        ]
+      }
+    ]
+  },
+  "bm25 title+aliases+desc, with endpoints": {
+    "n_single": 31,
+    "recall@1": 0.8387096774193549,
+    "recall@3": 1.0,
+    "mrr": 0.9139784946236559,
+    "ndcg@5": 0.9352056558730352,
+    "set_recall@5": NaN,
+    "confusion_rate": 0.15,
+    "n_confusable": 20,
+    "abstention_auc": 0.6854838709677419,
+    "by_tag": {
+      "direct": {
+        "n": 14,
+        "recall@1": 0.9285714285714286,
+        "recall@3": 1.0
+      },
+      "technical": {
+        "n": 3,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      },
+      "lay": {
+        "n": 9,
+        "recall@1": 0.6666666666666666,
+        "recall@3": 1.0
+      },
+      "terse": {
+        "n": 2,
+        "recall@1": 0.5,
+        "recall@3": 1.0
+      },
+      "indirect": {
+        "n": 3,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      }
+    },
+    "misses_at_1": [
+      {
+        "id": "d004",
+        "rank": 2,
+        "top": [
+          "continuous.mmrm_visit_difference",
+          "descriptive.summary_continuous",
+          "continuous.paired_mean_difference"
+        ]
+      },
+      {
+        "id": "d005",
+        "rank": 2,
+        "top": [
+          "descriptive.correlation",
+          "descriptive.summary_continuous",
+          "continuous.mean_difference"
+        ]
+      },
+      {
+        "id": "d007",
+        "rank": 2,
+        "top": [
+          "continuous.mean_difference",
+          "descriptive.summary_continuous",
+          "descriptive.standardized_mean_difference"
+        ]
+      },
+      {
+        "id": "d018",
+        "rank": 2,
+        "top": [
+          "descriptive.baseline_characteristics",
+          "descriptive.standardized_mean_difference"
+        ]
+      },
+      {
+        "id": "d031",
+        "rank": 3,
+        "top": [
+          "categorical.trend_test",
+          "categorical.proportion_ci",
+          "categorical.association_test"
+        ]
+      }
+    ],
+    "confusions": [
+      {
+        "id": "d004",
+        "top": [
+          "continuous.mmrm_visit_difference",
+          "descriptive.summary_continuous",
+          "continuous.paired_mean_difference"
+        ]
+      },
+      {
+        "id": "d032",
+        "top": [
+          "descriptive.summary_categorical",
+          "continuous.wilcoxon_rank_sum_hl",
+          "descriptive.summary_continuous"
+        ]
+      },
+      {
+        "id": "d034",
+        "top": [
+          "descriptive.correlation",
+          "continuous.ancova_adjusted_mean_difference",
+          "continuous.oneway_anova"
+        ]
+      }
+    ]
+  },
+  "bm25 +estimand+when_to_use, no filter": {
+    "n_single": 31,
+    "recall@1": 0.7419354838709677,
+    "recall@3": 0.9032258064516129,
+    "mrr": 0.8329493087557603,
+    "ndcg@5": 0.8362904856778322,
+    "set_recall@5": NaN,
+    "confusion_rate": 0.25,
+    "n_confusable": 20,
+    "abstention_auc": 0.6935483870967742,
+    "by_tag": {
+      "direct": {
+        "n": 14,
+        "recall@1": 0.9285714285714286,
+        "recall@3": 1.0
+      },
+      "technical": {
+        "n": 3,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      },
+      "lay": {
+        "n": 9,
+        "recall@1": 0.4444444444444444,
+        "recall@3": 0.6666666666666666
+      },
+      "terse": {
+        "n": 2,
+        "recall@1": 0.0,
+        "recall@3": 1.0
+      },
+      "indirect": {
+        "n": 3,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      }
+    },
+    "misses_at_1": [
+      {
+        "id": "d004",
+        "rank": 2,
+        "top": [
+          "continuous.mmrm_visit_difference",
+          "descriptive.summary_continuous",
+          "descriptive.shift_table"
+        ]
+      },
+      {
+        "id": "d005",
+        "rank": 4,
+        "top": [
+          "survival.rmst",
+          "descriptive.correlation",
+          "continuous.mean_difference"
+        ]
+      },
+      {
+        "id": "d007",
+        "rank": 2,
+        "top": [
+          "continuous.mean_difference",
+          "descriptive.summary_continuous",
+          "survival.rmst"
+        ]
+      },
+      {
+        "id": "d008",
+        "rank": 2,
+        "top": [
+          "descriptive.shift_table",
+          "descriptive.summary_categorical",
+          "survival.cuminc_at_t"
+        ]
+      },
+      {
+        "id": "d018",
+        "rank": 14,
+        "top": [
+          "descriptive.summary_continuous",
+          "descriptive.summary_categorical",
+          "continuous.mean_difference"
+        ]
+      },
+      {
+        "id": "d024",
+        "rank": 2,
+        "top": [
+          "survival.cox_hr_adjusted",
+          "descriptive.baseline_characteristics",
+          "continuous.ancova_adjusted_mean_difference"
+        ]
+      },
+      {
+        "id": "d027",
+        "rank": 3,
+        "top": [
+          "categorical.trend_test",
+          "survival.km_median",
+          "continuous.mean_difference"
+        ]
+      },
+      {
+        "id": "d031",
+        "rank": 6,
+        "top": [
+          "survival.logrank",
+          "categorical.trend_test",
+          "continuous.oneway_anova"
+        ]
+      }
+    ],
+    "confusions": [
+      {
+        "id": "d004",
+        "top": [
+          "continuous.mmrm_visit_difference",
+          "descriptive.summary_continuous",
+          "descriptive.shift_table"
+        ]
+      },
+      {
+        "id": "d005",
+        "top": [
+          "survival.rmst",
+          "descriptive.correlation",
+          "continuous.mean_difference"
+        ]
+      },
+      {
+        "id": "d018",
+        "top": [
+          "descriptive.summary_continuous",
+          "descriptive.summary_categorical",
+          "continuous.mean_difference"
+        ]
+      },
+      {
+        "id": "d032",
+        "top": [
+          "descriptive.summary_categorical",
+          "descriptive.summary_continuous",
+          "continuous.mmrm_visit_difference"
+        ]
+      },
+      {
+        "id": "d034",
+        "top": [
+          "descriptive.correlation",
+          "continuous.ancova_adjusted_mean_difference",
+          "continuous.oneway_anova"
+        ]
+      }
+    ]
+  },
+  "descriptive cards only: bm25 title+aliases+desc": {
+    "n_single": 31,
+    "recall@1": 0.7419354838709677,
+    "recall@3": 0.8064516129032258,
+    "mrr": 0.7688172043010753,
+    "ndcg@5": 0.7706812028065589,
+    "set_recall@5": NaN,
+    "confusion_rate": 0.2,
+    "n_confusable": 20,
+    "abstention_auc": 0.6129032258064516,
+    "by_tag": {
+      "direct": {
+        "n": 14,
+        "recall@1": 0.7857142857142857,
+        "recall@3": 0.7857142857142857
+      },
+      "technical": {
+        "n": 3,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      },
+      "lay": {
+        "n": 9,
+        "recall@1": 0.5555555555555556,
+        "recall@3": 0.7777777777777778
+      },
+      "terse": {
+        "n": 2,
+        "recall@1": 0.5,
+        "recall@3": 0.5
+      },
+      "indirect": {
+        "n": 3,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      }
+    },
+    "misses_at_1": [
+      {
+        "id": "d006",
+        "rank": 2,
+        "top": [
+          "descriptive.summary_categorical",
+          "descriptive.summary_continuous",
+          "descriptive.baseline_characteristics"
+        ]
+      },
+      {
+        "id": "d018",
+        "rank": 3,
+        "top": [
+          "descriptive.summary_categorical",
+          "descriptive.summary_continuous",
+          "descriptive.standardized_mean_difference"
+        ]
+      },
+      {
+        "id": "d026",
+        "rank": null,
+        "top": [
+          "descriptive.correlation",
+          "descriptive.summary_continuous",
+          "descriptive.summary_categorical"
+        ]
+      },
+      {
+        "id": "d027",
+        "rank": null,
+        "top": [
+          "descriptive.summary_categorical",
+          "descriptive.summary_continuous",
+          "descriptive.correlation"
+        ]
+      },
+      {
+        "id": "d028",
+        "rank": null,
+        "top": [
+          "descriptive.summary_continuous",
+          "descriptive.summary_categorical",
+          "descriptive.baseline_characteristics"
+        ]
+      },
+      {
+        "id": "d029",
+        "rank": null,
+        "top": [
+          "descriptive.baseline_characteristics",
+          "descriptive.summary_categorical",
+          "descriptive.correlation"
+        ]
+      },
+      {
+        "id": "d030",
+        "rank": null,
+        "top": [
+          "descriptive.standardized_mean_difference",
+          "descriptive.summary_continuous",
+          "descriptive.baseline_characteristics"
+        ]
+      },
+      {
+        "id": "d031",
+        "rank": null,
+        "top": [
+          "descriptive.summary_categorical",
+          "descriptive.baseline_characteristics",
+          "descriptive.correlation"
+        ]
+      }
+    ],
+    "confusions": [
+      {
+        "id": "d028",
+        "top": [
+          "descriptive.summary_continuous",
+          "descriptive.summary_categorical",
+          "descriptive.baseline_characteristics"
+        ]
+      },
+      {
+        "id": "d031",
+        "top": [
+          "descriptive.summary_categorical",
+          "descriptive.baseline_characteristics",
+          "descriptive.correlation"
+        ]
+      },
+      {
+        "id": "d032",
+        "top": [
+          "descriptive.summary_categorical",
+          "descriptive.summary_continuous",
+          "descriptive.baseline_characteristics"
+        ]
+      },
+      {
+        "id": "d034",
+        "top": [
+          "descriptive.correlation",
+          "descriptive.standardized_mean_difference",
+          "descriptive.summary_categorical"
+        ]
+      }
+    ]
+  },
+  "descriptive cards only: bm25 title+aliases+desc, with endpoints": {
+    "n_single": 31,
+    "recall@1": 0.8064516129032258,
+    "recall@3": 0.8064516129032258,
+    "mrr": 0.8064516129032258,
+    "ndcg@5": 0.798715726884899,
+    "set_recall@5": NaN,
+    "confusion_rate": 0.25,
+    "n_confusable": 20,
+    "abstention_auc": 0.5725806451612904,
+    "by_tag": {
+      "direct": {
+        "n": 14,
+        "recall@1": 0.7857142857142857,
+        "recall@3": 0.7857142857142857
+      },
+      "technical": {
+        "n": 3,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      },
+      "lay": {
+        "n": 9,
+        "recall@1": 0.7777777777777778,
+        "recall@3": 0.7777777777777778
+      },
+      "terse": {
+        "n": 2,
+        "recall@1": 0.5,
+        "recall@3": 0.5
+      },
+      "indirect": {
+        "n": 3,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      }
+    },
+    "misses_at_1": [
+      {
+        "id": "d026",
+        "rank": null,
+        "top": [
+          "descriptive.summary_categorical",
+          "descriptive.baseline_characteristics",
+          "descriptive.standardized_mean_difference"
+        ]
+      },
+      {
+        "id": "d027",
+        "rank": null,
+        "top": [
+          "descriptive.summary_continuous",
+          "descriptive.correlation",
+          "descriptive.baseline_characteristics"
+        ]
+      },
+      {
+        "id": "d028",
+        "rank": null,
+        "top": []
+      },
+      {
+        "id": "d029",
+        "rank": null,
+        "top": [
+          "descriptive.baseline_characteristics",
+          "descriptive.correlation",
+          "descriptive.standardized_mean_difference"
+        ]
+      },
+      {
+        "id": "d030",
+        "rank": null,
+        "top": [
+          "descriptive.standardized_mean_difference",
+          "descriptive.summary_continuous",
+          "descriptive.baseline_characteristics"
+        ]
+      },
+      {
+        "id": "d031",
+        "rank": null,
+        "top": [
+          "descriptive.summary_categorical",
+          "descriptive.baseline_characteristics",
+          "descriptive.standardized_mean_difference"
+        ]
+      }
+    ],
+    "confusions": [
+      {
+        "id": "d026",
+        "top": [
+          "descriptive.summary_categorical",
+          "descriptive.baseline_characteristics",
+          "descriptive.standardized_mean_difference"
+        ]
+      },
+      {
+        "id": "d027",
+        "top": [
+          "descriptive.summary_continuous",
+          "descriptive.correlation",
+          "descriptive.baseline_characteristics"
+        ]
+      },
+      {
+        "id": "d031",
+        "top": [
+          "descriptive.summary_categorical",
+          "descriptive.baseline_characteristics",
+          "descriptive.standardized_mean_difference"
+        ]
+      },
+      {
+        "id": "d032",
+        "top": [
+          "descriptive.summary_categorical",
+          "descriptive.summary_continuous",
+          "descriptive.baseline_characteristics"
+        ]
+      },
+      {
+        "id": "d034",
+        "top": [
+          "descriptive.correlation",
+          "descriptive.standardized_mean_difference",
+          "descriptive.summary_categorical"
+        ]
+      }
+    ]
+  },
+  "cross_toolkit_top1": [
+    [
+      "d004",
+      "continuous.mmrm_visit_difference"
+    ],
+    [
+      "d007",
+      "continuous.mean_difference"
+    ],
+    [
+      "d027",
+      "categorical.trend_test"
+    ]
+  ],
+  "cross_toolkit_top1_with_endpoints": [
+    [
+      "d004",
+      "continuous.mmrm_visit_difference"
+    ],
+    [
+      "d007",
+      "continuous.mean_difference"
+    ]
+  ]
+}

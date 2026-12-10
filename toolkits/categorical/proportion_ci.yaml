@@ -1,5 +1,5 @@
 id: categorical.proportion_ci
-version: 0.1.0
+version: 0.1.1
 status: draft
 title: Proportion with confidence interval
 toolkit: categorical
@@ -41,6 +41,8 @@ when_not_to_use:
     redirect: categorical.association_test
   - situation: Time to event with censoring
     redirect: survival.km_survival_at_t
+  - situation: Counts and percentages of every category, without confidence intervals
+    redirect: descriptive.summary_categorical
 
 data_roles:
   required: [outcome]

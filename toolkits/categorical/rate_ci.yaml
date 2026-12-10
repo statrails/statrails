@@ -1,5 +1,5 @@
 id: categorical.rate_ci
-version: 0.1.0
+version: 0.1.1
 status: draft
 title: Event rate per person-time with exact Poisson interval
 toolkit: categorical
@@ -25,7 +25,7 @@ description: >
   interval, overall or per arm. Scaled to a chosen unit (per 100
   patient-years). Descriptive only.
 
-aliases: [incidence rate, exacerbation rate, events per patient-year, event rate, exposure-adjusted incidence rate, EAIR, Poisson confidence interval, Garwood interval]
+aliases: [incidence rate, exacerbation rate, events per patient-year, event rate, exposure-adjusted incidence rate, EAIR, per 100 patient-years, events per 100 person-years, Poisson confidence interval, Garwood interval]
 
 when_to_use:
   - Reporting an event rate per person-time, overall or per group

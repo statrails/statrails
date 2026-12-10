@@ -280,12 +280,8 @@ items:
     must_not: [continuous.mean_difference]
     tags: [direct]
 
-  - id: c030
-    question: Correlation between age and weight loss.
-    data: lung_like
-    relevant: []
-    answerable: false
-    tags: [unanswerable]
+  # c030 ("Correlation between age and weight loss") moved to descriptive.yaml
+  # as d012 when descriptive.correlation was added (TK4).
 
   - id: c031
     question: Equivalence test (TOST) of the two arms' means with a 2-point margin.

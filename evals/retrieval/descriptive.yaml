@@ -1,0 +1,351 @@
+# Retrieval eval set: descriptive toolkit (v0.1, 2026-12-10, TK4)
+#
+# Same format and scoring as survival.yaml (see evals/README.md). Ranked
+# against all toolkits' cards, as the server does. Confusables within the
+# toolkit (summary vs Table 1, counts at each visit vs shift table, SMD vs
+# a test) and across toolkits (a test, a proportion with a CI, median
+# survival or a rate is right; a descriptive tool must not come first).
+# Cross-toolkit items name the other toolkit's tool as grade 2. d012 is the
+# former continuous item c030 ("correlation between age and weight loss"),
+# answerable since descriptive.correlation.
+#
+# All items were written by the author of the tool cards; see README for the
+# vocabulary-overlap caveat.
+
+version: 0.1.0
+toolkit: descriptive
+
+signatures:
+  trial_baseline:
+    description: Two-arm randomized trial; one row per patient; baseline characteristics and a binary response.
+    columns:
+      - {name: ARM, type: factor, levels: 2}
+      - {name: AGE, type: numeric}
+      - {name: SEX, type: factor, levels: 2}
+      - {name: RACE, type: factor, levels: 3}
+      - {name: BMI, type: numeric}
+      - {name: ECOG, type: factor, levels: 3}
+      - {name: DIABETES, type: factor, levels: 2}
+      - {name: RESPONSE, type: factor, levels: 2}
+  lung_like:
+    description: Lung cancer cohort (survival data) with patient characteristics.
+    columns:
+      - {name: TIME, role: time}
+      - {name: STATUS, role: event}
+      - {name: AGE, type: numeric}
+      - {name: SEX, type: factor, levels: 2}
+      - {name: WT_LOSS, type: numeric}
+      - {name: MEAL_CAL, type: numeric}
+      - {name: ECOG, type: factor, levels: 4}
+  long_fev:
+    description: Two-arm trial with lung function measured at four visits (long format, one row per patient and visit).
+    columns:
+      - {name: SUBJID, role: subject_id}
+      - {name: VISIT, role: visit, levels: 4}
+      - {name: ARM, type: factor, levels: 2}
+      - {name: FEV1, type: numeric}
+      - {name: FEV1_CAT, type: factor, levels: 3}
+  birthwt_like:
+    description: Birth-weight cohort; one row per mother; low birth weight indicator, smoking, race, age and weights.
+    columns:
+      - {name: LOW, type: factor, levels: 2}
+      - {name: SMOKE, type: factor, levels: 2}
+      - {name: RACE, type: factor, levels: 3}
+      - {name: AGE, type: numeric, integer_valued: true, min: 14, max: 45}
+      - {name: LWT, type: numeric, integer_valued: true, min: 80, max: 250}
+      - {name: BWT, type: numeric, integer_valued: true, min: 709, max: 4990}
+  cohort_ps:
+    description: Observational cohort comparing treated and untreated patients; one row per patient; covariates for confounding adjustment.
+    columns:
+      - {name: TREATED, type: factor, levels: 2}
+      - {name: AGE, type: numeric}
+      - {name: SEX, type: factor, levels: 2}
+      - {name: BMI, type: numeric}
+      - {name: COMORBID, type: factor, levels: 2}
+  three_arm:
+    description: Three-arm dose-finding trial (placebo, low, high); one row per patient.
+    columns:
+      - {name: DOSE, type: factor, levels: 3}
+      - {name: SCORE, type: numeric}
+  cohort_rates:
+    description: Occupational cohort; one row per worker; number of events and person-years of follow-up.
+    columns:
+      - {name: EVENTS, type: numeric, integer_valued: true, min: 0, max: 6}
+      - {name: PYEARS, type: numeric}
+      - {name: EXPOSED, type: factor, levels: 2}
+
+items:
+  # ---------------------------------------------------- summary_continuous
+  - id: d001
+    question: What are the mean and standard deviation of age?
+    data: trial_baseline
+    endpoint: [AGE]
+    relevant: [{tool: descriptive.summary_continuous, grade: 2}, {tool: descriptive.baseline_characteristics, grade: 1}]
+    must_not: [continuous.mean_difference]
+    tags: [direct]
+
+  - id: d002
+    question: Median and interquartile range of BMI in each treatment arm.
+    data: trial_baseline
+    endpoint: [BMI]
+    relevant: [{tool: descriptive.summary_continuous, grade: 2}, {tool: descriptive.baseline_characteristics, grade: 1}]
+    must_not: [continuous.wilcoxon_rank_sum_hl]
+    tags: [direct]
+
+  - id: d003
+    question: Give me a five-number summary of weight loss.
+    data: lung_like
+    endpoint: [WT_LOSS]
+    relevant: [{tool: descriptive.summary_continuous, grade: 2}]
+    must_not: [survival.km_median]
+    tags: [technical, confusable:survival-data]
+
+  - id: d004
+    question: Mean FEV1 at each visit by arm.
+    data: long_fev
+    endpoint: [FEV1]
+    relevant: [{tool: descriptive.summary_continuous, grade: 2}]
+    must_not: [continuous.mmrm_visit_difference]
+    tags: [direct]
+
+  - id: d005
+    question: A 95% confidence interval for the average age of the patients.
+    data: trial_baseline
+    endpoint: [AGE]
+    relevant: [{tool: descriptive.summary_continuous, grade: 2}]
+    must_not: [continuous.mean_difference]
+    tags: [lay]
+
+  - id: d006
+    question: Describe the distribution of calories eaten per meal.
+    data: lung_like
+    endpoint: [MEAL_CAL]
+    relevant: [{tool: descriptive.summary_continuous, grade: 2}]
+    tags: [lay]
+
+  - id: d007
+    question: Average age.
+    data: trial_baseline
+    endpoint: [AGE]
+    relevant: [{tool: descriptive.summary_continuous, grade: 2}]
+    tags: [terse]
+
+  # ---------------------------------------------------- summary_categorical
+  - id: d008
+    question: How many patients are in each ECOG performance status category?
+    data: trial_baseline
+    endpoint: [ECOG]
+    relevant: [{tool: descriptive.summary_categorical, grade: 2}]
+    tags: [lay]
+
+  - id: d009
+    question: Frequency table of race by arm, n (%).
+    data: trial_baseline
+    endpoint: [RACE]
+    relevant: [{tool: descriptive.summary_categorical, grade: 2}, {tool: descriptive.baseline_characteristics, grade: 1}]
+    must_not: [categorical.association_test]
+    tags: [direct]
+
+  - id: d010
+    question: What percentage of patients in each arm are diabetic?
+    data: trial_baseline
+    endpoint: [DIABETES]
+    relevant: [{tool: descriptive.summary_categorical, grade: 2}, {tool: categorical.proportion_ci, grade: 1}]
+    must_not: [categorical.risk_difference]
+    tags: [lay]
+
+  - id: d011
+    question: Counts of the FEV1 category at each visit.
+    data: long_fev
+    endpoint: [FEV1_CAT]
+    relevant: [{tool: descriptive.summary_categorical, grade: 2}]
+    must_not: [descriptive.shift_table]
+    tags: [direct, confusable:summary-vs-shift]
+
+  # ---------------------------------------------------- correlation
+  - id: d012
+    question: Correlation between age and weight loss.
+    data: lung_like
+    endpoint: [AGE, WT_LOSS]
+    relevant: [{tool: descriptive.correlation, grade: 2}]
+    tags: [direct]
+
+  - id: d013
+    question: Spearman rank correlation between BMI and age.
+    data: trial_baseline
+    endpoint: [BMI, AGE]
+    relevant: [{tool: descriptive.correlation, grade: 2}]
+    tags: [technical]
+
+  - id: d014
+    question: Are birth weight and the mother's weight related? Give Pearson's r with a confidence interval.
+    data: birthwt_like
+    endpoint: [BWT, LWT]
+    relevant: [{tool: descriptive.correlation, grade: 2}]
+    tags: [indirect]
+
+  - id: d015
+    question: Kendall's tau between calories and weight loss.
+    data: lung_like
+    endpoint: [MEAL_CAL, WT_LOSS]
+    relevant: [{tool: descriptive.correlation, grade: 2}]
+    tags: [technical]
+
+  # ---------------------------------------------------- standardized_mean_difference
+  - id: d016
+    question: Check covariate balance between treated and untreated patients with standardized differences.
+    data: cohort_ps
+    endpoint: [AGE, BMI, COMORBID]
+    relevant: [{tool: descriptive.standardized_mean_difference, grade: 2}, {tool: descriptive.baseline_characteristics, grade: 1}]
+    tags: [direct]
+
+  - id: d017
+    question: Standardized mean difference in age between the arms.
+    data: trial_baseline
+    endpoint: [AGE]
+    relevant: [{tool: descriptive.standardized_mean_difference, grade: 2}]
+    must_not: [continuous.mean_difference]
+    tags: [direct, confusable:smd-vs-test]
+
+  - id: d018
+    question: Are the treated and untreated groups balanced on BMI and sex? I want SMDs, not p-values.
+    data: cohort_ps
+    endpoint: [BMI, SEX]
+    relevant: [{tool: descriptive.standardized_mean_difference, grade: 2}]
+    must_not: [categorical.association_test, continuous.mean_difference]
+    tags: [lay, confusable:smd-vs-test]
+
+  # ---------------------------------------------------- shift_table
+  - id: d019
+    question: Shift table of FEV1 category from visit 1 to visit 4 by arm.
+    data: long_fev
+    endpoint: [FEV1_CAT]
+    relevant: [{tool: descriptive.shift_table, grade: 2}]
+    must_not: [descriptive.summary_categorical]
+    tags: [direct, confusable:summary-vs-shift]
+
+  - id: d020
+    question: How many patients moved from the low to the high FEV1 category between the first and last visit?
+    data: long_fev
+    endpoint: [FEV1_CAT]
+    relevant: [{tool: descriptive.shift_table, grade: 2}]
+    tags: [lay, confusable:summary-vs-shift]
+
+  - id: d021
+    question: Crosstab of the baseline category against the week 4 category for each patient.
+    data: long_fev
+    endpoint: [FEV1_CAT]
+    relevant: [{tool: descriptive.shift_table, grade: 2}]
+    tags: [indirect]
+
+  # ---------------------------------------------------- baseline_characteristics
+  - id: d022
+    question: Make a Table 1 of baseline characteristics by arm.
+    data: trial_baseline
+    endpoint: [AGE, SEX, RACE]
+    relevant: [{tool: descriptive.baseline_characteristics, grade: 2}]
+    tags: [direct]
+
+  - id: d023
+    question: Demographics table comparing the two arms, with p-values.
+    data: trial_baseline
+    endpoint: [AGE, SEX, BMI]
+    relevant: [{tool: descriptive.baseline_characteristics, grade: 2}]
+    must_not: [continuous.mean_difference, categorical.association_test]
+    tags: [direct]
+
+  - id: d024
+    question: Summarize age, sex and ECOG at baseline for each treatment group in one table.
+    data: trial_baseline
+    endpoint: [AGE, SEX, ECOG]
+    relevant: [{tool: descriptive.baseline_characteristics, grade: 2}]
+    tags: [lay]
+
+  - id: d025
+    question: Patient characteristics of the mothers by smoking status.
+    data: birthwt_like
+    endpoint: [AGE, LWT, RACE]
+    relevant: [{tool: descriptive.baseline_characteristics, grade: 2}]
+    tags: [indirect]
+
+  # ---------------------------------------------------- cross-toolkit (another toolkit's tool is right)
+  - id: d026
+    question: Proportion of responders with a 95% confidence interval.
+    data: trial_baseline
+    endpoint: [RESPONSE]
+    relevant: [{tool: categorical.proportion_ci, grade: 2}]
+    must_not: [descriptive.summary_categorical]
+    tags: [direct, confusable:summary-vs-ci]
+
+  - id: d027
+    question: t-test of age by arm.
+    data: trial_baseline
+    endpoint: [AGE]
+    relevant: [{tool: continuous.mean_difference, grade: 2}]
+    must_not: [descriptive.summary_continuous, descriptive.baseline_characteristics]
+    tags: [terse, confusable:summary-vs-test]
+
+  - id: d028
+    question: Median survival time by sex.
+    data: lung_like
+    endpoint: [TIME, STATUS]
+    relevant: [{tool: survival.km_median, grade: 2}]
+    must_not: [descriptive.summary_continuous]
+    tags: [direct, confusable:survival-data]
+
+  - id: d029
+    question: Events per 100 patient-years in the exposed and unexposed workers.
+    data: cohort_rates
+    endpoint: [EVENTS]
+    relevant: [{tool: categorical.rate_ci, grade: 2}]
+    must_not: [descriptive.summary_continuous, descriptive.summary_categorical]
+    tags: [direct]
+
+  - id: d030
+    question: Is the mean score different across the three dose groups?
+    data: three_arm
+    endpoint: [SCORE]
+    relevant: [{tool: continuous.oneway_anova, grade: 2}, {tool: continuous.kruskal_wallis, grade: 1}]
+    must_not: [descriptive.summary_continuous]
+    tags: [lay, confusable:summary-vs-test]
+
+  - id: d031
+    question: Test whether the proportion of diabetic patients differs between the arms.
+    data: trial_baseline
+    endpoint: [DIABETES]
+    relevant: [{tool: categorical.association_test, grade: 2}, {tool: categorical.risk_difference, grade: 2}]
+    must_not: [descriptive.summary_categorical]
+    tags: [lay, confusable:summary-vs-test]
+
+  # ---------------------------------------------------- unanswerable (wish list or planned)
+  - id: d032
+    question: How much data is missing in each variable?
+    data: trial_baseline
+    relevant: []
+    answerable: false
+    must_not: [descriptive.summary_continuous, descriptive.summary_categorical, descriptive.baseline_characteristics]
+    tags: [unanswerable]
+
+  - id: d033
+    question: Cohen's d for the effect of treatment on BMI.
+    data: trial_baseline
+    relevant: []
+    answerable: false
+    acceptable_fallback: [descriptive.standardized_mean_difference]
+    tags: [unanswerable, wish_list]
+
+  - id: d034
+    question: Intraclass correlation for agreement between the two weight measurements.
+    data: lung_like
+    relevant: []
+    answerable: false
+    must_not: [descriptive.correlation]
+    tags: [unanswerable, wish_list]
+
+  - id: d035
+    question: Stuart-Maxwell test of marginal homogeneity for the FEV1 category at visits 1 and 4.
+    data: long_fev
+    relevant: []
+    answerable: false
+    acceptable_fallback: [descriptive.shift_table]
+    tags: [unanswerable, wish_list]

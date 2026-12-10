@@ -25,9 +25,9 @@ description: >
   missing, mean and standard deviation (SD), median with the interquartile
   range (Q1, Q3), minimum and maximum, overall or by group (e.g. study arm), and by
   visit for repeated measurements. Optionally gives a confidence interval
-  (CI) for a single mean or median. Describes; it does not compare groups.
+  (CI) for the mean or median. Describes; it does not compare groups.
 
-aliases: [descriptive statistics, summary statistics, summarize, describe, mean and SD, mean (SD), median and IQR, interquartile range, IQR, five-number summary, quartiles, min max, range, confidence interval for the mean, CI for the mean, confidence interval for the median, CI for the median, by visit]
+aliases: [descriptive statistics, summary statistics, summarize, describe, mean and SD, mean (SD), median and IQR, interquartile range, IQR, five-number summary, quartiles, min max, range, confidence interval for the mean, CI for the mean, confidence interval for the median, CI for the median, by visit, mean at each visit, mean by group, average value]
 
 when_to_use:
   - Summarizing one or more numeric variables, overall or by group

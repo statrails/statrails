@@ -41,8 +41,14 @@ def of(prefix: str) -> dict[str, dict]:
 # ------------------------------------------------- no-endpoint path (V1a, V1b)
 
 
+# Items moved out of those files after the recording (their fixture entries are skipped).
+REMOVED_AFTER_FIXTURE = {"continuous/c030"}  # TK4 M5: moved to descriptive.yaml as d012
+
+
 def fixture_cases():
     for key, want in FIXTURE["items"].items():
+        if key in REMOVED_AFTER_FIXTURE:
+            continue
         stem, item_id = key.split("/")
         item = next(it for it in EVALS[stem]["items"] if it["id"] == item_id)
         yield pytest.param(EVALS[stem]["signatures"][item["data"]], item["question"], want, id=key)
@@ -73,7 +79,8 @@ def test_fixture_covers_every_eval_item():
     """Every item of the fixture's eval files is in it (later files, e.g. categorical, postdate it)."""
     keys = {f"{stem}/{it['id']}" for stem in FIXTURE_STEMS for it in EVALS[stem]["items"]}
     assert ADDED_AFTER_FIXTURE <= keys
-    assert set(FIXTURE["items"]) == keys - ADDED_AFTER_FIXTURE
+    assert not REMOVED_AFTER_FIXTURE & keys
+    assert set(FIXTURE["items"]) - REMOVED_AFTER_FIXTURE == keys - ADDED_AFTER_FIXTURE
 
 
 # ------------------------------------------------------------- the rule (V2-V8)

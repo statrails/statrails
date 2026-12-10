@@ -27,7 +27,7 @@ description: >
   with a "Missing" row. Describes; it does not test or give confidence
   intervals.
 
-aliases: [frequency table, frequencies, counts and percentages, n (%), number and percent, proportions by group, distribution of categories, tabulate, tabulation, one-way table, crosstab of a variable by group, categorical summary, by visit]
+aliases: [frequency table, frequencies, counts and percentages, n (%), number and percent, proportions by group, distribution of categories, tabulate, tabulation, one-way table, crosstab of a variable by group, categorical summary, by visit, counts at each visit, number in each category, percentage in each group]
 
 when_to_use:
   - Counting the levels of one or more categorical (factor or binary) variables, overall or by group
