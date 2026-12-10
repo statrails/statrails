@@ -1,0 +1,22 @@
+# Caddy in front of the StatRails server on statrails-dev-1.
+# Caddy gets and renews the TLS certificate for api.statrails.com (the
+# Cloudflare record must be DNS-only, so Let's Encrypt reaches this VM) and
+# forwards everything to the server, which listens on 127.0.0.1:8000 only.
+#
+# Install: sudo cp deploy/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy
+
+api.statrails.com {
+	# Access logs go to journald (named in the collaborator data notice).
+	log {
+		output stderr
+		format console
+	}
+
+	reverse_proxy 127.0.0.1:8000 {
+		# /mcp streams Server-Sent Events: send bytes as they arrive.
+		flush_interval -1
+		# /worker is a WebSocket: Caddy passes the Upgrade through by default.
+		# Keep long-lived worker connections across Caddy config reloads.
+		stream_close_delay 1h
+	}
+}

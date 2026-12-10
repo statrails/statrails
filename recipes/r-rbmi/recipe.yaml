@@ -1,0 +1,88 @@
+# rbmi (CRAN) as a noarch conda package for the statrails channel.
+# Pure R (NeedsCompilation: no), so one build serves win-64 and linux-64.
+# Same layout as recipes/r-survrm2 (see the notes there on lowercase
+# lib/R/library).
+#
+# Imports (rbmi 1.7.1 DESCRIPTION): mmrm, pkgload, Matrix, tools, methods, R6,
+# assertthat, jinjar, fs, stringr, lifecycle. tools and methods ship with R;
+# the rest are conda-forge packages with win-64 r45 or noarch builds.
+# rstan is only in Suggests: the full Bayesian method (method_bayes) is not
+# used by StatRails (conditional mean + jackknife and approximate Bayesian
+# only), and rstan must not be added here.
+#
+# Build with: pixi run -e build build-addons
+
+context:
+  cran_version: "1.7.1"
+  version: "1.7.1"
+
+package:
+  name: r-rbmi
+  version: ${{ version }}
+
+source:
+  url:
+    - https://cran.r-project.org/src/contrib/rbmi_${{ cran_version }}.tar.gz
+    - https://cran.r-project.org/src/contrib/Archive/rbmi/rbmi_${{ cran_version }}.tar.gz
+  sha256: b157591e636052f8f55a128626ec4b8ac9f4b8dc8c9827f1f850c24c39048811
+
+build:
+  number: 0
+  noarch: generic
+  script:
+    env:
+      # Keep the build independent of the builder's own R setup.
+      R_PROFILE_USER: nonexistent-statrails-profile
+      R_ENVIRON_USER: nonexistent-statrails-environ
+      R_LIBS_USER: nonexistent-statrails-library
+    content:
+      - if: win
+        then:
+          - if not exist "%PREFIX%\lib\R\library" mkdir "%PREFIX%\lib\R\library"
+          - '"%BUILD_PREFIX%\Lib\R\bin\x64\Rcmd.exe" INSTALL --no-multiarch --library="%PREFIX%\lib\R\library" .'
+        else:
+          - mkdir -p "$PREFIX/lib/R/library"
+          - '"$BUILD_PREFIX/bin/R" CMD INSTALL --library="$PREFIX/lib/R/library" .'
+
+requirements:
+  build:
+    - r-base ==4.5.1
+    - r-mmrm
+    - r-pkgload
+    - r-matrix
+    - r-r6
+    - r-assertthat
+    - r-jinjar
+    - r-fs
+    - r-stringr
+    - r-lifecycle
+  run:
+    - r-base >=4.5
+    - r-mmrm
+    - r-pkgload
+    - r-matrix
+    - r-r6
+    - r-assertthat
+    - r-jinjar
+    - r-fs
+    - r-stringr
+    - r-lifecycle
+
+tests:
+  # Smoke test: loads and has the expected version. The draws/condmean fit on
+  # antidepressant_data is checked in the statrails env (TK5 M0) and by the
+  # reference_based_mi golden tests.
+  - script:
+      - if: win
+        then:
+          - '"%PREFIX%\Lib\R\bin\x64\Rscript.exe" -e "library(rbmi); stopifnot(packageVersion(''rbmi'') == ''1.7.1'')"'
+        else:
+          - Rscript -e "library(rbmi); stopifnot(packageVersion('rbmi') == '1.7.1')"
+    requirements:
+      run:
+        - r-base ==4.5.1
+
+about:
+  homepage: https://CRAN.R-project.org/package=rbmi
+  license: Apache-2.0
+  summary: Reference Based Multiple Imputation

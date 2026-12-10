@@ -1,0 +1,74 @@
+# R runtime environment for StatRails tool runs.
+#
+# The Python app (server, worker) stays on venv/pip; pixi manages only the R
+# that executes tool scripts. R and survival are pinned exactly to the
+# versions the golden tests were computed with. Other R packages use ranges;
+# pixi.lock holds the exact builds.
+#
+# survRM2, ratesci and rbmi are not on conda-forge. They are built from recipes/r-*
+# with rattler-build (`pixi run -e build build-addons`, output in
+# channels/statrails, not committed) and published by committing them to the
+# statrails/conda-addons repo, which GitHub Pages serves as a static channel
+# (see that repo's README).
+# A hosted channel keeps pixi.lock portable: pixi records local channels by
+# absolute path.
+
+[workspace]
+name = "statrails-r"
+channels = ["conda-forge", "https://statrails.github.io/conda-addons"]
+platforms = ["win-64", "linux-64"]
+
+[dependencies]
+r-base = "==4.5.1"
+r-survival = "==3.8_6"
+r-survrm2 = "==1.0_5"
+r-arrow = ">=17"
+r-jsonlite = ">=1.8"
+r-yaml = ">=2.3"
+r-digest = ">=0.6"
+# Continuous & longitudinal toolkit (TK2): ANCOVA/MMRM least-squares means,
+# MMRM, and independent references for golden tests (coin, MASS, nlme).
+r-emmeans = "*"
+r-mmrm = "*"
+r-coin = "*"
+r-mass = "*"
+r-nlme = "*"
+
+# Categorical toolkit (TK3). Only packages that some tool's declared `calls`
+# use; golden-test reference packages (epitools, binom, glmmTMB, ...) are not
+# runtime dependencies. ratesci comes from statrails/conda-addons. MASS is
+# listed once, above.
+r-ratesci = "==1.1.1"
+r-desctools = ">=0.99.60"
+r-exact2x2 = ">=1.7"
+r-logistf = ">=1.26"
+r-marginaleffects = ">=0.25"
+r-ordinal = ">=2023.12"
+r-sandwich = ">=3.1"
+
+# Descriptive toolkit (TK4): standardized mean differences. DescTools (above)
+# also gives the median CI. Golden-test reference packages (tableone,
+# gtsummary, Hmisc, stddiff, onewaytests) are not runtime dependencies.
+r-smd = ">=0.8"
+
+# Missing data toolkit (TK5): multiple imputation (mice) and reference-based
+# MI / tipping point (rbmi, from statrails/conda-addons; pure R, no rstan).
+# No naniar: its import r-norm has no R 4.5 build for win-64.
+r-mice = ">=3.17"
+r-rbmi = "==1.7.1"
+
+[feature.build.dependencies]
+rattler-build = "*"
+rattler-index = "*"
+
+[feature.build.tasks]
+# Builds every recipe under recipes/, then re-indexes with --force: a plain
+# re-index keeps the old sha256 of a package rebuilt under the same file name,
+# so the local repodata.json used for testing before publishing goes stale
+# (seen 2026-12-09). A rebuild of an already-published package
+# (same version and build number) is not byte-identical: publish only the new
+# package, or bump the recipe's build number.
+build-addons = "rattler-build build --recipe-dir recipes --output-dir channels/statrails && rattler-index fs --force channels/statrails"
+
+[environments]
+build = { features = ["build"], no-default-feature = true }

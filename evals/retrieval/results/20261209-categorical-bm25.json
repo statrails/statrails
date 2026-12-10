@@ -1,0 +1,2415 @@
+{
+  "corpus": "all toolkits",
+  "n_cards": 34,
+  "random (filter only)": {
+    "recall@1": 0.1144064335451894,
+    "recall@3": 0.23412839154465956
+  },
+  "bm25 desc": {
+    "n_single": 55,
+    "recall@1": 0.5454545454545454,
+    "recall@3": 0.8545454545454545,
+    "mrr": 0.7090794471229254,
+    "ndcg@5": 0.7559174423881285,
+    "set_recall@5": NaN,
+    "confusion_rate": 0.24324324324324326,
+    "n_confusable": 37,
+    "abstention_auc": 0.8727272727272727,
+    "by_tag": {
+      "direct": {
+        "n": 17,
+        "recall@1": 0.47058823529411764,
+        "recall@3": 0.8235294117647058
+      },
+      "technical": {
+        "n": 16,
+        "recall@1": 0.6875,
+        "recall@3": 1.0
+      },
+      "lay": {
+        "n": 13,
+        "recall@1": 0.3076923076923077,
+        "recall@3": 0.6153846153846154
+      },
+      "terse": {
+        "n": 8,
+        "recall@1": 0.75,
+        "recall@3": 1.0
+      },
+      "indirect": {
+        "n": 1,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      }
+    },
+    "misses_at_1": [
+      {
+        "id": "k001",
+        "rank": 2,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.proportion_ci",
+          "categorical.trend_test"
+        ]
+      },
+      {
+        "id": "k005",
+        "rank": 3,
+        "top": [
+          "categorical.marginal_risk_difference",
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.risk_difference"
+        ]
+      },
+      {
+        "id": "k007",
+        "rank": 3,
+        "top": [
+          "categorical.marginal_risk_ratio",
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.risk_ratio"
+        ]
+      },
+      {
+        "id": "k008",
+        "rank": 13,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.trend_test",
+          "categorical.proportion_ci"
+        ]
+      },
+      {
+        "id": "k009",
+        "rank": 2,
+        "top": [
+          "categorical.risk_difference",
+          "categorical.risk_ratio",
+          "categorical.odds_ratio"
+        ]
+      },
+      {
+        "id": "k010",
+        "rank": 4,
+        "top": [
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.proportional_odds_or_adjusted",
+          "continuous.ancova_adjusted_mean_difference"
+        ]
+      },
+      {
+        "id": "k011",
+        "rank": 2,
+        "top": [
+          "categorical.association_test",
+          "categorical.odds_ratio",
+          "categorical.proportional_odds_or_unadjusted"
+        ]
+      },
+      {
+        "id": "k013",
+        "rank": 2,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.association_test",
+          "categorical.logistic_or_adjusted"
+        ]
+      },
+      {
+        "id": "k023",
+        "rank": 2,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.logistic_or_adjusted",
+          "categorical.proportional_odds_or_adjusted"
+        ]
+      },
+      {
+        "id": "k027",
+        "rank": 9,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "continuous.wilcoxon_rank_sum_hl",
+          "categorical.proportional_odds_or_unadjusted"
+        ]
+      },
+      {
+        "id": "k028",
+        "rank": 2,
+        "top": [
+          "continuous.mean_difference",
+          "categorical.marginal_risk_difference",
+          "categorical.marginal_risk_ratio"
+        ]
+      },
+      {
+        "id": "k029",
+        "rank": 2,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.marginal_risk_ratio",
+          "categorical.logistic_or_adjusted"
+        ]
+      },
+      {
+        "id": "k055",
+        "rank": 3,
+        "top": [
+          "continuous.mean_difference",
+          "categorical.trend_test",
+          "categorical.marginal_risk_ratio"
+        ]
+      },
+      {
+        "id": "k033",
+        "rank": 6,
+        "top": [
+          "categorical.risk_ratio",
+          "categorical.negbin_rate_ratio_unadjusted",
+          "categorical.negbin_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k034",
+        "rank": 2,
+        "top": [
+          "categorical.rate_ci",
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k057",
+        "rank": 3,
+        "top": [
+          "categorical.rate_ci",
+          "categorical.risk_ratio",
+          "categorical.poisson_rate_ratio_unadjusted"
+        ]
+      },
+      {
+        "id": "k035",
+        "rank": 4,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "continuous.mean_difference",
+          "categorical.negbin_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k058",
+        "rank": 8,
+        "top": [
+          "continuous.mean_difference",
+          "continuous.wilcoxon_rank_sum_hl",
+          "continuous.ancova_adjusted_mean_difference"
+        ]
+      },
+      {
+        "id": "k059",
+        "rank": 2,
+        "top": [
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.negbin_rate_ratio_unadjusted",
+          "continuous.ancova_adjusted_mean_difference"
+        ]
+      },
+      {
+        "id": "k042",
+        "rank": 2,
+        "top": [
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.logistic_or_adjusted"
+        ]
+      },
+      {
+        "id": "k043",
+        "rank": 2,
+        "top": [
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.proportional_odds_or_unadjusted",
+          "continuous.wilcoxon_rank_sum_hl"
+        ]
+      },
+      {
+        "id": "k044",
+        "rank": 2,
+        "top": [
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.odds_ratio"
+        ]
+      },
+      {
+        "id": "k061",
+        "rank": 7,
+        "top": [
+          "categorical.association_test",
+          "categorical.logistic_or_adjusted",
+          "categorical.marginal_risk_difference"
+        ]
+      },
+      {
+        "id": "k046",
+        "rank": 23,
+        "top": [
+          "survival.rmst",
+          "categorical.trend_test",
+          "categorical.proportion_ci"
+        ]
+      },
+      {
+        "id": "k048",
+        "rank": 2,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "continuous.mean_difference",
+          "categorical.risk_difference"
+        ]
+      }
+    ],
+    "confusions": [
+      {
+        "id": "k008",
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.trend_test",
+          "categorical.proportion_ci"
+        ]
+      },
+      {
+        "id": "k027",
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "continuous.wilcoxon_rank_sum_hl",
+          "categorical.proportional_odds_or_unadjusted"
+        ]
+      },
+      {
+        "id": "k033",
+        "top": [
+          "categorical.risk_ratio",
+          "categorical.negbin_rate_ratio_unadjusted",
+          "categorical.negbin_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k057",
+        "top": [
+          "categorical.rate_ci",
+          "categorical.risk_ratio",
+          "categorical.poisson_rate_ratio_unadjusted"
+        ]
+      },
+      {
+        "id": "k059",
+        "top": [
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.negbin_rate_ratio_unadjusted",
+          "continuous.ancova_adjusted_mean_difference"
+        ]
+      },
+      {
+        "id": "k042",
+        "top": [
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.logistic_or_adjusted"
+        ]
+      },
+      {
+        "id": "k044",
+        "top": [
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.odds_ratio"
+        ]
+      },
+      {
+        "id": "k061",
+        "top": [
+          "categorical.association_test",
+          "categorical.logistic_or_adjusted",
+          "categorical.marginal_risk_difference"
+        ]
+      },
+      {
+        "id": "k046",
+        "top": [
+          "survival.rmst",
+          "categorical.trend_test",
+          "categorical.proportion_ci"
+        ]
+      }
+    ]
+  },
+  "bm25 title+aliases+desc": {
+    "n_single": 55,
+    "recall@1": 0.6363636363636364,
+    "recall@3": 0.9090909090909091,
+    "mrr": 0.7826540126540128,
+    "ndcg@5": 0.8246922276406008,
+    "set_recall@5": NaN,
+    "confusion_rate": 0.24324324324324326,
+    "n_confusable": 37,
+    "abstention_auc": 0.9,
+    "by_tag": {
+      "direct": {
+        "n": 17,
+        "recall@1": 0.5294117647058824,
+        "recall@3": 1.0
+      },
+      "technical": {
+        "n": 16,
+        "recall@1": 0.8125,
+        "recall@3": 1.0
+      },
+      "lay": {
+        "n": 13,
+        "recall@1": 0.38461538461538464,
+        "recall@3": 0.6153846153846154
+      },
+      "terse": {
+        "n": 8,
+        "recall@1": 0.875,
+        "recall@3": 1.0
+      },
+      "indirect": {
+        "n": 1,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      }
+    },
+    "misses_at_1": [
+      {
+        "id": "k007",
+        "rank": 2,
+        "top": [
+          "categorical.marginal_risk_ratio",
+          "categorical.risk_ratio",
+          "continuous.ancova_adjusted_mean_difference"
+        ]
+      },
+      {
+        "id": "k008",
+        "rank": 13,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.trend_test",
+          "categorical.proportion_ci"
+        ]
+      },
+      {
+        "id": "k009",
+        "rank": 2,
+        "top": [
+          "categorical.risk_difference",
+          "categorical.risk_ratio",
+          "categorical.odds_ratio"
+        ]
+      },
+      {
+        "id": "k011",
+        "rank": 2,
+        "top": [
+          "categorical.association_test",
+          "categorical.odds_ratio",
+          "categorical.logistic_or_adjusted"
+        ]
+      },
+      {
+        "id": "k013",
+        "rank": 2,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.association_test",
+          "categorical.logistic_or_adjusted"
+        ]
+      },
+      {
+        "id": "k023",
+        "rank": 2,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.logistic_or_adjusted",
+          "categorical.proportional_odds_or_adjusted"
+        ]
+      },
+      {
+        "id": "k027",
+        "rank": 10,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.proportion_ci",
+          "categorical.poisson_rate_ratio_unadjusted"
+        ]
+      },
+      {
+        "id": "k029",
+        "rank": 2,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.marginal_risk_ratio",
+          "categorical.risk_ratio"
+        ]
+      },
+      {
+        "id": "k033",
+        "rank": 2,
+        "top": [
+          "categorical.risk_ratio",
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k034",
+        "rank": 2,
+        "top": [
+          "categorical.rate_ci",
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k057",
+        "rank": 3,
+        "top": [
+          "categorical.rate_ci",
+          "categorical.risk_ratio",
+          "categorical.poisson_rate_ratio_unadjusted"
+        ]
+      },
+      {
+        "id": "k035",
+        "rank": 2,
+        "top": [
+          "categorical.negbin_rate_ratio_adjusted",
+          "categorical.poisson_rate_ratio_adjusted",
+          "continuous.ancova_adjusted_mean_difference"
+        ]
+      },
+      {
+        "id": "k058",
+        "rank": 7,
+        "top": [
+          "categorical.rate_ci",
+          "continuous.mean_difference",
+          "categorical.poisson_rate_ratio_unadjusted"
+        ]
+      },
+      {
+        "id": "k059",
+        "rank": 2,
+        "top": [
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.negbin_rate_ratio_unadjusted",
+          "continuous.ancova_adjusted_mean_difference"
+        ]
+      },
+      {
+        "id": "k041",
+        "rank": 2,
+        "top": [
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.odds_ratio"
+        ]
+      },
+      {
+        "id": "k042",
+        "rank": 2,
+        "top": [
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.logistic_or_adjusted"
+        ]
+      },
+      {
+        "id": "k044",
+        "rank": 2,
+        "top": [
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.logistic_or_adjusted"
+        ]
+      },
+      {
+        "id": "k061",
+        "rank": 7,
+        "top": [
+          "categorical.association_test",
+          "categorical.logistic_or_adjusted",
+          "categorical.marginal_risk_difference"
+        ]
+      },
+      {
+        "id": "k046",
+        "rank": 4,
+        "top": [
+          "survival.rmst",
+          "categorical.proportion_ci",
+          "categorical.trend_test"
+        ]
+      },
+      {
+        "id": "k048",
+        "rank": 2,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "continuous.mean_difference",
+          "categorical.risk_difference"
+        ]
+      }
+    ],
+    "confusions": [
+      {
+        "id": "k008",
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.trend_test",
+          "categorical.proportion_ci"
+        ]
+      },
+      {
+        "id": "k027",
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.proportion_ci",
+          "categorical.poisson_rate_ratio_unadjusted"
+        ]
+      },
+      {
+        "id": "k033",
+        "top": [
+          "categorical.risk_ratio",
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k057",
+        "top": [
+          "categorical.rate_ci",
+          "categorical.risk_ratio",
+          "categorical.poisson_rate_ratio_unadjusted"
+        ]
+      },
+      {
+        "id": "k059",
+        "top": [
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.negbin_rate_ratio_unadjusted",
+          "continuous.ancova_adjusted_mean_difference"
+        ]
+      },
+      {
+        "id": "k042",
+        "top": [
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.logistic_or_adjusted"
+        ]
+      },
+      {
+        "id": "k044",
+        "top": [
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.logistic_or_adjusted"
+        ]
+      },
+      {
+        "id": "k061",
+        "top": [
+          "categorical.association_test",
+          "categorical.logistic_or_adjusted",
+          "categorical.marginal_risk_difference"
+        ]
+      },
+      {
+        "id": "k046",
+        "top": [
+          "survival.rmst",
+          "categorical.proportion_ci",
+          "categorical.trend_test"
+        ]
+      }
+    ]
+  },
+  "bm25 +estimand+when_to_use": {
+    "n_single": 55,
+    "recall@1": 0.5818181818181818,
+    "recall@3": 0.9272727272727272,
+    "mrr": 0.7613498622589533,
+    "ndcg@5": 0.807831634719668,
+    "set_recall@5": NaN,
+    "confusion_rate": 0.2702702702702703,
+    "n_confusable": 37,
+    "abstention_auc": 0.8469696969696969,
+    "by_tag": {
+      "direct": {
+        "n": 17,
+        "recall@1": 0.4117647058823529,
+        "recall@3": 1.0
+      },
+      "technical": {
+        "n": 16,
+        "recall@1": 0.8125,
+        "recall@3": 1.0
+      },
+      "lay": {
+        "n": 13,
+        "recall@1": 0.38461538461538464,
+        "recall@3": 0.6923076923076923
+      },
+      "terse": {
+        "n": 8,
+        "recall@1": 0.75,
+        "recall@3": 1.0
+      },
+      "indirect": {
+        "n": 1,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      }
+    },
+    "misses_at_1": [
+      {
+        "id": "k007",
+        "rank": 2,
+        "top": [
+          "categorical.marginal_risk_ratio",
+          "categorical.risk_ratio",
+          "categorical.risk_difference"
+        ]
+      },
+      {
+        "id": "k008",
+        "rank": 8,
+        "top": [
+          "categorical.risk_difference",
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.proportion_ci"
+        ]
+      },
+      {
+        "id": "k009",
+        "rank": 2,
+        "top": [
+          "categorical.risk_difference",
+          "categorical.risk_ratio",
+          "categorical.odds_ratio"
+        ]
+      },
+      {
+        "id": "k011",
+        "rank": 2,
+        "top": [
+          "categorical.association_test",
+          "categorical.odds_ratio",
+          "categorical.proportion_ci"
+        ]
+      },
+      {
+        "id": "k013",
+        "rank": 2,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.association_test",
+          "categorical.logistic_or_adjusted"
+        ]
+      },
+      {
+        "id": "k023",
+        "rank": 2,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.logistic_or_adjusted",
+          "categorical.proportional_odds_or_adjusted"
+        ]
+      },
+      {
+        "id": "k024",
+        "rank": 2,
+        "top": [
+          "categorical.odds_ratio",
+          "categorical.logistic_or_adjusted",
+          "categorical.proportional_odds_or_adjusted"
+        ]
+      },
+      {
+        "id": "k027",
+        "rank": 11,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.proportion_ci"
+        ]
+      },
+      {
+        "id": "k029",
+        "rank": 2,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.marginal_risk_ratio",
+          "categorical.risk_ratio"
+        ]
+      },
+      {
+        "id": "k033",
+        "rank": 2,
+        "top": [
+          "categorical.risk_ratio",
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k034",
+        "rank": 2,
+        "top": [
+          "categorical.rate_ci",
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k057",
+        "rank": 2,
+        "top": [
+          "categorical.rate_ci",
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.risk_ratio"
+        ]
+      },
+      {
+        "id": "k058",
+        "rank": 8,
+        "top": [
+          "categorical.rate_ci",
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.negbin_rate_ratio_unadjusted"
+        ]
+      },
+      {
+        "id": "k038",
+        "rank": 2,
+        "top": [
+          "categorical.negbin_rate_ratio_adjusted",
+          "categorical.negbin_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_unadjusted"
+        ]
+      },
+      {
+        "id": "k059",
+        "rank": 2,
+        "top": [
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.negbin_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k039",
+        "rank": 2,
+        "top": [
+          "categorical.negbin_rate_ratio_unadjusted",
+          "categorical.negbin_rate_ratio_adjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k041",
+        "rank": 2,
+        "top": [
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.odds_ratio"
+        ]
+      },
+      {
+        "id": "k042",
+        "rank": 2,
+        "top": [
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.logistic_or_adjusted"
+        ]
+      },
+      {
+        "id": "k044",
+        "rank": 2,
+        "top": [
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.logistic_or_adjusted"
+        ]
+      },
+      {
+        "id": "k045",
+        "rank": 2,
+        "top": [
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.odds_ratio"
+        ]
+      },
+      {
+        "id": "k061",
+        "rank": 2,
+        "top": [
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.association_test"
+        ]
+      },
+      {
+        "id": "k046",
+        "rank": 5,
+        "top": [
+          "survival.rmst",
+          "categorical.proportion_ci",
+          "categorical.trend_test"
+        ]
+      },
+      {
+        "id": "k048",
+        "rank": 3,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.risk_difference",
+          "continuous.mean_difference"
+        ]
+      }
+    ],
+    "confusions": [
+      {
+        "id": "k024",
+        "top": [
+          "categorical.odds_ratio",
+          "categorical.logistic_or_adjusted",
+          "categorical.proportional_odds_or_adjusted"
+        ]
+      },
+      {
+        "id": "k027",
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.proportion_ci"
+        ]
+      },
+      {
+        "id": "k033",
+        "top": [
+          "categorical.risk_ratio",
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k057",
+        "top": [
+          "categorical.rate_ci",
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.risk_ratio"
+        ]
+      },
+      {
+        "id": "k038",
+        "top": [
+          "categorical.negbin_rate_ratio_adjusted",
+          "categorical.negbin_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_unadjusted"
+        ]
+      },
+      {
+        "id": "k059",
+        "top": [
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.negbin_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k042",
+        "top": [
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.logistic_or_adjusted"
+        ]
+      },
+      {
+        "id": "k044",
+        "top": [
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.logistic_or_adjusted"
+        ]
+      },
+      {
+        "id": "k046",
+        "top": [
+          "survival.rmst",
+          "categorical.proportion_ci",
+          "categorical.trend_test"
+        ]
+      },
+      {
+        "id": "k048",
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.risk_difference",
+          "continuous.mean_difference"
+        ]
+      }
+    ]
+  },
+  "bm25 +when_not_to_use": {
+    "n_single": 55,
+    "recall@1": 0.5818181818181818,
+    "recall@3": 0.9272727272727272,
+    "mrr": 0.7495533254624165,
+    "ndcg@5": 0.7997540946204752,
+    "set_recall@5": NaN,
+    "confusion_rate": 0.24324324324324326,
+    "n_confusable": 37,
+    "abstention_auc": 0.8151515151515152,
+    "by_tag": {
+      "direct": {
+        "n": 17,
+        "recall@1": 0.4117647058823529,
+        "recall@3": 1.0
+      },
+      "technical": {
+        "n": 16,
+        "recall@1": 0.8125,
+        "recall@3": 1.0
+      },
+      "lay": {
+        "n": 13,
+        "recall@1": 0.38461538461538464,
+        "recall@3": 0.6923076923076923
+      },
+      "terse": {
+        "n": 8,
+        "recall@1": 0.75,
+        "recall@3": 1.0
+      },
+      "indirect": {
+        "n": 1,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      }
+    },
+    "misses_at_1": [
+      {
+        "id": "k004",
+        "rank": 2,
+        "top": [
+          "categorical.proportion_ci",
+          "categorical.risk_difference",
+          "continuous.mean_difference"
+        ]
+      },
+      {
+        "id": "k007",
+        "rank": 2,
+        "top": [
+          "categorical.marginal_risk_ratio",
+          "categorical.risk_ratio",
+          "categorical.risk_difference"
+        ]
+      },
+      {
+        "id": "k008",
+        "rank": 8,
+        "top": [
+          "categorical.risk_difference",
+          "categorical.proportion_ci",
+          "categorical.odds_ratio"
+        ]
+      },
+      {
+        "id": "k009",
+        "rank": 3,
+        "top": [
+          "categorical.risk_difference",
+          "categorical.odds_ratio",
+          "categorical.risk_ratio"
+        ]
+      },
+      {
+        "id": "k010",
+        "rank": 3,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.odds_ratio"
+        ]
+      },
+      {
+        "id": "k011",
+        "rank": 3,
+        "top": [
+          "categorical.association_test",
+          "categorical.proportion_ci",
+          "categorical.odds_ratio"
+        ]
+      },
+      {
+        "id": "k013",
+        "rank": 3,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.proportion_ci",
+          "categorical.association_test"
+        ]
+      },
+      {
+        "id": "k023",
+        "rank": 2,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.logistic_or_adjusted",
+          "categorical.proportional_odds_or_adjusted"
+        ]
+      },
+      {
+        "id": "k027",
+        "rank": 11,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.proportional_odds_or_unadjusted",
+          "continuous.wilcoxon_rank_sum_hl"
+        ]
+      },
+      {
+        "id": "k033",
+        "rank": 2,
+        "top": [
+          "categorical.risk_ratio",
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k034",
+        "rank": 2,
+        "top": [
+          "categorical.rate_ci",
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k057",
+        "rank": 3,
+        "top": [
+          "categorical.rate_ci",
+          "categorical.risk_ratio",
+          "categorical.poisson_rate_ratio_unadjusted"
+        ]
+      },
+      {
+        "id": "k058",
+        "rank": 7,
+        "top": [
+          "categorical.rate_ci",
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.negbin_rate_ratio_unadjusted"
+        ]
+      },
+      {
+        "id": "k038",
+        "rank": 2,
+        "top": [
+          "categorical.negbin_rate_ratio_adjusted",
+          "categorical.negbin_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_unadjusted"
+        ]
+      },
+      {
+        "id": "k059",
+        "rank": 2,
+        "top": [
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.negbin_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k039",
+        "rank": 2,
+        "top": [
+          "categorical.negbin_rate_ratio_unadjusted",
+          "categorical.negbin_rate_ratio_adjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k041",
+        "rank": 2,
+        "top": [
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.odds_ratio"
+        ]
+      },
+      {
+        "id": "k042",
+        "rank": 2,
+        "top": [
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.logistic_or_adjusted"
+        ]
+      },
+      {
+        "id": "k044",
+        "rank": 2,
+        "top": [
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.logistic_or_adjusted"
+        ]
+      },
+      {
+        "id": "k045",
+        "rank": 2,
+        "top": [
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.odds_ratio"
+        ]
+      },
+      {
+        "id": "k061",
+        "rank": 2,
+        "top": [
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.association_test"
+        ]
+      },
+      {
+        "id": "k046",
+        "rank": 5,
+        "top": [
+          "survival.rmst",
+          "categorical.proportion_ci",
+          "categorical.trend_test"
+        ]
+      },
+      {
+        "id": "k048",
+        "rank": 2,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "continuous.mean_difference",
+          "categorical.risk_difference"
+        ]
+      }
+    ],
+    "confusions": [
+      {
+        "id": "k008",
+        "top": [
+          "categorical.risk_difference",
+          "categorical.proportion_ci",
+          "categorical.odds_ratio"
+        ]
+      },
+      {
+        "id": "k027",
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.proportional_odds_or_unadjusted",
+          "continuous.wilcoxon_rank_sum_hl"
+        ]
+      },
+      {
+        "id": "k033",
+        "top": [
+          "categorical.risk_ratio",
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k057",
+        "top": [
+          "categorical.rate_ci",
+          "categorical.risk_ratio",
+          "categorical.poisson_rate_ratio_unadjusted"
+        ]
+      },
+      {
+        "id": "k038",
+        "top": [
+          "categorical.negbin_rate_ratio_adjusted",
+          "categorical.negbin_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_unadjusted"
+        ]
+      },
+      {
+        "id": "k059",
+        "top": [
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.negbin_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k042",
+        "top": [
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.logistic_or_adjusted"
+        ]
+      },
+      {
+        "id": "k044",
+        "top": [
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.logistic_or_adjusted"
+        ]
+      },
+      {
+        "id": "k046",
+        "top": [
+          "survival.rmst",
+          "categorical.proportion_ci",
+          "categorical.trend_test"
+        ]
+      }
+    ]
+  },
+  "bm25 title+aliases+desc, with endpoints": {
+    "n_single": 55,
+    "recall@1": 0.7090909090909091,
+    "recall@3": 0.9454545454545454,
+    "mrr": 0.8355266955266956,
+    "ndcg@5": 0.8744859463926288,
+    "set_recall@5": NaN,
+    "confusion_rate": 0.1891891891891892,
+    "n_confusable": 37,
+    "abstention_auc": 0.8727272727272727,
+    "by_tag": {
+      "direct": {
+        "n": 17,
+        "recall@1": 0.7058823529411765,
+        "recall@3": 1.0
+      },
+      "technical": {
+        "n": 16,
+        "recall@1": 0.8125,
+        "recall@3": 1.0
+      },
+      "lay": {
+        "n": 13,
+        "recall@1": 0.46153846153846156,
+        "recall@3": 0.7692307692307693
+      },
+      "terse": {
+        "n": 8,
+        "recall@1": 0.875,
+        "recall@3": 1.0
+      },
+      "indirect": {
+        "n": 1,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      }
+    },
+    "misses_at_1": [
+      {
+        "id": "k007",
+        "rank": 2,
+        "top": [
+          "categorical.marginal_risk_ratio",
+          "categorical.risk_ratio",
+          "categorical.marginal_risk_difference"
+        ]
+      },
+      {
+        "id": "k008",
+        "rank": 9,
+        "top": [
+          "categorical.trend_test",
+          "categorical.proportion_ci",
+          "categorical.risk_difference"
+        ]
+      },
+      {
+        "id": "k009",
+        "rank": 2,
+        "top": [
+          "categorical.risk_difference",
+          "categorical.risk_ratio",
+          "categorical.odds_ratio"
+        ]
+      },
+      {
+        "id": "k011",
+        "rank": 2,
+        "top": [
+          "categorical.association_test",
+          "categorical.odds_ratio",
+          "categorical.logistic_or_adjusted"
+        ]
+      },
+      {
+        "id": "k027",
+        "rank": 5,
+        "top": [
+          "categorical.proportion_ci",
+          "categorical.trend_test",
+          "categorical.association_test"
+        ]
+      },
+      {
+        "id": "k034",
+        "rank": 2,
+        "top": [
+          "categorical.rate_ci",
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k057",
+        "rank": 2,
+        "top": [
+          "categorical.rate_ci",
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.negbin_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k035",
+        "rank": 2,
+        "top": [
+          "categorical.negbin_rate_ratio_adjusted",
+          "categorical.poisson_rate_ratio_adjusted",
+          "continuous.ancova_adjusted_mean_difference"
+        ]
+      },
+      {
+        "id": "k058",
+        "rank": 7,
+        "top": [
+          "categorical.rate_ci",
+          "continuous.mean_difference",
+          "categorical.poisson_rate_ratio_unadjusted"
+        ]
+      },
+      {
+        "id": "k059",
+        "rank": 2,
+        "top": [
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.negbin_rate_ratio_unadjusted",
+          "continuous.ancova_adjusted_mean_difference"
+        ]
+      },
+      {
+        "id": "k041",
+        "rank": 2,
+        "top": [
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.association_test"
+        ]
+      },
+      {
+        "id": "k042",
+        "rank": 2,
+        "top": [
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.association_test"
+        ]
+      },
+      {
+        "id": "k044",
+        "rank": 2,
+        "top": [
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.association_test"
+        ]
+      },
+      {
+        "id": "k061",
+        "rank": 2,
+        "top": [
+          "categorical.association_test",
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.proportional_odds_or_unadjusted"
+        ]
+      },
+      {
+        "id": "k046",
+        "rank": 2,
+        "top": [
+          "survival.rmst",
+          "survival.km_survival_at_t",
+          "survival.cox_hr_adjusted"
+        ]
+      },
+      {
+        "id": "k048",
+        "rank": 2,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "continuous.mean_difference",
+          "continuous.wilcoxon_rank_sum_hl"
+        ]
+      }
+    ],
+    "confusions": [
+      {
+        "id": "k008",
+        "top": [
+          "categorical.trend_test",
+          "categorical.proportion_ci",
+          "categorical.risk_difference"
+        ]
+      },
+      {
+        "id": "k027",
+        "top": [
+          "categorical.proportion_ci",
+          "categorical.trend_test",
+          "categorical.association_test"
+        ]
+      },
+      {
+        "id": "k057",
+        "top": [
+          "categorical.rate_ci",
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.negbin_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k059",
+        "top": [
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.negbin_rate_ratio_unadjusted",
+          "continuous.ancova_adjusted_mean_difference"
+        ]
+      },
+      {
+        "id": "k042",
+        "top": [
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.association_test"
+        ]
+      },
+      {
+        "id": "k044",
+        "top": [
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.association_test"
+        ]
+      },
+      {
+        "id": "k061",
+        "top": [
+          "categorical.association_test",
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.proportional_odds_or_unadjusted"
+        ]
+      }
+    ]
+  },
+  "bm25 +estimand+when_to_use, no filter": {
+    "n_single": 55,
+    "recall@1": 0.5636363636363636,
+    "recall@3": 0.9090909090909091,
+    "mrr": 0.7463670316611495,
+    "ndcg@5": 0.7891713274608491,
+    "set_recall@5": NaN,
+    "confusion_rate": 0.2702702702702703,
+    "n_confusable": 37,
+    "abstention_auc": 0.8348484848484848,
+    "by_tag": {
+      "direct": {
+        "n": 17,
+        "recall@1": 0.35294117647058826,
+        "recall@3": 0.9411764705882353
+      },
+      "technical": {
+        "n": 16,
+        "recall@1": 0.8125,
+        "recall@3": 1.0
+      },
+      "lay": {
+        "n": 13,
+        "recall@1": 0.38461538461538464,
+        "recall@3": 0.6923076923076923
+      },
+      "terse": {
+        "n": 8,
+        "recall@1": 0.75,
+        "recall@3": 1.0
+      },
+      "indirect": {
+        "n": 1,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      }
+    },
+    "misses_at_1": [
+      {
+        "id": "k007",
+        "rank": 2,
+        "top": [
+          "categorical.marginal_risk_ratio",
+          "categorical.risk_ratio",
+          "categorical.risk_difference"
+        ]
+      },
+      {
+        "id": "k008",
+        "rank": 17,
+        "top": [
+          "survival.km_survival_at_t",
+          "categorical.risk_difference",
+          "continuous.ancova_adjusted_mean_difference"
+        ]
+      },
+      {
+        "id": "k009",
+        "rank": 2,
+        "top": [
+          "categorical.risk_difference",
+          "categorical.risk_ratio",
+          "categorical.odds_ratio"
+        ]
+      },
+      {
+        "id": "k011",
+        "rank": 2,
+        "top": [
+          "categorical.association_test",
+          "categorical.odds_ratio",
+          "categorical.proportion_ci"
+        ]
+      },
+      {
+        "id": "k013",
+        "rank": 2,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.association_test",
+          "categorical.logistic_or_adjusted"
+        ]
+      },
+      {
+        "id": "k023",
+        "rank": 2,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.logistic_or_adjusted",
+          "survival.cox_hr_adjusted"
+        ]
+      },
+      {
+        "id": "k024",
+        "rank": 2,
+        "top": [
+          "categorical.odds_ratio",
+          "categorical.logistic_or_adjusted",
+          "survival.cox_hr_adjusted"
+        ]
+      },
+      {
+        "id": "k027",
+        "rank": 17,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "survival.km_survival_at_t",
+          "categorical.proportional_odds_or_unadjusted"
+        ]
+      },
+      {
+        "id": "k029",
+        "rank": 2,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "categorical.marginal_risk_ratio",
+          "survival.cox_hr_adjusted"
+        ]
+      },
+      {
+        "id": "k033",
+        "rank": 2,
+        "top": [
+          "categorical.risk_ratio",
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k034",
+        "rank": 2,
+        "top": [
+          "categorical.rate_ci",
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k057",
+        "rank": 2,
+        "top": [
+          "categorical.rate_ci",
+          "categorical.poisson_rate_ratio_unadjusted",
+          "survival.km_survival_at_t"
+        ]
+      },
+      {
+        "id": "k035",
+        "rank": 2,
+        "top": [
+          "survival.cox_hr_adjusted",
+          "categorical.poisson_rate_ratio_adjusted",
+          "categorical.negbin_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k058",
+        "rank": 14,
+        "top": [
+          "survival.cox_hr_adjusted",
+          "categorical.rate_ci",
+          "survival.cs_hr_unadjusted"
+        ]
+      },
+      {
+        "id": "k038",
+        "rank": 2,
+        "top": [
+          "categorical.negbin_rate_ratio_adjusted",
+          "categorical.negbin_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_unadjusted"
+        ]
+      },
+      {
+        "id": "k059",
+        "rank": 2,
+        "top": [
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.negbin_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k039",
+        "rank": 2,
+        "top": [
+          "categorical.negbin_rate_ratio_unadjusted",
+          "categorical.negbin_rate_ratio_adjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k041",
+        "rank": 2,
+        "top": [
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.odds_ratio"
+        ]
+      },
+      {
+        "id": "k042",
+        "rank": 2,
+        "top": [
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.logistic_or_adjusted"
+        ]
+      },
+      {
+        "id": "k044",
+        "rank": 2,
+        "top": [
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.proportional_odds_or_adjusted",
+          "survival.cox_hr_adjusted"
+        ]
+      },
+      {
+        "id": "k045",
+        "rank": 2,
+        "top": [
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.odds_ratio"
+        ]
+      },
+      {
+        "id": "k061",
+        "rank": 2,
+        "top": [
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.association_test"
+        ]
+      },
+      {
+        "id": "k046",
+        "rank": 9,
+        "top": [
+          "survival.rmst",
+          "categorical.proportion_ci",
+          "categorical.trend_test"
+        ]
+      },
+      {
+        "id": "k048",
+        "rank": 4,
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "survival.rmst_difference",
+          "categorical.risk_difference"
+        ]
+      }
+    ],
+    "confusions": [
+      {
+        "id": "k024",
+        "top": [
+          "categorical.odds_ratio",
+          "categorical.logistic_or_adjusted",
+          "survival.cox_hr_adjusted"
+        ]
+      },
+      {
+        "id": "k027",
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "survival.km_survival_at_t",
+          "categorical.proportional_odds_or_unadjusted"
+        ]
+      },
+      {
+        "id": "k033",
+        "top": [
+          "categorical.risk_ratio",
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k057",
+        "top": [
+          "categorical.rate_ci",
+          "categorical.poisson_rate_ratio_unadjusted",
+          "survival.km_survival_at_t"
+        ]
+      },
+      {
+        "id": "k038",
+        "top": [
+          "categorical.negbin_rate_ratio_adjusted",
+          "categorical.negbin_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_unadjusted"
+        ]
+      },
+      {
+        "id": "k059",
+        "top": [
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.negbin_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k042",
+        "top": [
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.logistic_or_adjusted"
+        ]
+      },
+      {
+        "id": "k044",
+        "top": [
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.proportional_odds_or_adjusted",
+          "survival.cox_hr_adjusted"
+        ]
+      },
+      {
+        "id": "k046",
+        "top": [
+          "survival.rmst",
+          "categorical.proportion_ci",
+          "categorical.trend_test"
+        ]
+      },
+      {
+        "id": "k048",
+        "top": [
+          "continuous.ancova_adjusted_mean_difference",
+          "survival.rmst_difference",
+          "categorical.risk_difference"
+        ]
+      }
+    ]
+  },
+  "categorical cards only: bm25 title+aliases+desc": {
+    "n_single": 55,
+    "recall@1": 0.6909090909090909,
+    "recall@3": 0.8727272727272727,
+    "mrr": 0.7886658795749705,
+    "ndcg@5": 0.8101688024708695,
+    "set_recall@5": NaN,
+    "confusion_rate": 0.2702702702702703,
+    "n_confusable": 37,
+    "abstention_auc": 0.8681818181818182,
+    "by_tag": {
+      "direct": {
+        "n": 17,
+        "recall@1": 0.6470588235294118,
+        "recall@3": 0.9411764705882353
+      },
+      "technical": {
+        "n": 16,
+        "recall@1": 0.875,
+        "recall@3": 1.0
+      },
+      "lay": {
+        "n": 13,
+        "recall@1": 0.38461538461538464,
+        "recall@3": 0.5384615384615384
+      },
+      "terse": {
+        "n": 8,
+        "recall@1": 0.875,
+        "recall@3": 1.0
+      },
+      "indirect": {
+        "n": 1,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      }
+    },
+    "misses_at_1": [
+      {
+        "id": "k007",
+        "rank": 2,
+        "top": [
+          "categorical.marginal_risk_ratio",
+          "categorical.risk_ratio",
+          "categorical.marginal_risk_difference"
+        ]
+      },
+      {
+        "id": "k008",
+        "rank": 11,
+        "top": [
+          "categorical.trend_test",
+          "categorical.proportion_ci",
+          "categorical.risk_difference"
+        ]
+      },
+      {
+        "id": "k011",
+        "rank": 2,
+        "top": [
+          "categorical.association_test",
+          "categorical.odds_ratio",
+          "categorical.proportional_odds_or_adjusted"
+        ]
+      },
+      {
+        "id": "k027",
+        "rank": 7,
+        "top": [
+          "categorical.trend_test",
+          "categorical.proportion_ci",
+          "categorical.poisson_rate_ratio_unadjusted"
+        ]
+      },
+      {
+        "id": "k033",
+        "rank": 2,
+        "top": [
+          "categorical.risk_ratio",
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k034",
+        "rank": 2,
+        "top": [
+          "categorical.rate_ci",
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k057",
+        "rank": 3,
+        "top": [
+          "categorical.rate_ci",
+          "categorical.risk_ratio",
+          "categorical.poisson_rate_ratio_unadjusted"
+        ]
+      },
+      {
+        "id": "k035",
+        "rank": 2,
+        "top": [
+          "categorical.negbin_rate_ratio_adjusted",
+          "categorical.poisson_rate_ratio_adjusted",
+          "categorical.rate_ci"
+        ]
+      },
+      {
+        "id": "k058",
+        "rank": 6,
+        "top": [
+          "categorical.rate_ci",
+          "categorical.negbin_rate_ratio_unadjusted",
+          "categorical.trend_test"
+        ]
+      },
+      {
+        "id": "k059",
+        "rank": 2,
+        "top": [
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.negbin_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k041",
+        "rank": 2,
+        "top": [
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.odds_ratio"
+        ]
+      },
+      {
+        "id": "k042",
+        "rank": 2,
+        "top": [
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.logistic_or_adjusted"
+        ]
+      },
+      {
+        "id": "k044",
+        "rank": 2,
+        "top": [
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.logistic_or_adjusted"
+        ]
+      },
+      {
+        "id": "k061",
+        "rank": 7,
+        "top": [
+          "categorical.association_test",
+          "categorical.logistic_or_adjusted",
+          "categorical.marginal_risk_difference"
+        ]
+      },
+      {
+        "id": "k046",
+        "rank": null,
+        "top": [
+          "categorical.proportion_ci",
+          "categorical.trend_test",
+          "categorical.association_test"
+        ]
+      },
+      {
+        "id": "k047",
+        "rank": null,
+        "top": [
+          "categorical.trend_test",
+          "categorical.association_test",
+          "categorical.logistic_or_adjusted"
+        ]
+      },
+      {
+        "id": "k048",
+        "rank": null,
+        "top": [
+          "categorical.risk_difference",
+          "categorical.marginal_risk_difference",
+          "categorical.poisson_rate_ratio_unadjusted"
+        ]
+      }
+    ],
+    "confusions": [
+      {
+        "id": "k008",
+        "top": [
+          "categorical.trend_test",
+          "categorical.proportion_ci",
+          "categorical.risk_difference"
+        ]
+      },
+      {
+        "id": "k027",
+        "top": [
+          "categorical.trend_test",
+          "categorical.proportion_ci",
+          "categorical.poisson_rate_ratio_unadjusted"
+        ]
+      },
+      {
+        "id": "k033",
+        "top": [
+          "categorical.risk_ratio",
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k057",
+        "top": [
+          "categorical.rate_ci",
+          "categorical.risk_ratio",
+          "categorical.poisson_rate_ratio_unadjusted"
+        ]
+      },
+      {
+        "id": "k059",
+        "top": [
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.negbin_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k042",
+        "top": [
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.logistic_or_adjusted"
+        ]
+      },
+      {
+        "id": "k044",
+        "top": [
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.logistic_or_adjusted"
+        ]
+      },
+      {
+        "id": "k061",
+        "top": [
+          "categorical.association_test",
+          "categorical.logistic_or_adjusted",
+          "categorical.marginal_risk_difference"
+        ]
+      },
+      {
+        "id": "k046",
+        "top": [
+          "categorical.proportion_ci",
+          "categorical.trend_test",
+          "categorical.association_test"
+        ]
+      },
+      {
+        "id": "k048",
+        "top": [
+          "categorical.risk_difference",
+          "categorical.marginal_risk_difference",
+          "categorical.poisson_rate_ratio_unadjusted"
+        ]
+      }
+    ]
+  },
+  "categorical cards only: bm25 title+aliases+desc, with endpoints": {
+    "n_single": 55,
+    "recall@1": 0.7090909090909091,
+    "recall@3": 0.8909090909090909,
+    "mrr": 0.8092929292929293,
+    "ndcg@5": 0.8442108318995438,
+    "set_recall@5": NaN,
+    "confusion_rate": 0.21621621621621623,
+    "n_confusable": 37,
+    "abstention_auc": 0.8560606060606061,
+    "by_tag": {
+      "direct": {
+        "n": 17,
+        "recall@1": 0.7058823529411765,
+        "recall@3": 0.9411764705882353
+      },
+      "technical": {
+        "n": 16,
+        "recall@1": 0.875,
+        "recall@3": 1.0
+      },
+      "lay": {
+        "n": 13,
+        "recall@1": 0.38461538461538464,
+        "recall@3": 0.6153846153846154
+      },
+      "terse": {
+        "n": 8,
+        "recall@1": 0.875,
+        "recall@3": 1.0
+      },
+      "indirect": {
+        "n": 1,
+        "recall@1": 1.0,
+        "recall@3": 1.0
+      }
+    },
+    "misses_at_1": [
+      {
+        "id": "k007",
+        "rank": 2,
+        "top": [
+          "categorical.marginal_risk_ratio",
+          "categorical.risk_ratio",
+          "categorical.marginal_risk_difference"
+        ]
+      },
+      {
+        "id": "k008",
+        "rank": 9,
+        "top": [
+          "categorical.trend_test",
+          "categorical.proportion_ci",
+          "categorical.risk_difference"
+        ]
+      },
+      {
+        "id": "k011",
+        "rank": 2,
+        "top": [
+          "categorical.association_test",
+          "categorical.odds_ratio",
+          "categorical.logistic_or_adjusted"
+        ]
+      },
+      {
+        "id": "k027",
+        "rank": 5,
+        "top": [
+          "categorical.trend_test",
+          "categorical.proportion_ci",
+          "categorical.association_test"
+        ]
+      },
+      {
+        "id": "k034",
+        "rank": 2,
+        "top": [
+          "categorical.rate_ci",
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k057",
+        "rank": 2,
+        "top": [
+          "categorical.rate_ci",
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.negbin_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k035",
+        "rank": 2,
+        "top": [
+          "categorical.negbin_rate_ratio_adjusted",
+          "categorical.poisson_rate_ratio_adjusted",
+          "categorical.rate_ci"
+        ]
+      },
+      {
+        "id": "k058",
+        "rank": 5,
+        "top": [
+          "categorical.rate_ci",
+          "categorical.negbin_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_unadjusted"
+        ]
+      },
+      {
+        "id": "k059",
+        "rank": 2,
+        "top": [
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.negbin_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k041",
+        "rank": 2,
+        "top": [
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.association_test"
+        ]
+      },
+      {
+        "id": "k042",
+        "rank": 2,
+        "top": [
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.association_test"
+        ]
+      },
+      {
+        "id": "k044",
+        "rank": 2,
+        "top": [
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.association_test"
+        ]
+      },
+      {
+        "id": "k061",
+        "rank": 2,
+        "top": [
+          "categorical.association_test",
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.proportional_odds_or_unadjusted"
+        ]
+      },
+      {
+        "id": "k046",
+        "rank": null,
+        "top": []
+      },
+      {
+        "id": "k047",
+        "rank": null,
+        "top": [
+          "categorical.negbin_rate_ratio_adjusted",
+          "categorical.negbin_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k048",
+        "rank": null,
+        "top": [
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.negbin_rate_ratio_adjusted",
+          "categorical.negbin_rate_ratio_unadjusted"
+        ]
+      }
+    ],
+    "confusions": [
+      {
+        "id": "k008",
+        "top": [
+          "categorical.trend_test",
+          "categorical.proportion_ci",
+          "categorical.risk_difference"
+        ]
+      },
+      {
+        "id": "k027",
+        "top": [
+          "categorical.trend_test",
+          "categorical.proportion_ci",
+          "categorical.association_test"
+        ]
+      },
+      {
+        "id": "k057",
+        "top": [
+          "categorical.rate_ci",
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.negbin_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k059",
+        "top": [
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.negbin_rate_ratio_unadjusted",
+          "categorical.poisson_rate_ratio_adjusted"
+        ]
+      },
+      {
+        "id": "k042",
+        "top": [
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.association_test"
+        ]
+      },
+      {
+        "id": "k044",
+        "top": [
+          "categorical.proportional_odds_or_unadjusted",
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.association_test"
+        ]
+      },
+      {
+        "id": "k061",
+        "top": [
+          "categorical.association_test",
+          "categorical.proportional_odds_or_adjusted",
+          "categorical.proportional_odds_or_unadjusted"
+        ]
+      },
+      {
+        "id": "k048",
+        "top": [
+          "categorical.poisson_rate_ratio_unadjusted",
+          "categorical.negbin_rate_ratio_adjusted",
+          "categorical.negbin_rate_ratio_unadjusted"
+        ]
+      }
+    ]
+  },
+  "cross_toolkit_top1": [
+    [
+      "k008",
+      "continuous.ancova_adjusted_mean_difference"
+    ],
+    [
+      "k013",
+      "continuous.ancova_adjusted_mean_difference"
+    ],
+    [
+      "k023",
+      "continuous.ancova_adjusted_mean_difference"
+    ],
+    [
+      "k027",
+      "continuous.ancova_adjusted_mean_difference"
+    ],
+    [
+      "k029",
+      "continuous.ancova_adjusted_mean_difference"
+    ]
+  ],
+  "cross_toolkit_top1_with_endpoints": []
+}

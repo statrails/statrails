@@ -1,0 +1,135 @@
+id: categorical.proportional_odds_or_adjusted
+version: 0.1.0
+status: draft
+title: Covariate-adjusted cumulative odds ratio (proportional odds)
+toolkit: categorical
+
+estimand:
+  concept: cumulative_odds_ratio_conditional
+  stato: null  # TODO: map
+  summary: >
+    The common odds ratio of a higher category of an ordered outcome for
+    the exposure, holding covariates fixed, from a proportional-odds model.
+
+method:
+  concept: proportional_odds_model
+  stato: null  # TODO: map
+  name: Multivariable proportional-odds cumulative logit model
+  package: ordinal
+  function: clm
+
+description: >
+  Estimate an adjusted common odds ratio for an ordered categorical outcome
+  (rating, severity grade, functional scale) with multivariable ordinal
+  logistic regression on the exposure plus confounders. Checks
+  proportional odds per variable with a nominal-effects likelihood-ratio
+  test.
+
+aliases: [adjusted ordinal logistic regression, multivariable proportional odds, adjusted cumulative odds ratio, ordinal regression with covariates]
+
+when_to_use:
+  - An ordered outcome with an exposure and adjustment covariates
+
+when_not_to_use:
+  - situation: No covariates
+    redirect: categorical.proportional_odds_or_unadjusted
+  - situation: Binary outcome
+    redirect: categorical.logistic_or_adjusted
+
+data_roles:
+  required: [outcome, exposure, covariate]
+  types:
+    outcome: ordinal
+
+arguments:
+  - name: reference
+    type: string
+    default: null
+    doc: Reference level when exposure is a factor (ignored for numeric). Defaults to the first level.
+  - name: ci
+    type: string
+    default: profile
+    allowed: [profile, wald]
+    doc: profile likelihood (ordinal::clm default) or Wald (SAS PROC LOGISTIC default).
+  - name: conf_level
+    type: numeric
+    default: 0.95
+    allowed: "(0, 1)"
+
+na_policy:
+  outcome: [refuse, complete_case]
+  exposure: [refuse, complete_case]
+  covariate: [refuse, complete_case]
+
+preconditions:
+  - check: n_levels
+    params: {role: exposure, min: 2}
+    applies_when: "is.factor(exposure)"
+    on_fail: refuse
+    message: A factor exposure needs at least 2 levels.
+  - check: n_per_parameter
+    params: {min: 10}
+    on_fail: warn
+    message: Fewer than 10 rows per coefficient; estimates may be unstable.
+
+assumptions:
+  - concept: proportional_odds
+    checked_by: po_p
+  - concept: meaningful_level_order
+    checked_by: null
+
+call: |
+  fit <- ordinal::clm({outcome} ~ {exposure} + {covariate...}, data = data, link = "logit")
+  exp(cbind(fit$beta, confint(fit)))
+  # PO check per variable v (the likelihood-ratio test of ordinal::nominal_test):
+  ordinal::clm({outcome} ~ ..., nominal = ~ v, data = data) vs fit
+
+outputs:
+  - {name: term, type: string, doc: 'Threshold ("1|2", ...) or model term.'}
+  - {name: kind, type: string, doc: threshold, exposure or covariate.}
+  - {name: is_exposure, type: logical}
+  - {name: or, type: numeric, doc: "Cumulative odds ratio exp(beta): odds of a HIGHER outcome category; NA for thresholds."}
+  - {name: lcl, type: numeric}
+  - {name: ucl, type: numeric}
+  - {name: coef, type: numeric, doc: "beta (terms) or theta_j (thresholds), in logit P(Y <= j) = theta_j - x'beta."}
+  - {name: se, type: numeric}
+  - {name: p_value, type: numeric, doc: Wald z (terms only).}
+  - {name: po_lrt, type: numeric, doc: "Likelihood-ratio statistic for the term's variable against a model with threshold-specific effects for it (the ordinal::nominal_test test; proportional-odds check)."}
+  - {name: po_df, type: numeric}
+  - {name: po_p, type: numeric, doc: "p < 0.05 adds a warning that proportional odds may not hold."}
+  - {name: n_total, type: integer}
+  - {name: n_levels, type: integer, doc: Outcome categories.}
+  - {name: ci, type: string}
+
+interpretation:
+  guide: >
+    Report the exposure OR as the odds of a higher category, holding the
+    named covariates fixed, with the interval and the proportional-odds check.
+  pitfalls:
+    - "R's clm/polr use logit P(Y <= j) = theta_j - x'beta, so OR > 1 means higher categories; SAS PROC LOGISTIC models P(Y <= j) with + x'beta by default (ORs inverted unless DESCENDING)."
+    - The ordinal type cannot tell whether the level order is meaningful; check the outcome's levels are in order.
+    - If proportional odds fails (po_p small), the single OR hides threshold-specific effects.
+    - "The cumulative OR is non-collapsible, like a logistic OR: adjusted and unadjusted values differ even without confounding."
+
+follow_ups:
+  - tool: categorical.proportional_odds_or_unadjusted
+    reason: Report the crude estimate alongside.
+
+golden_tests:
+  - name: wine bitterness by temperature and contact (Christensen tutorial)
+    dataset: ordinal::wine
+    roles: {outcome: rating, exposure: temp, covariate: contact}
+    expected:
+      - {term: tempwarm, kind: exposure, coef: 2.5031, se: 0.5287, po_lrt: 3.1750, po_df: 3}
+      - {term: contactyes, kind: covariate, coef: 1.5278, se: 0.4766, po_lrt: 0.5667}
+      - {term: "1|2", kind: threshold, coef: -1.3444}
+      - {term: "2|3", coef: 1.2508}
+      - {term: "3|4", coef: 3.4669}
+      - {term: "4|5", coef: 5.0064}
+    tolerance: 0.00005
+    source: published
+    cross_check: "Christensen (2019) Cumulative link models for ordinal regression with the R package ordinal (package vignette), wine example fm1: thresholds -1.3444, 1.2508, 3.4669, 5.0064; tempwarm 2.5031 (0.5287); contactyes 1.5278 (0.4766). The po_lrt values are from ordinal::nominal_test(fm1) run at top level (temp 3.1750 on 3 df, contact 0.5667), not from the paper. Also MASS::polr in the references script."
+
+environment:
+  R: 4.5.1
+  ordinal: 2025.12.29

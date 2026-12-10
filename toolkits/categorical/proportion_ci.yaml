@@ -1,0 +1,169 @@
+id: categorical.proportion_ci
+version: 0.1.1
+status: draft
+title: Proportion with confidence interval
+toolkit: categorical
+
+estimand:
+  concept: proportion
+  stato: null  # TODO: map
+  summary: >
+    The proportion of subjects with a binary outcome (response rate,
+    prevalence, incidence proportion), overall or within each level of a
+    grouping factor, with a confidence interval.
+
+method:
+  concept: binomial_proportion_interval
+  stato: null  # TODO: map
+  name: Binomial confidence interval (Wilson score by default)
+  package: stats
+  function: prop.test
+
+description: >
+  Estimate a response rate, prevalence or other binomial proportion with a
+  confidence interval: Wilson score (default), Clopper-Pearson exact,
+  Agresti-Coull, Jeffreys or Wald. Reports the count and the denominator.
+  Optionally one row per level of a grouping factor. Descriptive only; it
+  does not test anything.
+
+aliases: [response rate, prevalence, binomial confidence interval, Wilson interval, Clopper-Pearson, exact binomial CI, percentage with CI]
+
+when_to_use:
+  - Reporting a response rate, prevalence or event proportion with its uncertainty
+  - Per-level proportions as a descriptive table alongside a contrast
+
+when_not_to_use:
+  - situation: Contrasting the proportions of two groups as a difference
+    redirect: categorical.risk_difference
+  - situation: Contrasting the proportions of two groups as a ratio
+    redirect: categorical.risk_ratio
+  - situation: Testing whether the outcome is associated with a factor
+    redirect: categorical.association_test
+  - situation: Time to event with censoring
+    redirect: survival.km_survival_at_t
+  - situation: Counts and percentages of every category, without confidence intervals
+    redirect: descriptive.summary_categorical
+
+data_roles:
+  required: [outcome]
+  optional: [group]
+  types:
+    outcome: binary
+
+arguments:
+  - name: outcome_level
+    type: string
+    default: null
+    doc: >
+      The outcome level counted (the "response"). Defaults to the second
+      level of a factor outcome, or 1 for a 0/1 outcome.
+  - name: method
+    type: string
+    default: wilson
+    allowed: [wilson, clopper-pearson, agresti-coull, jeffreys, wald]
+    doc: >
+      Interval method. wilson (score, no continuity correction) is the
+      default; clopper-pearson is the "exact" interval (SAS PROC FREQ
+      BINOMIAL(EXACT)); wald is shown for comparison and is not recommended
+      for small samples or proportions near 0 or 1.
+  - name: conf_level
+    type: numeric
+    default: 0.95
+    allowed: "(0, 1)"
+    doc: Confidence level for the interval.
+
+na_policy:
+  outcome: [refuse, complete_case]
+  group: [refuse, complete_case]
+
+preconditions:
+  - check: min_n
+    params: {min: 1, per: group}
+    on_fail: refuse
+    message: A group has no rows, so its proportion is undefined.
+
+assumptions:
+  - concept: independent_observations
+    checked_by: null  # design property; must be argued
+
+call: |
+  x <- sum(outcome == outcome_level); n <- length(outcome)
+  stats::prop.test(x, n, correct = FALSE, conf.level = {conf_level})$conf.int   # wilson
+  stats::binom.test(x, n, conf.level = {conf_level})$conf.int                     # clopper-pearson
+  DescTools::BinomCI(x, n, conf.level = {conf_level}, method = "{method}")        # others
+
+outputs:
+  - {name: group, type: string, doc: Group level, or "overall".}
+  - {name: n_total, type: integer, doc: Rows in the group.}
+  - {name: events, type: integer, doc: Rows at outcome_level.}
+  - {name: proportion, type: numeric, doc: events / n.}
+  - {name: lcl, type: numeric, doc: Lower confidence limit.}
+  - {name: ucl, type: numeric, doc: Upper confidence limit.}
+  - {name: method, type: string, doc: Interval method.}
+
+interpretation:
+  guide: >
+    Report the count, denominator, proportion and interval with its method,
+    e.g. "15/148 (10.1%; 95% Wilson CI 6.2% to 16.0%)." Per-group intervals
+    describe each group; overlapping intervals are not a test.
+  pitfalls:
+    - The Wald interval can fall outside [0, 1] and undercovers for small n or extreme proportions.
+    - Clopper-Pearson is conservative (coverage above the nominal level).
+    - Check which level is counted; outcome_level flips the proportion to 1 - p.
+
+follow_ups:
+  - tool: categorical.risk_difference
+    reason: Per-group rates usually lead to an estimate of the treatment effect.
+
+golden_tests:
+  - name: Newcombe 15/148, Clopper-Pearson
+    dataset: "data.frame(resp = rep(c(1, 0), c(15, 133)))"
+    roles: {outcome: resp}
+    args: {method: clopper-pearson}
+    expected:
+      - {group: overall, n_total: 148, events: 15, lcl: 0.0578, ucl: 0.1617}
+    tolerance: 0.00005
+    source: published
+    cross_check: "Newcombe (1998a) Stat Med 17:857-872, Table I example 15/148: exact 0.0578-0.1617"
+  - name: Newcombe 15/148, Wilson
+    dataset: "data.frame(resp = rep(c(1, 0), c(15, 133)))"
+    roles: {outcome: resp}
+    args: {method: wilson}
+    expected:
+      - {group: overall, proportion: 0.10135135135, lcl: 0.06238639953, ucl: 0.16048724172}
+    tolerance: 1.0e-8
+    source: cross_package
+    cross_check: "binom 1.1.2 binom::binom.confint(15, 148, methods = 'wilson') (.artifacts/scripts/categorical_20261209_230000_golden_references.R)"
+  - name: Newcombe 15/148, Agresti-Coull
+    dataset: "data.frame(resp = rep(c(1, 0), c(15, 133)))"
+    roles: {outcome: resp}
+    args: {method: agresti-coull}
+    expected:
+      - {group: overall, lcl: 0.06138597493, ucl: 0.16148766633}
+    tolerance: 1.0e-8
+    source: cross_package
+    cross_check: "binom 1.1.2 binom::binom.confint(15, 148, methods = 'agresti-coull')"
+  - name: Newcombe 15/148, outcome_level flipped
+    dataset: "data.frame(resp = rep(c(1, 0), c(15, 133)))"
+    roles: {outcome: resp}
+    args: {method: wilson, outcome_level: "0"}
+    expected:
+      - {group: overall, events: 133, proportion: 0.89864864865, lcl: 0.83951275828, ucl: 0.93761360047}
+    tolerance: 1.0e-8
+    source: cross_package
+    cross_check: "1 - the Wilson limits of 15/148 (binom::binom.confint), reversed"
+  - name: birthwt low birth weight by smoking, Wilson
+    dataset: MASS::birthwt
+    derive: {smoke: "factor(smoke, 0:1, c('nonsmoker', 'smoker'))"}
+    roles: {outcome: low, group: smoke}
+    args: {method: wilson}
+    expected:
+      - {group: nonsmoker, n_total: 115, events: 29}
+      - {group: smoker, n_total: 74, events: 30}
+    tolerance: 0
+    source: textbook
+    cross_check: "Hosmer & Lemeshow (2000) Applied Logistic Regression, low birth weight study: 29/115 non-smokers and 30/74 smokers"
+
+environment:
+  R: 4.5.1
+  DescTools: 0.99.60

@@ -1,0 +1,572 @@
+# Retrieval eval set: categorical toolkit (v0.1, 2026-12-09)
+#
+# Same format and scoring as survival.yaml (see evals/README.md). Ranked
+# against all toolkits' cards, as the server does. Confusables within the
+# toolkit (OR vs RR vs RD, marginal vs conditional, chi-square vs trend,
+# Poisson vs negative binomial, binary vs ordinal) and across toolkits
+# (a survival or continuous tool is right, a categorical one must not come
+# first). Cross-toolkit items name the other toolkit's tool as grade 2.
+#
+# All items were written by the author of the tool cards; see README for the
+# vocabulary-overlap caveat.
+
+version: 0.1.0
+toolkit: categorical
+
+signatures:
+  birthwt_like:
+    description: Birth-weight cohort; one row per mother; low birth weight indicator, smoking, race, age and visit counts.
+    columns:
+      - {name: LOW, type: factor, levels: 2}
+      - {name: SMOKE, type: factor, levels: 2}
+      - {name: RACE, type: factor, levels: 3}
+      - {name: HT, type: factor, levels: 2}
+      - {name: FTV_CAT, type: factor, levels: 3}
+      - {name: AGE, type: numeric, integer_valued: true, min: 14, max: 45}
+      - {name: LWT, type: numeric, integer_valued: true, min: 80, max: 250}
+      - {name: PTL, type: numeric, integer_valued: true, min: 0, max: 3}
+      - {name: BWT, type: numeric, integer_valued: true, min: 709, max: 4990}
+  trial_binary:
+    description: Two-arm randomized trial; one row per patient; binary response, ordinal severity grade, baseline characteristics.
+    columns:
+      - {name: ARM, type: factor, levels: 2}
+      - {name: RESPONSE, type: factor, levels: 2}
+      - {name: SEVERITY, type: factor, levels: 4}
+      - {name: AGE, type: numeric}
+      - {name: SEX, type: factor, levels: 2}
+      - {name: REGION, type: factor, levels: 3}
+  dose_trial:
+    description: Four-arm dose-finding trial (placebo, low, mid, high); one row per patient.
+    columns:
+      - {name: DOSE, type: factor, levels: 4}
+      - {name: RESPONSE, type: factor, levels: 2}
+      - {name: AE, type: factor, levels: 2}
+  paired_binary:
+    description: Single-group study; each subject tested at baseline and follow-up (long format); positive or negative result.
+    columns:
+      - {name: SUBJID, role: subject_id}
+      - {name: VISIT, role: visit, levels: 2}
+      - {name: POSITIVE, type: factor, levels: 2}
+  absences:
+    description: School absence study; one row per child; days absent in the year (overdispersed counts).
+    columns:
+      - {name: DAYS, type: numeric, integer_valued: true, min: 0, max: 81}
+      - {name: ETH, type: factor, levels: 2}
+      - {name: SEX, type: factor, levels: 2}
+      - {name: AGEGRP, type: factor, levels: 4}
+      - {name: LRN, type: factor, levels: 2}
+  cohort_rates:
+    description: Occupational cohort; one row per worker; number of events and person-years of follow-up.
+    columns:
+      - {name: EVENTS, type: numeric, integer_valued: true, min: 0, max: 15}
+      - {name: PYEARS, type: numeric, min: 0.1, max: 30}
+      - {name: EXPOSED, type: factor, levels: 2}
+      - {name: AGEGRP, type: factor, levels: 4}
+      - {name: SEX, type: factor, levels: 2}
+  ratings:
+    description: Wine tasting experiment; bitterness rated on a 5-point scale by 9 judges.
+    columns:
+      - {name: RATING, type: factor, levels: 5}
+      - {name: TEMP, type: factor, levels: 2}
+      - {name: CONTACT, type: factor, levels: 2}
+      - {name: JUDGE, type: factor, levels: 9}
+  lung_like:
+    description: Lung cancer cohort (survival data) with patient characteristics.
+    columns:
+      - {name: TIME, role: time}
+      - {name: STATUS, role: event}
+      - {name: AGE, type: numeric, integer_valued: true, min: 39, max: 82}
+      - {name: SEX, type: factor, levels: 2}
+      - {name: ECOG, type: factor, levels: 4}
+
+items:
+
+  # ----------------------------------------------------------- proportion_ci
+  - id: k001
+    question: What proportion of babies were low birth weight, with a 95% confidence interval?
+    data: birthwt_like
+    endpoint: [LOW]
+    relevant: [{tool: categorical.proportion_ci, grade: 2}]
+    must_not: [categorical.risk_difference]
+    tags: [direct]
+
+  - id: k002
+    question: Wilson interval for the response rate in each arm.
+    data: trial_binary
+    endpoint: [RESPONSE]
+    relevant: [{tool: categorical.proportion_ci, grade: 2}, {tool: categorical.risk_difference, grade: 1}]
+    tags: [technical]
+
+  - id: k003
+    question: Prevalence of hypertension with an exact Clopper-Pearson CI
+    data: birthwt_like
+    endpoint: [HT]
+    relevant: [{tool: categorical.proportion_ci, grade: 2}]
+    tags: [technical]
+
+  # --------------------------------------------------------- risk_difference
+  - id: k004
+    question: Difference in response rates between the two arms, with a 95% CI.
+    data: trial_binary
+    endpoint: [RESPONSE]
+    relevant: [{tool: categorical.risk_difference, grade: 2}]
+    must_not: [categorical.odds_ratio, categorical.risk_ratio]
+    tags: [direct]
+
+  - id: k005
+    question: How much lower is the absolute risk of low birth weight for non-smokers than for smokers?
+    data: birthwt_like
+    endpoint: [LOW]
+    relevant: [{tool: categorical.risk_difference, grade: 2}]
+    must_not: [categorical.risk_ratio, categorical.odds_ratio]
+    tags: [lay]
+
+  - id: k006
+    question: newcombe interval difference of two proportions
+    data: trial_binary
+    endpoint: [RESPONSE]
+    relevant: [{tool: categorical.risk_difference, grade: 2}]
+    tags: [terse]
+
+  # -------------------------------------------------------------- risk_ratio
+  - id: k007
+    question: Relative risk of low birth weight for smokers versus non-smokers.
+    data: birthwt_like
+    endpoint: [LOW]
+    relevant: [{tool: categorical.risk_ratio, grade: 2}]
+    must_not: [categorical.odds_ratio, categorical.risk_difference]
+    tags: [direct]
+    pair: k011
+
+  - id: k008
+    question: How many times more likely is a response on treatment than on placebo?
+    data: trial_binary
+    endpoint: [RESPONSE]
+    relevant: [{tool: categorical.risk_ratio, grade: 2}]
+    must_not: [categorical.odds_ratio]
+    tags: [lay]
+
+  - id: k009
+    question: Mantel-Haenszel risk ratio for response, stratified by region.
+    data: trial_binary
+    endpoint: [RESPONSE]
+    relevant: [{tool: categorical.risk_ratio, grade: 2}]
+    must_not: [categorical.marginal_risk_ratio]
+    tags: [technical]
+
+  # -------------------------------------------------------------- odds_ratio
+  - id: k010
+    question: Odds ratio for low birth weight by smoking status with a 95% CI.
+    data: birthwt_like
+    endpoint: [LOW]
+    relevant: [{tool: categorical.odds_ratio, grade: 2}]
+    must_not: [categorical.risk_ratio, categorical.logistic_or_adjusted]
+    tags: [direct]
+
+  - id: k011
+    question: Fisher's exact test and odds ratio for response by arm.
+    data: trial_binary
+    endpoint: [RESPONSE]
+    relevant: [{tool: categorical.odds_ratio, grade: 2}, {tool: categorical.association_test, grade: 1}]
+    tags: [technical]
+
+  - id: k012
+    question: Common odds ratio across regions (Mantel-Haenszel) for response by arm.
+    data: trial_binary
+    endpoint: [RESPONSE]
+    relevant: [{tool: categorical.odds_ratio, grade: 2}]
+    must_not: [categorical.logistic_or_adjusted]
+    tags: [technical]
+
+  # -------------------------------------------------------- association_test
+  - id: k013
+    question: Is race associated with low birth weight?
+    data: birthwt_like
+    endpoint: [LOW]
+    relevant: [{tool: categorical.association_test, grade: 2}]
+    must_not: [categorical.trend_test]
+    tags: [lay]
+
+  - id: k014
+    question: Chi-squared test of independence between learner status and ethnicity.
+    data: absences
+    endpoint: [LRN]
+    relevant: [{tool: categorical.association_test, grade: 2}]
+    tags: [direct]
+
+  - id: k015
+    question: Cochran-Mantel-Haenszel test of response by arm stratified by region.
+    data: trial_binary
+    endpoint: [RESPONSE]
+    relevant: [{tool: categorical.association_test, grade: 2}, {tool: categorical.odds_ratio, grade: 1}]
+    tags: [technical]
+
+  - id: k016
+    question: contingency table test, severity grade by arm
+    data: trial_binary
+    endpoint: [SEVERITY]
+    relevant: [{tool: categorical.association_test, grade: 2}, {tool: categorical.proportional_odds_or_unadjusted, grade: 1}]
+    tags: [terse]
+
+  # -------------------------------------------------------------- trend_test
+  - id: k017
+    question: Does the response rate increase with dose? Test for trend.
+    data: dose_trial
+    endpoint: [RESPONSE]
+    relevant: [{tool: categorical.trend_test, grade: 2}]
+    must_not: [categorical.association_test]
+    tags: [direct]
+
+  - id: k018
+    question: Cochran-Armitage test of low birth weight across categories of prenatal visits.
+    data: birthwt_like
+    endpoint: [LOW]
+    relevant: [{tool: categorical.trend_test, grade: 2}]
+    must_not: [categorical.association_test]
+    tags: [technical]
+
+  - id: k019
+    question: Is there a dose-response relationship for adverse events?
+    data: dose_trial
+    endpoint: [AE]
+    relevant: [{tool: categorical.trend_test, grade: 2}]
+    must_not: [categorical.association_test]
+    tags: [lay]
+
+  # ------------------------------------------------------ paired_proportions
+  - id: k020
+    question: McNemar's test comparing positivity at baseline and follow-up.
+    data: paired_binary
+    endpoint: [POSITIVE]
+    relevant: [{tool: categorical.paired_proportions, grade: 2}]
+    tags: [technical]
+
+  - id: k021
+    question: Did the proportion testing positive change between the two visits in the same people?
+    data: paired_binary
+    endpoint: [POSITIVE]
+    relevant: [{tool: categorical.paired_proportions, grade: 2}]
+    must_not: [categorical.risk_difference]
+    tags: [lay]
+
+  - id: k022
+    question: difference in paired proportions with confidence interval
+    data: paired_binary
+    endpoint: [POSITIVE]
+    relevant: [{tool: categorical.paired_proportions, grade: 2}]
+    tags: [terse]
+
+  # ---------------------------------------------------- logistic_or_adjusted
+  - id: k023
+    question: Logistic regression of low birth weight on smoking, adjusting for age and race.
+    data: birthwt_like
+    endpoint: [LOW]
+    relevant: [{tool: categorical.logistic_or_adjusted, grade: 2}]
+    must_not: [categorical.odds_ratio, categorical.marginal_risk_difference]
+    tags: [direct]
+
+  - id: k024
+    question: Adjusted odds ratio for response by arm, controlling for age and sex.
+    data: trial_binary
+    endpoint: [RESPONSE]
+    relevant: [{tool: categorical.logistic_or_adjusted, grade: 2}]
+    must_not: [categorical.odds_ratio]
+    tags: [direct]
+
+  - id: k025
+    question: Firth penalized logistic regression because no responders in one arm (separation).
+    data: trial_binary
+    endpoint: [RESPONSE]
+    relevant: [{tool: categorical.logistic_or_adjusted, grade: 2}]
+    tags: [technical]
+
+  # ------------------------------------------------- marginal_risk_difference
+  - id: k026
+    question: Covariate-adjusted risk difference in response between arms by standardization.
+    data: trial_binary
+    endpoint: [RESPONSE]
+    relevant: [{tool: categorical.marginal_risk_difference, grade: 2}]
+    must_not: [categorical.risk_difference, categorical.logistic_or_adjusted]
+    tags: [technical]
+
+  - id: k027
+    question: Adjusting for age and weight, how much higher is the probability of low birth weight for smokers, in percentage points?
+    data: birthwt_like
+    endpoint: [LOW]
+    relevant: [{tool: categorical.marginal_risk_difference, grade: 2}]
+    must_not: [categorical.logistic_or_adjusted, categorical.risk_difference]
+    tags: [lay]
+
+  - id: k028
+    question: g-computation average treatment effect on response
+    data: trial_binary
+    endpoint: [RESPONSE]
+    relevant: [{tool: categorical.marginal_risk_difference, grade: 2}, {tool: categorical.marginal_risk_ratio, grade: 1}]
+    tags: [terse]
+
+  # ------------------------------------------------------ marginal_risk_ratio
+  - id: k029
+    question: Adjusted relative risk of response for treatment, adjusting for baseline covariates.
+    data: trial_binary
+    endpoint: [RESPONSE]
+    relevant: [{tool: categorical.marginal_risk_ratio, grade: 2}]
+    must_not: [categorical.logistic_or_adjusted, categorical.risk_ratio]
+    tags: [direct]
+
+  - id: k030
+    question: Marginal risk ratio for smoking from a logistic model with covariates.
+    data: birthwt_like
+    endpoint: [LOW]
+    relevant: [{tool: categorical.marginal_risk_ratio, grade: 2}]
+    must_not: [categorical.logistic_or_adjusted]
+    tags: [technical]
+
+  - id: k055
+    question: Risk ratio for response by arm, standardized over age, sex and region.
+    data: trial_binary
+    endpoint: [RESPONSE]
+    relevant: [{tool: categorical.marginal_risk_ratio, grade: 2}]
+    must_not: [categorical.risk_ratio]
+    tags: [technical]
+
+  # ------------------------------------------------------------------ rate_ci
+  - id: k031
+    question: Incidence rate per 1000 person-years with an exact confidence interval.
+    data: cohort_rates
+    endpoint: [EVENTS]
+    relevant: [{tool: categorical.rate_ci, grade: 2}]
+    tags: [direct]
+
+  - id: k032
+    question: What is the event rate in each exposure group per 100 person-years?
+    data: cohort_rates
+    endpoint: [EVENTS]
+    relevant: [{tool: categorical.rate_ci, grade: 2}, {tool: categorical.poisson_rate_ratio_unadjusted, grade: 1}]
+    tags: [lay]
+
+  - id: k056
+    question: crude incidence rate with exact Poisson CI
+    data: cohort_rates
+    endpoint: [EVENTS]
+    relevant: [{tool: categorical.rate_ci, grade: 2}]
+    tags: [terse]
+
+  # -------------------------------------------- poisson_rate_ratio_unadjusted
+  - id: k033
+    question: Incidence rate ratio for exposed versus unexposed workers.
+    data: cohort_rates
+    endpoint: [EVENTS]
+    relevant: [{tool: categorical.poisson_rate_ratio_unadjusted, grade: 2}, {tool: categorical.negbin_rate_ratio_unadjusted, grade: 1}]
+    must_not: [categorical.risk_ratio]
+    tags: [direct]
+
+  - id: k034
+    question: Poisson regression of number of events on exposure with a person-years offset.
+    data: cohort_rates
+    endpoint: [EVENTS]
+    relevant: [{tool: categorical.poisson_rate_ratio_unadjusted, grade: 2}]
+    must_not: [categorical.poisson_rate_ratio_adjusted]
+    tags: [technical]
+
+  - id: k057
+    question: Do exposed workers have events at a higher rate per person-year than unexposed workers?
+    data: cohort_rates
+    endpoint: [EVENTS]
+    relevant: [{tool: categorical.poisson_rate_ratio_unadjusted, grade: 2}, {tool: categorical.negbin_rate_ratio_unadjusted, grade: 1}]
+    must_not: [categorical.rate_ci]
+    tags: [lay]
+
+  # ---------------------------------------------- poisson_rate_ratio_adjusted
+  - id: k035
+    question: Rate ratio for exposure adjusted for age group and sex.
+    data: cohort_rates
+    endpoint: [EVENTS]
+    relevant: [{tool: categorical.poisson_rate_ratio_adjusted, grade: 2}, {tool: categorical.negbin_rate_ratio_adjusted, grade: 1}]
+    must_not: [categorical.poisson_rate_ratio_unadjusted]
+    tags: [direct]
+
+  - id: k036
+    question: Multivariable Poisson regression with robust sandwich standard errors.
+    data: cohort_rates
+    endpoint: [EVENTS]
+    relevant: [{tool: categorical.poisson_rate_ratio_adjusted, grade: 2}]
+    tags: [technical]
+
+  - id: k058
+    question: How much does exposure raise the event rate once age group and sex are taken into account?
+    data: cohort_rates
+    endpoint: [EVENTS]
+    relevant: [{tool: categorical.poisson_rate_ratio_adjusted, grade: 2}, {tool: categorical.negbin_rate_ratio_adjusted, grade: 1}]
+    tags: [lay]
+
+  # -------------------------------------------- negbin_rate_ratio_unadjusted
+  - id: k037
+    question: Days absent are overdispersed; compare absence rates between ethnic groups.
+    data: absences
+    endpoint: [DAYS]
+    relevant: [{tool: categorical.negbin_rate_ratio_unadjusted, grade: 2}]
+    must_not: [categorical.poisson_rate_ratio_unadjusted]
+    tags: [indirect]
+
+  - id: k038
+    question: negative binomial regression days absent on ethnicity
+    data: absences
+    endpoint: [DAYS]
+    relevant: [{tool: categorical.negbin_rate_ratio_unadjusted, grade: 2}]
+    must_not: [categorical.negbin_rate_ratio_adjusted]
+    tags: [terse]
+
+  - id: k059
+    question: Do children from the two ethnic groups miss school at different rates? The counts vary far more than Poisson allows.
+    data: absences
+    endpoint: [DAYS]
+    relevant: [{tool: categorical.negbin_rate_ratio_unadjusted, grade: 2}]
+    must_not: [categorical.poisson_rate_ratio_unadjusted, categorical.association_test]
+    tags: [lay]
+
+  # ---------------------------------------------- negbin_rate_ratio_adjusted
+  - id: k039
+    question: Rate ratio of days absent by ethnicity adjusted for sex, age group and learner status, allowing for overdispersion.
+    data: absences
+    endpoint: [DAYS]
+    relevant: [{tool: categorical.negbin_rate_ratio_adjusted, grade: 2}]
+    must_not: [categorical.poisson_rate_ratio_adjusted]
+    tags: [direct]
+
+  - id: k040
+    question: Adjusted negative binomial model for the number of days absent.
+    data: absences
+    endpoint: [DAYS]
+    relevant: [{tool: categorical.negbin_rate_ratio_adjusted, grade: 2}]
+    tags: [technical]
+
+  - id: k060
+    question: NB2 rate ratio for days absent with covariates sex and learner status
+    data: absences
+    endpoint: [DAYS]
+    relevant: [{tool: categorical.negbin_rate_ratio_adjusted, grade: 2}]
+    tags: [terse]
+
+  # --------------------------------------- proportional_odds_or_unadjusted
+  - id: k041
+    question: Odds of a higher bitterness rating at warm versus cold temperature.
+    data: ratings
+    endpoint: [RATING]
+    relevant: [{tool: categorical.proportional_odds_or_unadjusted, grade: 2}]
+    must_not: [categorical.odds_ratio]
+    tags: [direct]
+
+  - id: k042
+    question: ordinal logistic regression of rating on temperature
+    data: ratings
+    endpoint: [RATING]
+    relevant: [{tool: categorical.proportional_odds_or_unadjusted, grade: 2}]
+    must_not: [categorical.proportional_odds_or_adjusted]
+    tags: [terse]
+
+  - id: k043
+    question: Shift analysis of severity grade between the two arms.
+    data: trial_binary
+    endpoint: [SEVERITY]
+    relevant: [{tool: categorical.proportional_odds_or_unadjusted, grade: 2}]
+    must_not: [categorical.association_test]
+    tags: [technical]
+
+  # ----------------------------------------- proportional_odds_or_adjusted
+  - id: k044
+    question: Proportional odds model for rating with temperature, adjusting for skin contact.
+    data: ratings
+    endpoint: [RATING]
+    relevant: [{tool: categorical.proportional_odds_or_adjusted, grade: 2}]
+    must_not: [categorical.proportional_odds_or_unadjusted]
+    tags: [direct]
+
+  - id: k045
+    question: Adjusted common odds ratio for a worse severity grade by arm, controlling for age and region.
+    data: trial_binary
+    endpoint: [SEVERITY]
+    relevant: [{tool: categorical.proportional_odds_or_adjusted, grade: 2}]
+    must_not: [categorical.logistic_or_adjusted]
+    tags: [direct]
+
+  - id: k061
+    question: Do warmer temperatures lead to higher bitterness ratings once skin contact is accounted for?
+    data: ratings
+    endpoint: [RATING]
+    relevant: [{tool: categorical.proportional_odds_or_adjusted, grade: 2}]
+    must_not: [categorical.association_test]
+    tags: [lay]
+
+  # ------------------------------------------------------- cross-toolkit
+  - id: k046
+    question: What proportion of patients were alive at 12 months?
+    data: lung_like
+    endpoint: [TIME, STATUS]
+    relevant: [{tool: survival.km_survival_at_t, grade: 2}]
+    must_not: [categorical.proportion_ci]
+    tags: [lay, confusable:categorical-vs-survival]
+
+  - id: k047
+    question: Compare mothers' age between smokers and non-smokers.
+    data: birthwt_like
+    endpoint: [AGE]
+    relevant: [{tool: continuous.mean_difference, grade: 2}, {tool: continuous.wilcoxon_rank_sum_hl, grade: 1}]
+    must_not: [categorical.poisson_rate_ratio_unadjusted, categorical.negbin_rate_ratio_unadjusted]
+    tags: [lay, confusable:count-vs-numeric]
+    # Whole-number AGE (min >= 0) is also a count candidate, so [AGE] does
+    # not separate continuous from count tools; this item measures that.
+
+  - id: k048
+    question: Mean difference in birth weight between smokers and non-smokers.
+    data: birthwt_like
+    endpoint: [BWT]
+    relevant: [{tool: continuous.mean_difference, grade: 2}]
+    must_not: [categorical.risk_difference, categorical.poisson_rate_ratio_unadjusted]
+    tags: [direct, confusable:count-vs-numeric]
+
+  # ------------------------------------------------------------- unanswerable
+  - id: k049
+    question: Cramér's V for race and low birth weight.
+    data: birthwt_like
+    relevant: []
+    answerable: false
+    acceptable_fallback: [categorical.association_test]
+    tags: [unanswerable, wish_list]
+
+  - id: k050
+    question: Non-inferiority test of the response-rate difference with a 10% margin.
+    data: trial_binary
+    relevant: []
+    answerable: false
+    acceptable_fallback: [categorical.risk_difference]
+    tags: [unanswerable, wish_list]
+
+  - id: k051
+    question: Barnard's unconditional exact test for response by arm.
+    data: trial_binary
+    relevant: []
+    answerable: false
+    acceptable_fallback: [categorical.odds_ratio]
+    tags: [unanswerable, wish_list]
+
+  - id: k052
+    question: Zero-inflated Poisson model for days absent.
+    data: absences
+    relevant: []
+    answerable: false
+    tags: [unanswerable]
+
+  - id: k053
+    question: Multinomial logistic regression of race on smoking.
+    data: birthwt_like
+    relevant: []
+    answerable: false
+    tags: [unanswerable]
+
+  - id: k054
+    question: GEE logistic model for the repeated positive results.
+    data: paired_binary
+    relevant: []
+    answerable: false
+    acceptable_fallback: [categorical.paired_proportions]
+    tags: [unanswerable, wish_list]

@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "statrails"
+version = "0.2.0"
+description = "Validated statistical tools served to AI agents over MCP, with data kept on a local worker."
+requires-python = ">=3.11"
+license = {text = "Apache-2.0"}
+dependencies = [
+    "mcp>=2.3,<3",  # uses mcp.server.mcpserver.MCPServer (2.x API)
+    "starlette",
+    "uvicorn",
+    "websockets",
+    "pyyaml",
+    "httpx",  # public mode: the Google token exchange (mcp itself uses httpx2)
+    "certifi",  # worker: CA bundle for wss:// (see worker/client.py tls_context)
+    # Dataset preparation engine (statrails.data, docs/data-contract.md)
+    "polars>=1.30",
+    "pyreadstat>=1.2",  # SAS, XPT, SPSS and Stata sources
+    "fastexcel>=0.12",  # Excel sources (polars.read_excel)
+    "pyarrow>=15",  # factor/categorical level lists stored in parquet sources
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "httpx"]
+
+[project.scripts]
+statrails = "statrails.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"statrails.worker" = ["datasets.yaml", "datasets.confirmations.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "evals/retrieval"]

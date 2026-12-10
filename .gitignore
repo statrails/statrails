@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+*.egg-info/
+
+# pixi environments (rebuilt from pixi.lock) and rattler-build scratch dirs
+.pixi/
+# rattler-build output; packages are published to prefix.dev/statrails
+channels/

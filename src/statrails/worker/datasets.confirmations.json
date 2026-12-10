@@ -1,0 +1,50 @@
+{
+  "anorexia": {
+    "recipe_hash": "sha256:53aa6647a44b1bba0e09e550291fd137256320f708d07fe22e771f48fed88a08",
+    "by": "StatRails maintainers (shipped)",
+    "at": "2026-12-10T00:00:00+00:00"
+  },
+  "birthwt": {
+    "recipe_hash": "sha256:6f2974b1d961aae6860e934485c8ae4a92685f578cdf9c7f14b6ed504cee519c",
+    "by": "StatRails maintainers (shipped)",
+    "at": "2026-12-10T00:00:00+00:00"
+  },
+  "fev": {
+    "recipe_hash": "sha256:c9794430e0fdc297d23a064608d6a92a23d5bf3a2fb9ae1ddb35ab4613b4c3a5",
+    "by": "StatRails maintainers (shipped)",
+    "at": "2026-12-10T00:00:00+00:00"
+  },
+  "fev_shift": {
+    "recipe_hash": "sha256:5dfeccd88273b8ce9a0f64638862b552f450b252b07a53a4fb80e2a5eecdf0c8",
+    "by": "A. Allen",
+    "at": "2026-12-10T18:30:54+00:00"
+  },
+  "lung": {
+    "recipe_hash": "sha256:68eaae627858d13aa3c5abf170ace5c77f7922c03f4e7e37b9b2434f6868c6df",
+    "by": "StatRails maintainers (shipped)",
+    "at": "2026-12-10T00:00:00+00:00"
+  },
+  "mgus2": {
+    "recipe_hash": "sha256:363003906bd03a7185b2b121d39eb9970ecd477e53437a3f6635c3011d6bfd54",
+    "by": "StatRails maintainers (shipped)",
+    "at": "2026-12-10T00:00:00+00:00"
+  },
+  "quine": {
+    "recipe_hash": "sha256:61c86515b23b6604c9cd40837742e940ec1f62fe83f8baa76e646c7f96157805",
+    "by": "StatRails maintainers (shipped)",
+    "at": "2026-12-10T00:00:00+00:00"
+  },
+  "sleep": {
+    "recipe_hash": "sha256:e432094ef140d13fbac400dcdaa1d6f14e93f4958573e242a7d4ae97685f632d",
+    "by": "StatRails maintainers (shipped)",
+    "at": "2026-12-10T00:00:00+00:00"
+  },
+  "wine": {
+    "recipe_hash": [
+      "sha256:ba0aa752b1361dfc53e6f150543190e93bba3346753da2eb3e4d47534906a0d4",
+      "sha256:bd79b6baa950de52ee7b2491eaa5c79fe6613c8284c928c58616b04f89c44985"
+    ],
+    "by": "StatRails maintainers (shipped)",
+    "at": "2026-12-10T00:00:00+00:00"
+  }
+}

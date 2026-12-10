@@ -1,0 +1,210 @@
+# Datasets this worker serves. Data stays on the worker; only metadata
+# (columns, types, labels, levels, column roles, n_missing, row count, hash)
+# is sent to the server.
+#
+# Each dataset: source (here pkg::name; also a data file or a source script,
+# see docs/data-registration.md), steps (filter / derive as SQL expressions,
+# levels, select, ...; applied in order), labels (column: description, used
+# by describe_dataset's search; optional) and column_roles (time, event,
+# event_type, subject_id, visit -> column; contracts in docs/tool-cards.md).
+# Analysis roles (outcome, group, strata, exposure, covariate) are bound per
+# run_tool call. datasets.confirmations.json records that each registration
+# was checked by a person (statrails data confirm).
+
+datasets:
+  lung:
+    description: >
+      NCCTG advanced lung cancer trial (survival::lung). Overall survival in
+      days; 228 patients; sex, age, ECOG and Karnofsky performance scores,
+      calories and weight loss.
+    source: survival::lung
+    steps:
+      - derive:
+          event: "CASE WHEN status = 2 THEN 1 ELSE 0 END"   # survival::lung codes 1 = censored, 2 = dead
+          sex: "CASE sex WHEN 1 THEN 'Male' WHEN 2 THEN 'Female' END"
+      - levels: {sex: [Male, Female]}   # Male is the reference
+      # ph.ecog is kept numeric (integer-valued 0-3, 1 NA): usable as strata, not as group.
+    labels:  # from ?survival::lung
+      inst: Institution code
+      time: Survival time in days
+      status: Censoring status (1 = censored, 2 = dead)
+      event: Death (1) or censored (0), derived from status
+      age: Age in years
+      sex: Sex
+      ph.ecog: ECOG performance score as rated by the physician (0 = asymptomatic to 4 = bedbound)
+      ph.karno: Karnofsky performance score (bad = 0 to good = 100) rated by physician
+      pat.karno: Karnofsky performance score as rated by patient
+      meal.cal: Calories consumed at meals
+      wt.loss: Weight loss in last six months (pounds)
+    column_roles:
+      time: time
+      event: event
+
+  mgus2:
+    description: >
+      Monoclonal gammopathy (MGUS) cohort (survival::mgus2). Competing risks:
+      progression to plasma cell malignancy (pcm) vs. death without
+      progression, time in months; 1384 subjects; sex, age, hemoglobin,
+      creatinine, M-spike.
+    source: survival::mgus2
+    steps:
+      - derive:
+          etime: "CASE WHEN pstat = 0 THEN futime ELSE ptime END"
+          event_type: >-
+            CASE WHEN pstat = 1 THEN 'pcm'
+                 WHEN pstat = 0 AND death = 1 THEN 'death'
+                 WHEN pstat = 0 AND death = 0 THEN 'censor' END
+      - levels: {event_type: [censor, pcm, death]}
+    labels:  # from ?survival::mgus2
+      id: Subject identifier
+      age: Age at diagnosis, in years
+      sex: Sex
+      dxyr: Year of diagnosis
+      hgb: Hemoglobin
+      creat: Creatinine
+      mspike: Size of the monoclonal serum spike
+      ptime: Time until progression to a plasma cell malignancy (PCM) or last contact, in months
+      pstat: Occurrence of PCM (0 = no, 1 = yes)
+      futime: Time until death or last contact, in months
+      death: Occurrence of death (0 = no, 1 = yes)
+      etime: Time to PCM, death or last contact, in months, derived from ptime and futime
+      event_type: First event (censor, pcm or death), derived from pstat and death
+    column_roles:
+      time: etime
+      event_type: event_type
+
+  sleep:
+    description: >
+      Student's (1908) sleep data (datasets::sleep). Extra hours of sleep
+      for 10 patients, each given two soporific drugs (paired, long format:
+      one row per patient and drug).
+    source: datasets::sleep
+    labels:  # from ?datasets::sleep
+      extra: Increase in hours of sleep
+      group: Drug given (1 or 2). Each patient took both, so this is the visit (condition) for paired analyses; level order 1 then 2
+      ID: Patient ID
+    column_roles:
+      subject_id: ID
+      visit: group
+
+  anorexia:
+    description: >
+      Anorexia trial (MASS::anorexia). Weight change in 72 young female
+      patients under cognitive behavioural treatment, family treatment or a
+      control treatment; one row per patient with weight before and after.
+    source: MASS::anorexia
+    labels:  # from ?MASS::anorexia
+      Treat: Treatment (Cont = control, CBT = cognitive behavioural treatment, FT = family treatment)
+      Prewt: Weight of patient before study period, in lbs
+      Postwt: Weight of patient after study period, in lbs
+
+  fev:
+    description: >
+      Simulated COPD trial (mmrm::fev_data). FEV1 at 4 visits for 200
+      patients (placebo vs treatment), long format with missing visits;
+      baseline FEV1, race, sex, weight.
+    source: mmrm::fev_data
+    labels:  # from ?mmrm::fev_data
+      USUBJID: Unique subject identifier
+      AVISIT: Visit number (VIS1 to VIS4, in time order)
+      ARMCD: Treatment, TRT or PBO
+      RACE: Race (3 categories)
+      SEX: Sex
+      FEV1_BL: FEV1 at baseline (percent of predicted)
+      FEV1: FEV1 at the visit (percent of predicted); missing for missed visits
+      WEIGHT: Weighting variable
+      VISITN: Integer order of the visit
+      VISITN2: Coordinates of the visit for distance calculation in spatial covariance structures
+    column_roles:
+      subject_id: USUBJID
+      visit: AVISIT
+
+  fev_shift:
+    description: >
+      The fev data (mmrm::fev_data) with FEV1 also cut into three categories
+      (low < 35, mid 35 to < 45, high >= 45 percent of predicted), for shift
+      tables of category at one visit against a later visit by arm. Long
+      format, one row per patient and visit; FEV1 is missing for missed
+      visits.
+    source: mmrm::fev_data
+    steps:
+      - derive:
+          FEV1_CAT: "CASE WHEN FEV1 < 35 THEN 'low' WHEN FEV1 < 45 THEN 'mid' WHEN FEV1 >= 45 THEN 'high' END"
+      - levels: {FEV1_CAT: [low, mid, high]}
+    labels:  # from ?mmrm::fev_data
+      USUBJID: Unique subject identifier
+      AVISIT: Visit number (VIS1 to VIS4, in time order)
+      ARMCD: Treatment, TRT or PBO
+      RACE: Race (3 categories)
+      SEX: Sex
+      FEV1_BL: FEV1 at baseline (percent of predicted)
+      FEV1: FEV1 at the visit (percent of predicted); missing for missed visits
+      FEV1_CAT: "FEV1 category at the visit: low (< 35), mid (35 to < 45), high (>= 45)"
+      WEIGHT: Weighting variable
+      VISITN: Integer order of the visit
+      VISITN2: Coordinates of the visit for distance calculation in spatial covariance structures
+    column_roles:
+      subject_id: USUBJID
+      visit: AVISIT
+
+  birthwt:
+    description: >
+      Risk factors for low infant birth weight (MASS::birthwt; Hosmer and
+      Lemeshow), Baystate Medical Center, 1986. 189 mothers; low birth
+      weight indicator, smoking, race, age, weight, hypertension, premature
+      labours and first-trimester physician visits.
+    source: MASS::birthwt
+    steps:
+      - derive:
+          low: "CASE low WHEN 0 THEN 'no' WHEN 1 THEN 'yes' END"   # "yes" (birth weight < 2.5 kg) is the event level
+          smoke: "CASE smoke WHEN 0 THEN 'no' WHEN 1 THEN 'yes' END"
+          race: "CASE race WHEN 1 THEN 'white' WHEN 2 THEN 'black' WHEN 3 THEN 'other' END"
+          ht: "CASE ht WHEN 0 THEN 'no' WHEN 1 THEN 'yes' END"
+          ui: "CASE ui WHEN 0 THEN 'no' WHEN 1 THEN 'yes' END"
+          ftv_cat: "CASE WHEN ftv = 0 THEN '0' WHEN ftv = 1 THEN '1' WHEN ftv >= 2 THEN '2+' END"  # ordered visit bands, for trend tests
+      - levels:
+          low: ['no', 'yes']
+          smoke: ['no', 'yes']
+          race: [white, black, other]
+          ht: ['no', 'yes']
+          ui: ['no', 'yes']
+          ftv_cat: ["0", "1", "2+"]
+    labels:  # from ?MASS::birthwt
+      low: Birth weight less than 2.5 kg
+      age: Mother's age in years
+      lwt: Mother's weight in pounds at last menstrual period
+      race: Mother's race
+      smoke: Smoking status during pregnancy
+      ptl: Number of previous premature labours
+      ht: History of hypertension
+      ui: Presence of uterine irritability
+      ftv: Number of physician visits during the first trimester
+      ftv_cat: Physician visits during the first trimester (0, 1, 2 or more), derived from ftv
+      bwt: Birth weight in grams
+
+  quine:
+    description: >
+      School absenteeism (MASS::quine). Days absent from school in one year
+      for 146 children in rural New South Wales, by ethnic background, sex,
+      age group and learner status. Overdispersed counts.
+    source: MASS::quine
+    labels:  # from ?MASS::quine
+      Eth: Ethnic background (A = Aboriginal, N = not)
+      Sex: Sex (F, M)
+      Age: Age group (F0 = primary, F1-F3 = forms 1 to 3)
+      Lrn: Learner status (AL = average, SL = slow)
+      Days: Days absent from school in the year
+
+  wine:
+    description: >
+      Bitterness of wine (ordinal::wine; Randall 1989). 72 ratings by 9
+      judges of wines made at two temperatures and with or without skin
+      contact; bitterness on a 5-point ordered scale.
+    source: ordinal::wine
+    labels:  # from ?ordinal::wine
+      response: Scorings of wine bitterness on a 0-100 continuous scale
+      rating: Ordered factor with 5 levels; a grouped version of response
+      temp: Temperature (cold, warm)
+      contact: Skin contact when pressing the grapes (no, yes)
+      bottle: Bottle (1 to 8)
+      judge: Judge (1 to 9)

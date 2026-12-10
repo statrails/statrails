@@ -1,0 +1,160 @@
+id: survival.km_median
+version: 0.1.0
+status: draft
+title: Kaplan-Meier median survival
+toolkit: survival
+
+estimand:
+  concept: median_survival_time
+  stato: null  # TODO: map
+  summary: >
+    The time by which half of subjects are expected to have had the event,
+    estimated overall or within each group, with a confidence interval.
+
+method:
+  concept: kaplan_meier
+  stato: null  # TODO: map
+  name: Kaplan-Meier product-limit estimator
+  package: survival
+  function: survfit
+
+description: >
+  Estimate median time to event (median overall survival, median PFS, median
+  time to progression) with a confidence interval using the Kaplan-Meier
+  estimator. Works for the whole population or separately for each group
+  (treatment arm, sex, cohort). Descriptive only; it does not test whether
+  groups differ.
+
+aliases: [median survival, median OS, median PFS, KM median, time to event median, Kaplan Meier]
+
+when_to_use:
+  - Describing typical time to event in a population or in each arm
+  - Right-censored data with a single event type
+
+when_not_to_use:
+  - situation: Testing whether survival differs between groups
+    redirect: survival.logrank
+  - situation: Estimating the size of a difference between groups
+    redirect: survival.cox_hr_unadjusted
+  - situation: Fewer than half of subjects have the event (median not reached)
+    redirect: survival.rmst
+  - situation: Competing events are present (e.g. death before relapse)
+    redirect: survival.cuminc_at_t
+  - situation: Survival probability at a specific time is wanted
+    redirect: survival.km_survival_at_t
+
+data_roles:
+  required: [time, event]
+  optional: [group]
+
+arguments:
+  - name: conf_level
+    type: numeric
+    default: 0.95
+    allowed: "(0, 1)"
+    doc: Confidence level for the interval.
+  - name: conf_type
+    type: string
+    default: log
+    allowed: [log, log-log, plain]
+    doc: >
+      Transformation for the confidence interval. "log" is the survival
+      package default; SAS LIFETEST uses log-log. Changes the interval, not the
+      median.
+
+na_policy:
+  time: [refuse]
+  event: [refuse]
+  group: [refuse, complete_case]
+
+preconditions:
+  - check: event_binary
+    on_fail: refuse
+    message: The event role must be coded 0/1 with 1 = event.
+  - check: time_nonnegative
+    on_fail: refuse
+    message: Follow-up times must be >= 0.
+  - check: min_events
+    params: {min: 1, per: group}
+    on_fail: refuse
+    message: At least one group has no events, so its median cannot be estimated.
+  - check: median_reached
+    params: {per: group}
+    on_fail: warn
+    message: >
+      The KM curve does not reach 0.5 in at least one group, so the median (or
+      its upper limit) is not estimable and is reported as NA. Consider RMST or
+      survival at a landmark time.
+
+assumptions:
+  - concept: non_informative_censoring
+    checked_by: null  # not testable from the data; must be argued
+  - concept: single_event_type
+    checked_by: null  # enforced by the event role contract
+
+call: |
+  fit <- survival::survfit(
+    survival::Surv({time}, {event}) ~ {group | 1},
+    data = data,
+    conf.int = {conf_level},
+    conf.type = "{conf_type}"
+  )
+  summary(fit)$table
+
+outputs:
+  - {name: group, type: string, doc: Group level, or "overall".}
+  - {name: n_subjects, type: integer, doc: Subjects at risk at time 0.}
+  - {name: events, type: integer, doc: Number of events.}
+  - {name: median, type: numeric, doc: Median time to event; NA if not reached.}
+  - {name: lcl, type: numeric, doc: Lower confidence limit.}
+  - {name: ucl, type: numeric, doc: Upper confidence limit; NA if not reached.}
+
+interpretation:
+  guide: >
+    Report the median with its CI and the number of events, in the units of
+    the time role, e.g. "Median OS was 310 days (95% CI 285-363; 165 events
+    among 228 patients)." State the CI method. Non-overlapping CIs are not a
+    test of difference; use the log-rank test or a Cox model for that.
+  pitfalls:
+    - An NA median means "not reached", not "missing". Report it as NR.
+    - Medians from small or heavily censored groups are unstable; report the event count.
+    - Do not compare medians across groups by eye and call it significant.
+
+follow_ups:
+  - tool: survival.logrank
+    reason: When by-group medians are reported, the next question is usually whether the groups differ.
+
+golden_tests:
+  - name: lung overall, log CI
+    dataset: survival::lung
+    derive: {event: "status == 2"}
+    roles: {time: time, event: event}
+    args: {conf_level: 0.95, conf_type: log}
+    expected:
+      - {group: overall, n_subjects: 228, events: 165, median: 310, lcl: 285, ucl: 363}
+    tolerance: 0
+    source: self  # TODO: independent cross-check (published tutorial or SAS)
+  - name: lung by sex, log CI
+    dataset: survival::lung
+    derive: {event: "status == 2", sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {time: time, event: event, group: sex}
+    args: {conf_level: 0.95, conf_type: log}
+    expected:
+      - {group: Male, n_subjects: 138, events: 112, median: 270, lcl: 212, ucl: 310}
+      - {group: Female, n_subjects: 90, events: 53, median: 426, lcl: 348, ucl: 550}
+    tolerance: 0
+    source: self
+  - name: lung by sex, log-log CI (SAS-style)
+    dataset: survival::lung
+    derive: {event: "status == 2", sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {time: time, event: event, group: sex}
+    args: {conf_level: 0.95, conf_type: log-log}
+    expected:
+      - {group: Male, n_subjects: 138, events: 112, median: 270, lcl: 210, ucl: 306}
+      - {group: Female, n_subjects: 90, events: 53, median: 426, lcl: 345, ucl: 524}
+    tolerance: 0
+    source: self  # TODO: cross-check against SAS PROC LIFETEST
+
+environment:
+  R: 4.5.1
+  survival: 3.8.6

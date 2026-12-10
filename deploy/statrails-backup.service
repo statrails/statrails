@@ -1,0 +1,12 @@
+# Nightly online backup of accounts.db (users, worker-token hashes, OAuth state).
+# Install with statrails-backup.timer; see deploy/README.md step 7.
+
+[Unit]
+Description=Back up the StatRails account store
+
+[Service]
+Type=oneshot
+User=statrails
+Group=statrails
+UMask=0077
+ExecStart=/bin/sh -c 'mkdir -p /opt/statrails/backups && sqlite3 /opt/statrails/home/accounts.db ".backup /opt/statrails/backups/accounts-$(date -u +%%Y%%m%%d).db" && chmod 600 /opt/statrails/backups/accounts-*.db && find /opt/statrails/backups -name "accounts-*.db" -mtime +30 -delete'

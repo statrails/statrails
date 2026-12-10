@@ -1,0 +1,27 @@
+{
+  "_doc": "Shared fixture for the role-type predicates. Each column is an R expression and the expected result of every named type. tests/test_roletypes.py checks the R predicates (ROLE_TYPES in runtime/R/common.R, on the vector) and the Python predicates (src/statrails/roletypes.py, on the metadata the dataset engine writes for the column) against it.",
+  "columns": [
+    {"name": "double_whole", "r": "c(1, 2, 3)", "expect": {"numeric": true, "integer_valued": true, "factor": false, "binary": false, "count": true, "ordinal": false}},
+    {"name": "double_fraction", "r": "c(1.5, 2)", "expect": {"numeric": true, "integer_valued": false, "factor": false, "binary": false, "count": false, "ordinal": false}},
+    {"name": "integer_storage", "r": "1:3", "expect": {"numeric": true, "integer_valued": true, "factor": false, "binary": false, "count": true, "ordinal": false}},
+    {"name": "whole_with_na", "r": "c(1, NA, 3)", "expect": {"numeric": true, "integer_valued": true, "factor": false, "binary": false, "count": true, "ordinal": false}},
+    {"name": "fraction_with_na", "r": "c(0.25, NA)", "expect": {"numeric": true, "integer_valued": false, "factor": false, "binary": false, "count": false, "ordinal": false}},
+    {"name": "all_na_double", "r": "c(NA_real_, NA_real_)", "expect": {"numeric": true, "integer_valued": true, "factor": false, "binary": false, "count": false, "ordinal": false}},
+    {"name": "large_whole", "r": "c(1e10, -3)", "expect": {"numeric": true, "integer_valued": true, "factor": false, "binary": false, "count": false, "ordinal": false}},
+    {"name": "factor_text", "r": "factor(c('a', 'b'))", "expect": {"numeric": false, "integer_valued": false, "factor": true, "binary": true, "count": false, "ordinal": false}},
+    {"name": "factor_numbers", "r": "factor(c(1, 2))", "expect": {"numeric": false, "integer_valued": false, "factor": true, "binary": true, "count": false, "ordinal": false}},
+    {"name": "character", "r": "c('a', 'b')", "expect": {"numeric": false, "integer_valued": false, "factor": false, "binary": false, "count": false, "ordinal": false}},
+    {"name": "logical", "r": "c(TRUE, FALSE)", "expect": {"numeric": false, "integer_valued": false, "factor": false, "binary": true, "count": false, "ordinal": false}},
+    {"name": "zero_one", "r": "c(0, 1, 1)", "expect": {"numeric": true, "integer_valued": true, "factor": false, "binary": true, "count": true, "ordinal": false}},
+    {"name": "zero_one_integer", "r": "c(0L, 1L, NA)", "expect": {"numeric": true, "integer_valued": true, "factor": false, "binary": true, "count": true, "ordinal": false}},
+    {"name": "all_ones", "r": "c(1, 1)", "expect": {"numeric": true, "integer_valued": true, "factor": false, "binary": true, "count": true, "ordinal": false}},
+    {"name": "zero_one_two", "r": "c(0, 1, 2)", "expect": {"numeric": true, "integer_valued": true, "factor": false, "binary": false, "count": true, "ordinal": false}},
+    {"name": "negative_whole", "r": "c(-1, 2)", "expect": {"numeric": true, "integer_valued": true, "factor": false, "binary": false, "count": false, "ordinal": false}},
+    {"name": "half", "r": "c(0, 0.5, 1)", "expect": {"numeric": true, "integer_valued": false, "factor": false, "binary": false, "count": false, "ordinal": false}},
+    {"name": "with_inf", "r": "c(0, Inf)", "expect": {"numeric": true, "integer_valued": true, "factor": false, "binary": false, "count": false, "ordinal": false}},
+    {"name": "logical_with_na", "r": "c(TRUE, NA)", "expect": {"numeric": false, "integer_valued": false, "factor": false, "binary": true, "count": false, "ordinal": false}},
+    {"name": "factor_three", "r": "factor(c('lo', 'mid', 'hi'), levels = c('lo', 'mid', 'hi'))", "expect": {"numeric": false, "integer_valued": false, "factor": true, "binary": false, "count": false, "ordinal": true}},
+    {"name": "factor_unused_level", "r": "factor('a', levels = c('a', 'b'))", "expect": {"numeric": false, "integer_valued": false, "factor": true, "binary": true, "count": false, "ordinal": false}},
+    {"name": "factor_one_level", "r": "factor(c('a', 'a'))", "expect": {"numeric": false, "integer_valued": false, "factor": true, "binary": false, "count": false, "ordinal": false}}
+  ]
+}

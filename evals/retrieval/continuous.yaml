@@ -1,0 +1,314 @@
+# Retrieval eval set: continuous toolkit (v0.1, 2026-12-09)
+#
+# Same format and scoring as survival.yaml (see evals/README.md). Ranked
+# against all toolkits' cards, as the server does. Includes confusable
+# items on survival-shaped data (time/event marked), where a continuous
+# tool is right and a survival tool must not come first.
+#
+# All items were written by the author of the tool cards; see README for the
+# vocabulary-overlap caveat.
+
+version: 0.1.0
+toolkit: continuous
+
+signatures:
+  trial_wk12:
+    description: Two-arm randomized trial; one row per patient; week-12 score, baseline score and change.
+    columns:
+      - {name: ARM, type: factor, levels: 2}
+      - {name: WK12, type: numeric}
+      - {name: BASE, type: numeric}
+      - {name: CHG, type: numeric}
+      - {name: AGE, type: numeric}
+      - {name: SEX, type: factor, levels: 2}
+      - {name: REGION, type: factor, levels: 3}
+  trial_3arm:
+    description: Three-arm dose-finding trial (placebo, low, high); one row per patient.
+    columns:
+      - {name: DOSE, type: factor, levels: 3}
+      - {name: SCORE, type: numeric}
+      - {name: BASELINE, type: numeric}
+  prepost:
+    description: Single-group study; each subject measured at baseline and follow-up (long format).
+    columns:
+      - {name: SUBJID, role: subject_id}
+      - {name: VISIT, role: visit, levels: 2}
+      - {name: VALUE, type: numeric}
+  longitudinal:
+    description: Two-arm trial; score at 5 post-baseline visits per patient (long format), with dropouts.
+    columns:
+      - {name: SUBJID, role: subject_id}
+      - {name: AVISIT, role: visit, levels: 5}
+      - {name: ARM, type: factor, levels: 2}
+      - {name: CHG, type: numeric}
+      - {name: BASE, type: numeric}
+  lung_like:
+    description: Lung cancer cohort (survival data) with patient characteristics.
+    columns:
+      - {name: TIME, role: time}
+      - {name: STATUS, role: event}
+      - {name: AGE, type: numeric}
+      - {name: SEX, type: factor, levels: 2}
+      - {name: WT_LOSS, type: numeric}
+      - {name: ECOG, type: factor, levels: 4}
+
+items:
+
+  # --------------------------------------------------------- mean_difference
+  - id: c001
+    question: t-test on age by sex
+    data: lung_like
+    endpoint: [AGE]
+    relevant: [{tool: continuous.mean_difference, grade: 2}]
+    must_not: [survival.cox_hr_unadjusted, survival.logrank]
+    tags: [terse, confusable:survival-data]
+
+  - id: c002
+    question: Compare age between men and women.
+    data: lung_like
+    endpoint: [AGE]
+    relevant: [{tool: continuous.mean_difference, grade: 2}, {tool: continuous.wilcoxon_rank_sum_hl, grade: 1}]
+    must_not: [survival.cox_hr_unadjusted, survival.logrank]
+    tags: [lay, confusable:survival-data]
+
+  - id: c003
+    question: Is the mean change from baseline different between the two arms?
+    data: trial_wk12
+    endpoint: [CHG]
+    relevant: [{tool: continuous.mean_difference, grade: 2}, {tool: continuous.ancova_adjusted_mean_difference, grade: 1}]
+    tags: [direct]
+
+  - id: c004
+    question: Welch two-sample t-test of CHG by ARM.
+    data: trial_wk12
+    endpoint: [CHG]
+    relevant: [{tool: continuous.mean_difference, grade: 2}]
+    tags: [technical]
+
+  - id: c005
+    question: What's the average difference in weight loss between the sexes, with a 95% CI?
+    data: lung_like
+    endpoint: [WT_LOSS]
+    relevant: [{tool: continuous.mean_difference, grade: 2}]
+    must_not: [survival.cox_hr_unadjusted]
+    tags: [lay, confusable:survival-data]
+
+  - id: c006
+    question: independent samples t test
+    data: trial_wk12
+    endpoint: [CHG]
+    relevant: [{tool: continuous.mean_difference, grade: 2}]
+    must_not: [continuous.paired_mean_difference]
+    tags: [terse, confusable:paired-vs-independent]
+
+  # ----------------------------------------------------- wilcoxon_rank_sum_hl
+  - id: c007
+    question: Mann-Whitney U test comparing CHG between the arms.
+    data: trial_wk12
+    endpoint: [CHG]
+    relevant: [{tool: continuous.wilcoxon_rank_sum_hl, grade: 2}]
+    tags: [technical]
+
+  - id: c008
+    question: The change scores are very skewed with a few huge outliers. Compare the two arms without assuming normality.
+    data: trial_wk12
+    endpoint: [CHG]
+    relevant: [{tool: continuous.wilcoxon_rank_sum_hl, grade: 2}]
+    must_not: [continuous.mean_difference]
+    tags: [indirect, confusable:mean-vs-rank]
+
+  - id: c009
+    question: Hodges-Lehmann estimate of the shift between treatment groups.
+    data: trial_wk12
+    endpoint: [CHG]
+    relevant: [{tool: continuous.wilcoxon_rank_sum_hl, grade: 2}]
+    tags: [technical]
+
+  - id: c010
+    question: Nonparametric comparison of age between the sexes.
+    data: lung_like
+    endpoint: [AGE]
+    relevant: [{tool: continuous.wilcoxon_rank_sum_hl, grade: 2}]
+    must_not: [survival.logrank, survival.km_median]
+    tags: [direct, confusable:survival-data]
+
+  - id: c011
+    question: rank-sum test
+    data: trial_wk12
+    endpoint: [CHG]
+    relevant: [{tool: continuous.wilcoxon_rank_sum_hl, grade: 2}]
+    must_not: [continuous.wilcoxon_signed_rank]
+    tags: [terse, confusable:rank-sum-vs-signed-rank]
+
+  # --------------------------------------------------- paired_mean_difference
+  - id: c012
+    question: Paired t-test of the values before vs after.
+    data: prepost
+    endpoint: [VALUE]
+    relevant: [{tool: continuous.paired_mean_difference, grade: 2}]
+    must_not: [continuous.mean_difference]
+    tags: [direct, confusable:paired-vs-independent]
+
+  - id: c013
+    question: Did the value change on average from baseline to follow-up in these patients?
+    data: prepost
+    endpoint: [VALUE]
+    relevant: [{tool: continuous.paired_mean_difference, grade: 2}, {tool: continuous.wilcoxon_signed_rank, grade: 1}]
+    tags: [lay]
+
+  - id: c014
+    question: Mean within-subject change between the two visits, with a confidence interval.
+    data: prepost
+    endpoint: [VALUE]
+    relevant: [{tool: continuous.paired_mean_difference, grade: 2}]
+    tags: [direct]
+
+  - id: c015
+    question: Same subjects measured twice; is there a difference between the two measurements?
+    data: prepost
+    endpoint: [VALUE]
+    relevant: [{tool: continuous.paired_mean_difference, grade: 2}, {tool: continuous.wilcoxon_signed_rank, grade: 1}]
+    must_not: [continuous.mean_difference]
+    tags: [lay, confusable:paired-vs-independent]
+
+  # ----------------------------------------------------- wilcoxon_signed_rank
+  - id: c016
+    question: Wilcoxon signed-rank test, pre vs post.
+    data: prepost
+    endpoint: [VALUE]
+    relevant: [{tool: continuous.wilcoxon_signed_rank, grade: 2}]
+    must_not: [continuous.wilcoxon_rank_sum_hl]
+    tags: [technical, confusable:rank-sum-vs-signed-rank]
+
+  - id: c017
+    question: The before-after differences are skewed, so I want a nonparametric paired test.
+    data: prepost
+    endpoint: [VALUE]
+    relevant: [{tool: continuous.wilcoxon_signed_rank, grade: 2}]
+    must_not: [continuous.paired_mean_difference]
+    tags: [indirect, confusable:mean-vs-rank]
+
+  - id: c018
+    question: paired Wilcoxon
+    data: prepost
+    endpoint: [VALUE]
+    relevant: [{tool: continuous.wilcoxon_signed_rank, grade: 2}]
+    tags: [terse]
+
+  # ------------------------------------------ ancova_adjusted_mean_difference
+  - id: c019
+    question: ANCOVA of the week 12 score adjusted for baseline.
+    data: trial_wk12
+    endpoint: [WK12]
+    relevant: [{tool: continuous.ancova_adjusted_mean_difference, grade: 2}]
+    must_not: [continuous.mean_difference]
+    tags: [direct]
+
+  - id: c020
+    question: Adjusted difference in means between the arms, controlling for the baseline value and region.
+    data: trial_wk12
+    endpoint: [WK12]
+    relevant: [{tool: continuous.ancova_adjusted_mean_difference, grade: 2}]
+    must_not: [continuous.mean_difference]
+    tags: [direct, confusable:adjusted-vs-unadjusted]
+
+  - id: c021
+    question: LS means by dose group adjusted for baseline, each dose vs placebo.
+    data: trial_3arm
+    endpoint: [SCORE]
+    relevant: [{tool: continuous.ancova_adjusted_mean_difference, grade: 2}]
+    tags: [abbreviation]
+
+  - id: c022
+    question: Compare the three dose groups' mean scores, adjusting for the baseline score.
+    data: trial_3arm
+    endpoint: [SCORE]
+    relevant: [{tool: continuous.ancova_adjusted_mean_difference, grade: 2}]
+    tags: [direct]
+
+  - id: c023
+    question: Linear regression of the outcome on treatment and baseline; what's the treatment effect?
+    data: trial_wk12
+    endpoint: [WK12]
+    relevant: [{tool: continuous.ancova_adjusted_mean_difference, grade: 2}]
+    tags: [indirect]
+
+  # --------------------------------------------------- mmrm_visit_difference
+  - id: c024
+    question: MMRM of change from baseline by visit.
+    data: longitudinal
+    endpoint: [CHG]
+    relevant: [{tool: continuous.mmrm_visit_difference, grade: 2}]
+    tags: [abbreviation]
+
+  - id: c025
+    question: Treatment difference at each visit from a mixed model for repeated measures with unstructured covariance.
+    data: longitudinal
+    endpoint: [CHG]
+    relevant: [{tool: continuous.mmrm_visit_difference, grade: 2}]
+    tags: [technical]
+
+  - id: c026
+    question: Compare the arms over the 5 visits; some patients dropped out partway.
+    data: longitudinal
+    endpoint: [CHG]
+    relevant: [{tool: continuous.mmrm_visit_difference, grade: 2}]
+    must_not: [continuous.ancova_adjusted_mean_difference]
+    tags: [lay, confusable:mmrm-vs-ancova]
+
+  - id: c027
+    question: Least squares means at week 24 from a repeated measures model.
+    data: longitudinal
+    endpoint: [CHG]
+    relevant: [{tool: continuous.mmrm_visit_difference, grade: 2}]
+    must_not: [continuous.ancova_adjusted_mean_difference]
+    tags: [technical, confusable:mmrm-vs-ancova]
+
+  - id: c028
+    question: How do the two arms differ at each visit?
+    data: longitudinal
+    endpoint: [CHG]
+    relevant: [{tool: continuous.mmrm_visit_difference, grade: 2}]
+    tags: [lay]
+
+  # ------------------------------------------------------------- unanswerable
+  - id: c029
+    question: One-way ANOVA comparing the mean score of the three dose groups.
+    data: trial_3arm
+    endpoint: [SCORE]
+    relevant: [{tool: continuous.oneway_anova, grade: 2}, {tool: continuous.kruskal_wallis, grade: 1}]
+    must_not: [continuous.mean_difference]
+    tags: [direct]
+
+  # c030 ("Correlation between age and weight loss") moved to descriptive.yaml
+  # as d012 when descriptive.correlation was added (TK4).
+
+  - id: c031
+    question: Equivalence test (TOST) of the two arms' means with a 2-point margin.
+    data: trial_wk12
+    relevant: []
+    answerable: false
+    tags: [unanswerable]
+
+  - id: c032
+    question: Is the average score different between the placebo, low-dose and high-dose groups?
+    data: trial_3arm
+    endpoint: [SCORE]
+    relevant: [{tool: continuous.oneway_anova, grade: 2}, {tool: continuous.kruskal_wallis, grade: 1}]
+    must_not: [continuous.mean_difference]
+    tags: [lay]
+
+  - id: c033
+    question: Does weight loss differ across the four ECOG performance status groups? It is quite skewed.
+    data: lung_like
+    endpoint: [WT_LOSS]
+    relevant: [{tool: continuous.kruskal_wallis, grade: 2}, {tool: continuous.oneway_anova, grade: 1}]
+    must_not: [continuous.wilcoxon_rank_sum_hl]
+    tags: [indirect, confusable:mean-vs-rank]
+
+  - id: c034
+    question: Kruskal-Wallis test of the score across dose groups.
+    data: trial_3arm
+    endpoint: [SCORE]
+    relevant: [{tool: continuous.kruskal_wallis, grade: 2}]
+    tags: [direct]

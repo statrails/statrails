@@ -1,0 +1,155 @@
+id: survival.km_survival_at_t
+version: 0.1.0
+status: draft
+title: Kaplan-Meier survival probability at a landmark time
+toolkit: survival
+
+estimand:
+  concept: survival_probability_at_t
+  stato: null  # TODO: map
+  summary: >
+    The probability of remaining event-free at a stated time t (e.g. 1-year
+    survival), estimated overall or within each group, with a confidence
+    interval. With scale = failure, the probability of having had the event
+    by t, 1 - S(t).
+
+method:
+  concept: kaplan_meier
+  stato: null  # TODO: map
+  name: Kaplan-Meier product-limit estimator, read at fixed times
+  package: survival
+  function: survfit
+
+description: >
+  Estimate the probability of surviving (or staying event-free) to a specific
+  time, such as 1-year overall survival, 6-month progression-free survival or
+  24-month survival rate, using the Kaplan-Meier estimator. Works overall or
+  for each group, at one or several time points. Can also report the event
+  probability by that time (1 - survival). Descriptive only; it does not test
+  whether groups differ.
+
+aliases: [survival rate, landmark survival, 1-year survival, 12-month OS rate, event-free rate at t, survival probability, KM estimate at time]
+
+when_to_use:
+  - Reporting survival or event-free rates at clinically meaningful times
+  - The median is not reached but rates at fixed times are still informative
+
+when_not_to_use:
+  - situation: Competing events are present and the probability of a specific event by t is wanted
+    redirect: survival.cuminc_at_t
+  - situation: A summary of the whole curve up to a time is wanted, not one point
+    redirect: survival.rmst
+  - situation: Testing whether groups differ
+    redirect: survival.logrank
+
+data_roles:
+  required: [time, event]
+  optional: [group]
+
+arguments:
+  - name: times
+    type: numeric vector
+    default: null
+    required: true
+    doc: Time point(s) in the units of the time role. No default; t must be chosen deliberately.
+  - name: scale
+    type: string
+    default: survival
+    allowed: [survival, failure]
+    doc: "survival reports S(t); failure reports 1 - S(t) with the limits flipped."
+  - name: conf_level
+    type: numeric
+    default: 0.95
+    allowed: "(0, 1)"
+  - name: conf_type
+    type: string
+    default: log
+    allowed: [log, log-log, plain]
+    doc: '"log" is the survival package default; SAS LIFETEST uses log-log.'
+
+na_policy:
+  time: [refuse]
+  event: [refuse]
+  group: [refuse, complete_case]
+
+preconditions:
+  - check: event_binary
+    on_fail: refuse
+    message: The event role must be coded 0/1 with 1 = event.
+  - check: time_nonnegative
+    on_fail: refuse
+    message: Follow-up times must be >= 0.
+  - check: within_followup
+    params: {arg: times, per: group}
+    on_fail: refuse
+    message: >
+      A requested time is later than the last observed follow-up in at least
+      one group, so the estimate would be an extrapolation.
+  - check: min_at_risk
+    params: {arg: times, min: 10}
+    on_fail: warn
+    message: Fewer than 10 subjects are still at risk at a requested time; the estimate is unstable.
+
+assumptions:
+  - concept: non_informative_censoring
+    checked_by: null
+  - concept: single_event_type
+    checked_by: null
+
+call: |
+  fit <- survival::survfit(
+    survival::Surv({time}, {event}) ~ {group | 1},
+    data = data,
+    conf.int = {conf_level},
+    conf.type = "{conf_type}"
+  )
+  summary(fit, times = {times})
+  # scale = failure: estimate = 1 - surv, lcl = 1 - upper, ucl = 1 - lower
+
+outputs:
+  - {name: group, type: string, doc: Group level, or "overall".}
+  - {name: time, type: numeric, doc: The requested time point.}
+  - {name: n_risk, type: integer, doc: Subjects still at risk at that time.}
+  - {name: estimate, type: numeric, doc: "S(t), or 1 - S(t) when scale = failure."}
+  - {name: se, type: numeric, doc: Standard error of S(t).}
+  - {name: lcl, type: numeric}
+  - {name: ucl, type: numeric}
+
+interpretation:
+  guide: >
+    Report the rate as a percentage with its CI and the number still at risk,
+    e.g. "The 1-year survival rate was 41% (95% CI 34-49%; 65 patients at
+    risk)." State the CI method.
+  pitfalls:
+    - Choosing t after looking at the curves invites cherry-picking; the time point should be prespecified.
+    - With competing events, 1 - KM overstates the probability of the event of interest; use cumulative incidence.
+    - Differences between groups at a single time are not a test of the whole curve.
+
+follow_ups:
+  - tool: survival.logrank
+    reason: When group rates differ, test whether the curves differ.
+
+golden_tests:
+  - name: lung 1-year survival, overall and by sex
+    dataset: survival::lung
+    derive: {event: "status == 2", sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {time: time, event: event, group: sex}
+    args: {times: 365, conf_type: log}
+    expected:
+      - {group: Male, time: 365, n_risk: 35, estimate: 0.336088, se: 0.043424, lcl: 0.260901, ucl: 0.432943}
+      - {group: Female, time: 365, n_risk: 30, estimate: 0.526463, se: 0.059737, lcl: 0.421486, ucl: 0.657586}
+    tolerance: 1.0e-6
+    source: self
+  - name: lung 1-year event probability, overall, failure scale
+    dataset: survival::lung
+    derive: {event: "status == 2"}
+    roles: {time: time, event: event}
+    args: {times: 365, scale: failure, conf_type: log}
+    expected:
+      - {group: overall, time: 365, n_risk: 65, estimate: 0.590758, lcl: 0.514162, ucl: 0.655278}
+    tolerance: 1.0e-6
+    source: self
+
+environment:
+  R: 4.5.1
+  survival: 3.8.6

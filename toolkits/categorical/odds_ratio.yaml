@@ -1,0 +1,180 @@
+id: categorical.odds_ratio
+version: 0.1.0
+status: draft
+title: Odds ratio (unadjusted or Mantel-Haenszel)
+toolkit: categorical
+
+estimand:
+  concept: odds_ratio_marginal
+  stato: null  # TODO: map
+  summary: >
+    The odds of a binary outcome in the comparison group divided by the odds
+    in the reference group, from the 2x2 table, with a confidence interval;
+    with strata, the Mantel-Haenszel common odds ratio.
+
+method:
+  concept: two_by_two_odds_ratio
+  stato: null  # TODO: map
+  name: Wald (Woolf) odds ratio, conditional MLE (Fisher), or Mantel-Haenszel with strata
+  package: DescTools
+  function: OddsRatio
+
+description: >
+  Estimate an unadjusted odds ratio for a binary outcome from a 2x2 table
+  (exposure by outcome), as in a case-control study, with a Woolf (Wald)
+  or exact conditional-MLE interval. With strata, the Mantel-Haenszel
+  common odds ratio, the Cochran-Mantel-Haenszel test, and the Breslow-Day
+  test of homogeneity across strata. No covariate adjustment beyond
+  stratification.
+
+aliases: [OR, crude odds ratio, 2x2 table odds ratio, Mantel-Haenszel odds ratio, CMH test, Breslow-Day, Woolf interval, case-control odds ratio]
+
+when_to_use:
+  - Case-control studies, or reporting a crude OR alongside an adjusted one
+  - A common OR across a few categorical strata (centre, sex)
+
+when_not_to_use:
+  - situation: Adjustment for continuous or many covariates
+    redirect: categorical.logistic_or_adjusted
+  - situation: Risks are estimable and a risk ratio is the target
+    redirect: categorical.risk_ratio
+  - situation: Zero cells or very small counts in a cell
+    redirect: categorical.logistic_or_adjusted  # firth = true
+  - situation: More than two groups
+    redirect: categorical.association_test
+
+data_roles:
+  required: [outcome, group]
+  optional: [strata]
+  types:
+    outcome: binary
+    group: factor
+
+arguments:
+  - name: outcome_level
+    type: string
+    default: null
+    doc: The outcome level counted as the event. Defaults to the second level of a factor outcome, or 1 for a 0/1 outcome.
+  - name: reference
+    type: string
+    default: null
+    doc: Reference level of group. Defaults to the first level.
+  - name: method
+    type: string
+    default: wald
+    allowed: [wald, conditional_mle]
+    doc: >
+      wald: sample OR with Woolf's log interval (SAS PROC FREQ OR). With
+      strata, Mantel-Haenszel with the Robins-Breslow-Greenland interval.
+      conditional_mle: Fisher's conditional MLE with an exact interval
+      (SAS EXACT OR); with strata, the exact conditional common OR.
+  - name: conf_level
+    type: numeric
+    default: 0.95
+    allowed: "(0, 1)"
+
+na_policy:
+  outcome: [refuse, complete_case]
+  group: [refuse, complete_case]
+  strata: [refuse, complete_case]
+
+preconditions:
+  - check: n_levels
+    params: {role: group, min: 2, max: 2}
+    on_fail: refuse
+    redirect: categorical.association_test
+    message: The group must have exactly two levels (comparison and reference).
+  - check: outcome_both_levels
+    params: {per: group}
+    on_fail: refuse
+    redirect: categorical.risk_difference
+    message: >
+      A group has no events (or only events), so the odds ratio is 0 or
+      infinite. Report the risk difference, or use Firth logistic regression.
+  - check: sparse_strata
+    params: {min_per_stratum: 2, per: group}
+    applies_when: "!is.null(strata)"
+    on_fail: warn
+    message: Some strata have very few rows or only one group; they add little to the common odds ratio.
+
+assumptions:
+  - concept: independent_observations
+    checked_by: null  # design property; must be argued
+  - concept: homogeneous_odds_ratio_across_strata
+    checked_by: breslow_day_p  # reported, not enforced
+
+call: |
+  DescTools::OddsRatio(table(group, outcome), conf.level = {conf_level})          # wald
+  stats::fisher.test(table(group, outcome), conf.level = {conf_level})            # conditional_mle
+  stats::mantelhaen.test(table(group, outcome, strata), exact = {method == "conditional_mle"})
+  DescTools::BreslowDayTest(table(group, outcome, strata))
+
+outputs:
+  - {name: comparison, type: string}
+  - {name: reference, type: string}
+  - {name: n_comparison, type: integer}
+  - {name: events_comparison, type: integer}
+  - {name: p_comparison, type: numeric}
+  - {name: n_reference, type: integer}
+  - {name: events_reference, type: integer}
+  - {name: p_reference, type: numeric}
+  - {name: estimate, type: numeric, doc: Odds ratio (comparison vs reference).}
+  - {name: lcl, type: numeric}
+  - {name: ucl, type: numeric}
+  - {name: p_value, type: numeric, doc: "Two-sided: Wald z (wald), Fisher's exact (conditional_mle), CMH (strata)."}
+  - {name: method, type: string, doc: "wald, conditional_mle, mantel-haenszel or conditional_mle_stratified."}
+  - {name: n_strata, type: integer}
+  - {name: breslow_day_statistic, type: numeric, doc: Breslow-Day homogeneity chi-square (strata only; NA otherwise).}
+  - {name: breslow_day_p, type: numeric}
+
+interpretation:
+  guide: >
+    Report the OR with its interval and method, e.g. "OR 0.11 (95% CI 0.05
+    to 0.25)." With strata, report the MH OR, the CMH p-value and the
+    Breslow-Day p-value; a small Breslow-Day p means the OR differs across
+    strata and a single common OR may mislead.
+  pitfalls:
+    - An OR is not a risk ratio; they diverge when the outcome is common.
+    - The crude and MH ORs can differ a lot (Simpson's paradox, as in UCBAdmissions).
+    - The OR inverts with the reference level and with outcome_level.
+
+follow_ups:
+  - tool: categorical.logistic_or_adjusted
+    reason: Adjusting for further covariates.
+
+golden_tests:
+  - name: Fagerland-Newcombe 24/73 vs 53/65, Wald
+    dataset: "data.frame(arm = factor(rep(c('control', 'exposed'), c(65, 73)), c('control', 'exposed')), resp = c(rep(1, 53), rep(0, 12), rep(1, 24), rep(0, 49)))"
+    roles: {outcome: resp, group: arm}
+    expected:
+      - {comparison: exposed, estimate: 0.11089718906, lcl: 0.05010950982, ucl: 0.24542619929}
+    tolerance: 1.0e-8
+    source: cross_package
+    cross_check: "epitools 0.5.10.1 oddsratio.wald(matrix(c(12, 49, 53, 24), 2))$measure[2, ]"
+  - name: Fagerland-Newcombe 24/73 vs 53/65, conditional MLE
+    dataset: "data.frame(arm = factor(rep(c('control', 'exposed'), c(65, 73)), c('control', 'exposed')), resp = c(rep(1, 53), rep(0, 12), rep(1, 24), rep(0, 49)))"
+    roles: {outcome: resp, group: arm}
+    args: {method: conditional_mle}
+    expected:
+      - {estimate: 0.11300441668, lcl: 0.04585753582, ucl: 0.26115446475}
+    tolerance: 1.0e-8
+    source: cross_package
+    cross_check: "epitools 0.5.10.1 oddsratio.fisher(matrix(c(12, 49, 53, 24), 2))$measure[2, ]"
+  - name: UCBAdmissions, Mantel-Haenszel by department
+    dataset: "local({d <- as.data.frame(datasets::UCBAdmissions); d <- d[rep(seq_len(nrow(d)), d$Freq), 1:3]; d$Gender <- factor(d$Gender, c('Female', 'Male')); rownames(d) <- NULL; d})"
+    roles: {outcome: Admit, group: Gender, strata: Dept}
+    args: {outcome_level: Admitted}
+    expected:
+      - {comparison: Male, method: mantel-haenszel, n_strata: 6, estimate: 0.9046968283, lcl: 0.7719073618, ucl: 1.0603297644, p_value: 0.2322634628, breslow_day_statistic: 18.82551371}
+    tolerance: 1.0e-8
+    source: cross_package
+    cross_check: "stats::mantelhaen.test(UCBAdmissions) and DescTools::BreslowDayTest(UCBAdmissions) on the 2x2x6 contingency table, not the row-level data; Agresti (2002) reports MH OR 0.905"
+  - name: zero events in one group is refused
+    dataset: "data.frame(arm = factor(rep(c('control', 'exposed'), c(29, 56)), c('control', 'exposed')), resp = c(rep(0, 29), rep(1, 5), rep(0, 51)))"
+    roles: {outcome: resp, group: arm}
+    expected: {status: refused, reason: precondition_failed, check: outcome_both_levels}
+    source: self
+
+environment:
+  R: 4.5.1
+  DescTools: 0.99.60

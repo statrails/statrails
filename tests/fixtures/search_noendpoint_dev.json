@@ -1,0 +1,3743 @@
+{
+ "_source": {
+  "commit": "34da64c",
+  "fields": [
+   "title",
+   "aliases",
+   "description"
+  ],
+  "n_cards": 17
+ },
+ "items": {
+  "continuous/c001": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "continuous.mean_difference",
+     4.72078559249754
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     3.1178744358428343
+    ],
+    [
+     "survival.km_median",
+     2.6570830789625735
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     1.4725952946678682
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     1.4334077021146012
+    ],
+    [
+     "survival.logrank",
+     1.341949112353192
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     1.2876540702500388
+    ],
+    [
+     "survival.ph_check",
+     0.8218652068268656
+    ],
+    [
+     "survival.km_survival_at_t",
+     0.7410000128432577
+    ],
+    [
+     "survival.rmst",
+     0.0
+    ],
+    [
+     "survival.rmst_difference",
+     0.0
+    ]
+   ]
+  },
+  "continuous/c002": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "continuous.mean_difference",
+     2.477226911580514
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     1.9845724734814605
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     1.4725952946678682
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     1.4293750606214104
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.9740110058928704
+    ],
+    [
+     "survival.logrank",
+     0.8551964310871929
+    ],
+    [
+     "survival.rmst_difference",
+     0.7462446352221732
+    ],
+    [
+     "survival.km_median",
+     0.0
+    ],
+    [
+     "survival.km_survival_at_t",
+     0.0
+    ],
+    [
+     "survival.ph_check",
+     0.0
+    ],
+    [
+     "survival.rmst",
+     0.0
+    ]
+   ]
+  },
+  "continuous/c003": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs role(s) the dataset cannot supply: time, event",
+    "survival.cox_hr_unadjusted": "needs role(s) the dataset cannot supply: time, event",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.km_median": "needs role(s) the dataset cannot supply: time, event",
+    "survival.km_survival_at_t": "needs role(s) the dataset cannot supply: time, event",
+    "survival.logrank": "needs role(s) the dataset cannot supply: time, event",
+    "survival.ph_check": "needs role(s) the dataset cannot supply: time, event",
+    "survival.rmst": "needs role(s) the dataset cannot supply: time, event",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: time, event"
+   },
+   "results": [
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     3.9792558101968365
+    ],
+    [
+     "continuous.mean_difference",
+     2.2842493621548514
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     1.1598770692837015
+    ]
+   ]
+  },
+  "continuous/c004": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs role(s) the dataset cannot supply: time, event",
+    "survival.cox_hr_unadjusted": "needs role(s) the dataset cannot supply: time, event",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.km_median": "needs role(s) the dataset cannot supply: time, event",
+    "survival.km_survival_at_t": "needs role(s) the dataset cannot supply: time, event",
+    "survival.logrank": "needs role(s) the dataset cannot supply: time, event",
+    "survival.ph_check": "needs role(s) the dataset cannot supply: time, event",
+    "survival.rmst": "needs role(s) the dataset cannot supply: time, event",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: time, event"
+   },
+   "results": [
+    [
+     "continuous.mean_difference",
+     9.080135717837157
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     4.32394624829739
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.6969184032314217
+    ]
+   ]
+  },
+  "continuous/c005": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     4.994021195687829
+    ],
+    [
+     "survival.rmst_difference",
+     4.854911631960394
+    ],
+    [
+     "continuous.mean_difference",
+     4.7566684566039505
+    ],
+    [
+     "survival.rmst",
+     2.4945861536146468
+    ],
+    [
+     "survival.logrank",
+     1.1609630488990788
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     0.0
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     0.0
+    ],
+    [
+     "survival.km_median",
+     0.0
+    ],
+    [
+     "survival.km_survival_at_t",
+     0.0
+    ],
+    [
+     "survival.ph_check",
+     0.0
+    ]
+   ]
+  },
+  "continuous/c006": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs role(s) the dataset cannot supply: time, event",
+    "survival.cox_hr_unadjusted": "needs role(s) the dataset cannot supply: time, event",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.km_median": "needs role(s) the dataset cannot supply: time, event",
+    "survival.km_survival_at_t": "needs role(s) the dataset cannot supply: time, event",
+    "survival.logrank": "needs role(s) the dataset cannot supply: time, event",
+    "survival.ph_check": "needs role(s) the dataset cannot supply: time, event",
+    "survival.rmst": "needs role(s) the dataset cannot supply: time, event",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: time, event"
+   },
+   "results": [
+    [
+     "continuous.mean_difference",
+     6.96793495515378
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     3.996065718022898
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.0
+    ]
+   ]
+  },
+  "continuous/c007": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs role(s) the dataset cannot supply: time, event",
+    "survival.cox_hr_unadjusted": "needs role(s) the dataset cannot supply: time, event",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.km_median": "needs role(s) the dataset cannot supply: time, event",
+    "survival.km_survival_at_t": "needs role(s) the dataset cannot supply: time, event",
+    "survival.logrank": "needs role(s) the dataset cannot supply: time, event",
+    "survival.ph_check": "needs role(s) the dataset cannot supply: time, event",
+    "survival.rmst": "needs role(s) the dataset cannot supply: time, event",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: time, event"
+   },
+   "results": [
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     10.500255331339028
+    ],
+    [
+     "continuous.mean_difference",
+     1.6700644749434708
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.0
+    ]
+   ]
+  },
+  "continuous/c008": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs role(s) the dataset cannot supply: time, event",
+    "survival.cox_hr_unadjusted": "needs role(s) the dataset cannot supply: time, event",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.km_median": "needs role(s) the dataset cannot supply: time, event",
+    "survival.km_survival_at_t": "needs role(s) the dataset cannot supply: time, event",
+    "survival.logrank": "needs role(s) the dataset cannot supply: time, event",
+    "survival.ph_check": "needs role(s) the dataset cannot supply: time, event",
+    "survival.rmst": "needs role(s) the dataset cannot supply: time, event",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: time, event"
+   },
+   "results": [
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     9.957490392792574
+    ],
+    [
+     "continuous.mean_difference",
+     2.3352844124683685
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     1.3938368064628435
+    ]
+   ]
+  },
+  "continuous/c009": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs role(s) the dataset cannot supply: time, event",
+    "survival.cox_hr_unadjusted": "needs role(s) the dataset cannot supply: time, event",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.km_median": "needs role(s) the dataset cannot supply: time, event",
+    "survival.km_survival_at_t": "needs role(s) the dataset cannot supply: time, event",
+    "survival.logrank": "needs role(s) the dataset cannot supply: time, event",
+    "survival.ph_check": "needs role(s) the dataset cannot supply: time, event",
+    "survival.rmst": "needs role(s) the dataset cannot supply: time, event",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: time, event"
+   },
+   "results": [
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     10.457192176533948
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     1.6284845677839042
+    ],
+    [
+     "continuous.mean_difference",
+     1.5223587091707838
+    ]
+   ]
+  },
+  "continuous/c010": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     2.8087405597353774
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     1.7306614768990871
+    ],
+    [
+     "survival.rmst_difference",
+     1.6287453842863082
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     1.4725952946678682
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     1.4293750606214104
+    ],
+    [
+     "continuous.mean_difference",
+     1.3985889336060087
+    ],
+    [
+     "survival.km_median",
+     0.0
+    ],
+    [
+     "survival.km_survival_at_t",
+     0.0
+    ],
+    [
+     "survival.logrank",
+     0.0
+    ],
+    [
+     "survival.ph_check",
+     0.0
+    ],
+    [
+     "survival.rmst",
+     0.0
+    ]
+   ]
+  },
+  "continuous/c011": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs role(s) the dataset cannot supply: time, event",
+    "survival.cox_hr_unadjusted": "needs role(s) the dataset cannot supply: time, event",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.km_median": "needs role(s) the dataset cannot supply: time, event",
+    "survival.km_survival_at_t": "needs role(s) the dataset cannot supply: time, event",
+    "survival.logrank": "needs role(s) the dataset cannot supply: time, event",
+    "survival.ph_check": "needs role(s) the dataset cannot supply: time, event",
+    "survival.rmst": "needs role(s) the dataset cannot supply: time, event",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: time, event"
+   },
+   "results": [
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     8.80846966065567
+    ],
+    [
+     "continuous.mean_difference",
+     1.6700644749434708
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.0
+    ]
+   ]
+  },
+  "continuous/c012": {
+   "filter_reasons": {
+    "continuous.ancova_adjusted_mean_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "continuous.mean_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: group",
+    "continuous.wilcoxon_rank_sum_hl": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cox_hr_adjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cox_hr_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cs_hr_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cuminc_at_t": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.fine_gray_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.km_median": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.km_survival_at_t": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.logrank": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.ph_check": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.rmst": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.rmst_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject"
+   },
+   "results": [
+    [
+     "continuous.paired_mean_difference",
+     9.7385779499251
+    ],
+    [
+     "continuous.wilcoxon_signed_rank",
+     7.967853455680813
+    ]
+   ]
+  },
+  "continuous/c013": {
+   "filter_reasons": {
+    "continuous.ancova_adjusted_mean_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "continuous.mean_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: group",
+    "continuous.wilcoxon_rank_sum_hl": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cox_hr_adjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cox_hr_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cs_hr_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cuminc_at_t": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.fine_gray_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.km_median": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.km_survival_at_t": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.logrank": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.ph_check": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.rmst": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.rmst_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject"
+   },
+   "results": [
+    [
+     "continuous.paired_mean_difference",
+     4.815142628803128
+    ],
+    [
+     "continuous.wilcoxon_signed_rank",
+     0.4785046149869012
+    ]
+   ]
+  },
+  "continuous/c014": {
+   "filter_reasons": {
+    "continuous.ancova_adjusted_mean_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "continuous.mean_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: group",
+    "continuous.wilcoxon_rank_sum_hl": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cox_hr_adjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cox_hr_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cs_hr_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cuminc_at_t": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.fine_gray_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.km_median": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.km_survival_at_t": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.logrank": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.ph_check": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.rmst": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.rmst_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject"
+   },
+   "results": [
+    [
+     "continuous.paired_mean_difference",
+     13.112256549153319
+    ],
+    [
+     "continuous.wilcoxon_signed_rank",
+     6.761478246794612
+    ]
+   ]
+  },
+  "continuous/c015": {
+   "filter_reasons": {
+    "continuous.ancova_adjusted_mean_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "continuous.mean_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: group",
+    "continuous.wilcoxon_rank_sum_hl": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cox_hr_adjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cox_hr_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cs_hr_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cuminc_at_t": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.fine_gray_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.km_median": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.km_survival_at_t": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.logrank": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.ph_check": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.rmst": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.rmst_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject"
+   },
+   "results": [
+    [
+     "continuous.wilcoxon_signed_rank",
+     6.5292298852937725
+    ],
+    [
+     "continuous.paired_mean_difference",
+     6.324452613548895
+    ]
+   ]
+  },
+  "continuous/c016": {
+   "filter_reasons": {
+    "continuous.ancova_adjusted_mean_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "continuous.mean_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: group",
+    "continuous.wilcoxon_rank_sum_hl": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cox_hr_adjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cox_hr_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cs_hr_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cuminc_at_t": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.fine_gray_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.km_median": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.km_survival_at_t": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.logrank": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.ph_check": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.rmst": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.rmst_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject"
+   },
+   "results": [
+    [
+     "continuous.wilcoxon_signed_rank",
+     12.86798567087171
+    ],
+    [
+     "continuous.paired_mean_difference",
+     6.229625044074373
+    ]
+   ]
+  },
+  "continuous/c017": {
+   "filter_reasons": {
+    "continuous.ancova_adjusted_mean_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "continuous.mean_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: group",
+    "continuous.wilcoxon_rank_sum_hl": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cox_hr_adjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cox_hr_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cs_hr_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cuminc_at_t": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.fine_gray_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.km_median": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.km_survival_at_t": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.logrank": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.ph_check": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.rmst": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.rmst_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject"
+   },
+   "results": [
+    [
+     "continuous.wilcoxon_signed_rank",
+     13.11457969205719
+    ],
+    [
+     "continuous.paired_mean_difference",
+     11.609291193026
+    ]
+   ]
+  },
+  "continuous/c018": {
+   "filter_reasons": {
+    "continuous.ancova_adjusted_mean_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "continuous.mean_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: group",
+    "continuous.wilcoxon_rank_sum_hl": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cox_hr_adjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cox_hr_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cs_hr_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cuminc_at_t": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.fine_gray_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.km_median": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.km_survival_at_t": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.logrank": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.ph_check": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.rmst": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.rmst_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject"
+   },
+   "results": [
+    [
+     "continuous.wilcoxon_signed_rank",
+     7.240564683113243
+    ],
+    [
+     "continuous.paired_mean_difference",
+     3.717308546408458
+    ]
+   ]
+  },
+  "continuous/c019": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs role(s) the dataset cannot supply: time, event",
+    "survival.cox_hr_unadjusted": "needs role(s) the dataset cannot supply: time, event",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.km_median": "needs role(s) the dataset cannot supply: time, event",
+    "survival.km_survival_at_t": "needs role(s) the dataset cannot supply: time, event",
+    "survival.logrank": "needs role(s) the dataset cannot supply: time, event",
+    "survival.ph_check": "needs role(s) the dataset cannot supply: time, event",
+    "survival.rmst": "needs role(s) the dataset cannot supply: time, event",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: time, event"
+   },
+   "results": [
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     14.174378597066939
+    ],
+    [
+     "continuous.mean_difference",
+     0.0
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ]
+   ]
+  },
+  "continuous/c020": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs role(s) the dataset cannot supply: time, event",
+    "survival.cox_hr_unadjusted": "needs role(s) the dataset cannot supply: time, event",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.km_median": "needs role(s) the dataset cannot supply: time, event",
+    "survival.km_survival_at_t": "needs role(s) the dataset cannot supply: time, event",
+    "survival.logrank": "needs role(s) the dataset cannot supply: time, event",
+    "survival.ph_check": "needs role(s) the dataset cannot supply: time, event",
+    "survival.rmst": "needs role(s) the dataset cannot supply: time, event",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: time, event"
+   },
+   "results": [
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     10.206229973345327
+    ],
+    [
+     "continuous.mean_difference",
+     5.470223290771644
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.47253403872748223
+    ]
+   ]
+  },
+  "continuous/c021": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs role(s) the dataset cannot supply: time, event",
+    "survival.cox_hr_unadjusted": "needs role(s) the dataset cannot supply: time, event",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.km_median": "needs role(s) the dataset cannot supply: time, event",
+    "survival.km_survival_at_t": "needs role(s) the dataset cannot supply: time, event",
+    "survival.logrank": "needs role(s) the dataset cannot supply: time, event",
+    "survival.ph_check": "needs role(s) the dataset cannot supply: time, event",
+    "survival.rmst": "needs role(s) the dataset cannot supply: time, event",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: time, event"
+   },
+   "results": [
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     10.968293278878956
+    ],
+    [
+     "continuous.mean_difference",
+     3.3572925572977304
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.4733623319731946
+    ]
+   ]
+  },
+  "continuous/c022": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs role(s) the dataset cannot supply: time, event",
+    "survival.cox_hr_unadjusted": "needs role(s) the dataset cannot supply: time, event",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.km_median": "needs role(s) the dataset cannot supply: time, event",
+    "survival.km_survival_at_t": "needs role(s) the dataset cannot supply: time, event",
+    "survival.logrank": "needs role(s) the dataset cannot supply: time, event",
+    "survival.ph_check": "needs role(s) the dataset cannot supply: time, event",
+    "survival.rmst": "needs role(s) the dataset cannot supply: time, event",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: time, event"
+   },
+   "results": [
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     9.508338002560569
+    ],
+    [
+     "continuous.mean_difference",
+     3.176601513622399
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     1.8036341869536057
+    ]
+   ]
+  },
+  "continuous/c023": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs role(s) the dataset cannot supply: time, event",
+    "survival.cox_hr_unadjusted": "needs role(s) the dataset cannot supply: time, event",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.km_median": "needs role(s) the dataset cannot supply: time, event",
+    "survival.km_survival_at_t": "needs role(s) the dataset cannot supply: time, event",
+    "survival.logrank": "needs role(s) the dataset cannot supply: time, event",
+    "survival.ph_check": "needs role(s) the dataset cannot supply: time, event",
+    "survival.rmst": "needs role(s) the dataset cannot supply: time, event",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: time, event"
+   },
+   "results": [
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     9.603363822088502
+    ],
+    [
+     "continuous.mean_difference",
+     0.903996202367758
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ]
+   ]
+  },
+  "continuous/c024": {
+   "filter_reasons": {
+    "continuous.ancova_adjusted_mean_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "continuous.mean_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "continuous.wilcoxon_rank_sum_hl": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cox_hr_adjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cox_hr_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cs_hr_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cuminc_at_t": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.fine_gray_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.km_median": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.km_survival_at_t": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.logrank": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.ph_check": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.rmst": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.rmst_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject"
+   },
+   "results": [
+    [
+     "continuous.mmrm_visit_difference",
+     9.39628523282375
+    ],
+    [
+     "continuous.paired_mean_difference",
+     6.554982271706967
+    ],
+    [
+     "continuous.wilcoxon_signed_rank",
+     1.4538190177602248
+    ]
+   ]
+  },
+  "continuous/c025": {
+   "filter_reasons": {
+    "continuous.ancova_adjusted_mean_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "continuous.mean_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "continuous.wilcoxon_rank_sum_hl": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cox_hr_adjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cox_hr_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cs_hr_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cuminc_at_t": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.fine_gray_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.km_median": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.km_survival_at_t": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.logrank": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.ph_check": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.rmst": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.rmst_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject"
+   },
+   "results": [
+    [
+     "continuous.mmrm_visit_difference",
+     22.41669019452836
+    ],
+    [
+     "continuous.paired_mean_difference",
+     6.416604470963996
+    ],
+    [
+     "continuous.wilcoxon_signed_rank",
+     2.3580739517507823
+    ]
+   ]
+  },
+  "continuous/c026": {
+   "filter_reasons": {
+    "continuous.ancova_adjusted_mean_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "continuous.mean_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "continuous.wilcoxon_rank_sum_hl": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cox_hr_adjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cox_hr_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cs_hr_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cuminc_at_t": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.fine_gray_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.km_median": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.km_survival_at_t": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.logrank": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.ph_check": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.rmst": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.rmst_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject"
+   },
+   "results": [
+    [
+     "continuous.mmrm_visit_difference",
+     2.989323847872836
+    ],
+    [
+     "continuous.paired_mean_difference",
+     2.2628772589789685
+    ],
+    [
+     "continuous.wilcoxon_signed_rank",
+     2.119917385899531
+    ]
+   ]
+  },
+  "continuous/c027": {
+   "filter_reasons": {
+    "continuous.ancova_adjusted_mean_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "continuous.mean_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "continuous.wilcoxon_rank_sum_hl": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cox_hr_adjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cox_hr_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cs_hr_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cuminc_at_t": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.fine_gray_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.km_median": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.km_survival_at_t": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.logrank": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.ph_check": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.rmst": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.rmst_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject"
+   },
+   "results": [
+    [
+     "continuous.mmrm_visit_difference",
+     14.960542732742507
+    ],
+    [
+     "continuous.paired_mean_difference",
+     5.612139729302698
+    ],
+    [
+     "continuous.wilcoxon_signed_rank",
+     0.0
+    ]
+   ]
+  },
+  "continuous/c028": {
+   "filter_reasons": {
+    "continuous.ancova_adjusted_mean_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "continuous.mean_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "continuous.wilcoxon_rank_sum_hl": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cox_hr_adjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cox_hr_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cs_hr_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.cuminc_at_t": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.fine_gray_unadjusted": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.km_median": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.km_survival_at_t": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.logrank": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.ph_check": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.rmst": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject",
+    "survival.rmst_difference": "repeated_measures: the dataset marks a visit column (repeated measurements per subject) and this tool assumes one row per subject"
+   },
+   "results": [
+    [
+     "continuous.mmrm_visit_difference",
+     3.8292691162248094
+    ],
+    [
+     "continuous.paired_mean_difference",
+     3.2817795481791645
+    ],
+    [
+     "continuous.wilcoxon_signed_rank",
+     2.119917385899531
+    ]
+   ]
+  },
+  "continuous/c029": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs role(s) the dataset cannot supply: time, event",
+    "survival.cox_hr_unadjusted": "needs role(s) the dataset cannot supply: time, event",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.km_median": "needs role(s) the dataset cannot supply: time, event",
+    "survival.km_survival_at_t": "needs role(s) the dataset cannot supply: time, event",
+    "survival.logrank": "needs role(s) the dataset cannot supply: time, event",
+    "survival.ph_check": "needs role(s) the dataset cannot supply: time, event",
+    "survival.rmst": "needs role(s) the dataset cannot supply: time, event",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: time, event"
+   },
+   "results": [
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     5.075075207310593
+    ],
+    [
+     "continuous.mean_difference",
+     2.097963535647893
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     1.3898996092424307
+    ]
+   ]
+  },
+  "continuous/c030": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     4.653357473434088
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     1.4725952946678682
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     1.4293750606214104
+    ],
+    [
+     "continuous.mean_difference",
+     1.3985889336060087
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ],
+    [
+     "survival.km_median",
+     0.0
+    ],
+    [
+     "survival.km_survival_at_t",
+     0.0
+    ],
+    [
+     "survival.logrank",
+     0.0
+    ],
+    [
+     "survival.ph_check",
+     0.0
+    ],
+    [
+     "survival.rmst",
+     0.0
+    ],
+    [
+     "survival.rmst_difference",
+     0.0
+    ]
+   ]
+  },
+  "continuous/c031": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs role(s) the dataset cannot supply: time, event",
+    "survival.cox_hr_unadjusted": "needs role(s) the dataset cannot supply: time, event",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: time, event_type",
+    "survival.km_median": "needs role(s) the dataset cannot supply: time, event",
+    "survival.km_survival_at_t": "needs role(s) the dataset cannot supply: time, event",
+    "survival.logrank": "needs role(s) the dataset cannot supply: time, event",
+    "survival.ph_check": "needs role(s) the dataset cannot supply: time, event",
+    "survival.rmst": "needs role(s) the dataset cannot supply: time, event",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: time, event"
+   },
+   "results": [
+    [
+     "continuous.mean_difference",
+     5.916126457578288
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     3.574201094478455
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     2.5932847713983027
+    ]
+   ]
+  },
+  "survival/s001": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.km_median",
+     8.619560841343535
+    ],
+    [
+     "survival.rmst",
+     4.965281226795016
+    ],
+    [
+     "survival.km_survival_at_t",
+     4.138956243920152
+    ],
+    [
+     "survival.rmst_difference",
+     1.8473750757224896
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     1.2153534808382667
+    ],
+    [
+     "survival.logrank",
+     1.1609630488990788
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     1.0819785568865279
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.0
+    ],
+    [
+     "continuous.mean_difference",
+     0.0
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     0.0
+    ],
+    [
+     "survival.ph_check",
+     0.0
+    ]
+   ]
+  },
+  "survival/s002": {
+   "filter_reasons": {
+    "continuous.ancova_adjusted_mean_difference": "needs role(s) the dataset cannot supply: group",
+    "continuous.mean_difference": "needs role(s) the dataset cannot supply: group",
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: group, subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_rank_sum_hl": "needs role(s) the dataset cannot supply: group",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs 2 distinct columns for exposure + covariate; dataset has 1 eligible (AGE)",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.logrank": "needs role(s) the dataset cannot supply: group",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: group"
+   },
+   "results": [
+    [
+     "survival.rmst",
+     4.833658350715596
+    ],
+    [
+     "survival.km_median",
+     1.8090336472780544
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     1.7269836033945936
+    ],
+    [
+     "survival.km_survival_at_t",
+     0.0
+    ],
+    [
+     "survival.ph_check",
+     0.0
+    ]
+   ]
+  },
+  "survival/s003": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.km_median",
+     7.812585643513575
+    ],
+    [
+     "survival.rmst",
+     1.917931307632856
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     1.6887158128114612
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     1.189761080343362
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     1.0300921316359983
+    ],
+    [
+     "survival.rmst_difference",
+     1.0002266225725447
+    ],
+    [
+     "continuous.mean_difference",
+     0.8198751103406547
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     0.66799802595906
+    ],
+    [
+     "survival.logrank",
+     0.5106574529146819
+    ],
+    [
+     "survival.km_survival_at_t",
+     0.3601206679898966
+    ],
+    [
+     "survival.ph_check",
+     0.0
+    ]
+   ]
+  },
+  "survival/s004": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.rmst",
+     6.132359635188868
+    ],
+    [
+     "survival.km_median",
+     2.1966019076427497
+    ],
+    [
+     "survival.km_survival_at_t",
+     1.1709191002132016
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     1.1012618832523176
+    ],
+    [
+     "continuous.mean_difference",
+     0.0
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     0.0
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     0.0
+    ],
+    [
+     "survival.logrank",
+     0.0
+    ],
+    [
+     "survival.ph_check",
+     0.0
+    ],
+    [
+     "survival.rmst_difference",
+     0.0
+    ]
+   ]
+  },
+  "survival/s005": {
+   "filter_reasons": {
+    "continuous.ancova_adjusted_mean_difference": "needs role(s) the dataset cannot supply: group",
+    "continuous.mean_difference": "needs role(s) the dataset cannot supply: group",
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: group, subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_rank_sum_hl": "needs role(s) the dataset cannot supply: group",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs 2 distinct columns for exposure + covariate; dataset has 1 eligible (AGE)",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.logrank": "needs role(s) the dataset cannot supply: group",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: group"
+   },
+   "results": [
+    [
+     "survival.km_survival_at_t",
+     9.036771048650314
+    ],
+    [
+     "survival.km_median",
+     4.393203815285499
+    ],
+    [
+     "survival.ph_check",
+     2.1623569420966584
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     0.0
+    ],
+    [
+     "survival.rmst",
+     0.0
+    ]
+   ]
+  },
+  "survival/s006": {
+   "filter_reasons": {
+    "continuous.ancova_adjusted_mean_difference": "needs role(s) the dataset cannot supply: group",
+    "continuous.mean_difference": "needs role(s) the dataset cannot supply: group",
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: group, subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_rank_sum_hl": "needs role(s) the dataset cannot supply: group",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs 2 distinct columns for exposure + covariate; dataset has 1 eligible (AGE)",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.logrank": "needs role(s) the dataset cannot supply: group",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: group"
+   },
+   "results": [
+    [
+     "survival.rmst",
+     2.7219020262095985
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     0.0
+    ],
+    [
+     "survival.km_median",
+     0.0
+    ],
+    [
+     "survival.km_survival_at_t",
+     0.0
+    ],
+    [
+     "survival.ph_check",
+     0.0
+    ]
+   ]
+  },
+  "survival/s007": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.logrank",
+     2.832290355216138
+    ],
+    [
+     "survival.km_median",
+     2.1966019076427497
+    ],
+    [
+     "survival.km_survival_at_t",
+     1.9495977059932574
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.0
+    ],
+    [
+     "continuous.mean_difference",
+     0.0
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     0.0
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     0.0
+    ],
+    [
+     "survival.ph_check",
+     0.0
+    ],
+    [
+     "survival.rmst",
+     0.0
+    ],
+    [
+     "survival.rmst_difference",
+     0.0
+    ]
+   ]
+  },
+  "survival/s008": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.km_median",
+     7.482747787729125
+    ],
+    [
+     "survival.rmst",
+     6.5680930847787335
+    ],
+    [
+     "survival.km_survival_at_t",
+     2.536263032155182
+    ],
+    [
+     "survival.rmst_difference",
+     2.2100445924056578
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     1.6887158128114612
+    ],
+    [
+     "survival.logrank",
+     1.1609630488990788
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     1.0819785568865279
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.582930102025433
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     0.3759748197841957
+    ],
+    [
+     "continuous.mean_difference",
+     0.3678770091567758
+    ],
+    [
+     "survival.ph_check",
+     0.0
+    ]
+   ]
+  },
+  "survival/s009": {
+   "filter_reasons": {
+    "continuous.ancova_adjusted_mean_difference": "needs role(s) the dataset cannot supply: group",
+    "continuous.mean_difference": "needs role(s) the dataset cannot supply: group",
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: group, subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_rank_sum_hl": "needs role(s) the dataset cannot supply: group",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs 2 distinct columns for exposure + covariate; dataset has 1 eligible (AGE)",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.logrank": "needs role(s) the dataset cannot supply: group",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: group"
+   },
+   "results": [
+    [
+     "survival.rmst",
+     8.562493437545463
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     0.0
+    ],
+    [
+     "survival.km_median",
+     0.0
+    ],
+    [
+     "survival.km_survival_at_t",
+     0.0
+    ],
+    [
+     "survival.ph_check",
+     0.0
+    ]
+   ]
+  },
+  "survival/s010": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.rmst_difference",
+     7.9328426697137555
+    ],
+    [
+     "survival.km_survival_at_t",
+     6.062414716804806
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     4.325373102072403
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     4.107167767762134
+    ],
+    [
+     "survival.ph_check",
+     3.1031948407798384
+    ],
+    [
+     "survival.logrank",
+     2.760710045793503
+    ],
+    [
+     "survival.km_median",
+     2.6951285370977565
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.606830978317929
+    ],
+    [
+     "continuous.mean_difference",
+     0.451998101183879
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ],
+    [
+     "survival.rmst",
+     0.0
+    ]
+   ]
+  },
+  "survival/s011": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.rmst",
+     11.894541165458662
+    ],
+    [
+     "continuous.mean_difference",
+     1.652132183948061
+    ],
+    [
+     "survival.rmst_difference",
+     1.6287453842863082
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.0
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     0.0
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     0.0
+    ],
+    [
+     "survival.km_median",
+     0.0
+    ],
+    [
+     "survival.km_survival_at_t",
+     0.0
+    ],
+    [
+     "survival.logrank",
+     0.0
+    ],
+    [
+     "survival.ph_check",
+     0.0
+    ]
+   ]
+  },
+  "survival/s012": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.rmst",
+     10.269894253575641
+    ],
+    [
+     "survival.rmst_difference",
+     8.783488787435713
+    ],
+    [
+     "survival.logrank",
+     3.9932534041152166
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     3.0079282118431383
+    ],
+    [
+     "continuous.mean_difference",
+     2.7335502667108695
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     0.0
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     0.0
+    ],
+    [
+     "survival.km_median",
+     0.0
+    ],
+    [
+     "survival.km_survival_at_t",
+     0.0
+    ],
+    [
+     "survival.ph_check",
+     0.0
+    ]
+   ]
+  },
+  "survival/s013": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.logrank",
+     6.009412884101488
+    ],
+    [
+     "survival.rmst_difference",
+     4.76246503244559
+    ],
+    [
+     "continuous.mean_difference",
+     2.962593773543744
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     2.325236195735201
+    ],
+    [
+     "survival.km_survival_at_t",
+     2.1761423641652855
+    ],
+    [
+     "survival.rmst",
+     1.928259750936279
+    ],
+    [
+     "survival.km_median",
+     1.7988537860508729
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     1.1598770692837015
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     1.0819785568865279
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     0.0
+    ],
+    [
+     "survival.ph_check",
+     0.0
+    ]
+   ]
+  },
+  "survival/s014": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.logrank",
+     14.676346067744323
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     4.561947685419837
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     4.250627371118316
+    ],
+    [
+     "survival.ph_check",
+     3.5437672330364642
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     3.365703403184049
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     1.7395547911125064
+    ],
+    [
+     "continuous.mean_difference",
+     1.6700644749434708
+    ],
+    [
+     "survival.km_median",
+     0.8348809791738805
+    ],
+    [
+     "survival.km_survival_at_t",
+     0.7410000128432577
+    ],
+    [
+     "survival.rmst",
+     0.0
+    ],
+    [
+     "survival.rmst_difference",
+     0.0
+    ]
+   ]
+  },
+  "survival/s015": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.km_median",
+     4.853684986605323
+    ],
+    [
+     "survival.logrank",
+     4.7885863246839335
+    ],
+    [
+     "survival.km_survival_at_t",
+     2.989452382932602
+    ],
+    [
+     "survival.rmst_difference",
+     2.014412170458692
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     1.9936841302962967
+    ],
+    [
+     "continuous.mean_difference",
+     1.6700644749434708
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     1.4725952946678682
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     1.4293750606214104
+    ],
+    [
+     "survival.ph_check",
+     0.8218652068268656
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.0
+    ],
+    [
+     "survival.rmst",
+     0.0
+    ]
+   ]
+  },
+  "survival/s016": {
+   "filter_reasons": {
+    "continuous.ancova_adjusted_mean_difference": "needs 3 distinct columns for outcome + group + covariate; dataset has 2 eligible (AGE, DOSE)",
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.km_survival_at_t",
+     4.756893911441404
+    ],
+    [
+     "survival.km_median",
+     4.7065735450924375
+    ],
+    [
+     "survival.rmst_difference",
+     2.7568114277579596
+    ],
+    [
+     "survival.rmst",
+     1.928259750936279
+    ],
+    [
+     "survival.logrank",
+     1.8893847805816264
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     1.7608431381477878
+    ],
+    [
+     "continuous.mean_difference",
+     1.0703606079869048
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.8296231810607353
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     0.0
+    ],
+    [
+     "survival.ph_check",
+     0.0
+    ]
+   ]
+  },
+  "survival/s017": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.cox_hr_unadjusted",
+     5.797968396740271
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     5.536542828383545
+    ],
+    [
+     "survival.rmst_difference",
+     4.8767800215277175
+    ],
+    [
+     "survival.ph_check",
+     3.1031948407798384
+    ],
+    [
+     "survival.logrank",
+     2.0907522821612305
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.606830978317929
+    ],
+    [
+     "survival.km_median",
+     0.498526629455007
+    ],
+    [
+     "continuous.mean_difference",
+     0.451998101183879
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ],
+    [
+     "survival.km_survival_at_t",
+     0.0
+    ],
+    [
+     "survival.rmst",
+     0.0
+    ]
+   ]
+  },
+  "survival/s018": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.rmst_difference",
+     4.515824006444663
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     3.8675769240215216
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     3.6284992235333773
+    ],
+    [
+     "continuous.mean_difference",
+     2.8670512752919537
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     2.6175698601799127
+    ],
+    [
+     "survival.km_median",
+     2.3075602767330614
+    ],
+    [
+     "survival.ph_check",
+     1.5185107379293685
+    ],
+    [
+     "survival.logrank",
+     1.125004310029286
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     0.6541173118518026
+    ],
+    [
+     "survival.km_survival_at_t",
+     0.0
+    ],
+    [
+     "survival.rmst",
+     0.0
+    ]
+   ]
+  },
+  "survival/s019": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.cox_hr_unadjusted",
+     7.769569825842575
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     3.453050455910332
+    ],
+    [
+     "survival.ph_check",
+     3.1031948407798384
+    ],
+    [
+     "survival.rmst_difference",
+     2.8604317436867452
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.0
+    ],
+    [
+     "continuous.mean_difference",
+     0.0
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ],
+    [
+     "survival.km_median",
+     0.0
+    ],
+    [
+     "survival.km_survival_at_t",
+     0.0
+    ],
+    [
+     "survival.logrank",
+     0.0
+    ],
+    [
+     "survival.rmst",
+     0.0
+    ]
+   ]
+  },
+  "survival/s020": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.cox_hr_unadjusted",
+     2.4416497206738645
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     2.390913280735918
+    ],
+    [
+     "survival.km_median",
+     2.1966019076427497
+    ],
+    [
+     "survival.km_survival_at_t",
+     1.9495977059932574
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.0
+    ],
+    [
+     "continuous.mean_difference",
+     0.0
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ],
+    [
+     "survival.logrank",
+     0.0
+    ],
+    [
+     "survival.ph_check",
+     0.0
+    ],
+    [
+     "survival.rmst",
+     0.0
+    ],
+    [
+     "survival.rmst_difference",
+     0.0
+    ]
+   ]
+  },
+  "survival/s021": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.logrank",
+     9.580026083453701
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     8.015834823412991
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     6.7321355784241215
+    ],
+    [
+     "survival.ph_check",
+     3.609765938803376
+    ],
+    [
+     "survival.km_median",
+     2.1966019076427497
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     2.100829767018901
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     1.4356788848522724
+    ],
+    [
+     "continuous.mean_difference",
+     0.0
+    ],
+    [
+     "survival.km_survival_at_t",
+     0.0
+    ],
+    [
+     "survival.rmst",
+     0.0
+    ],
+    [
+     "survival.rmst_difference",
+     0.0
+    ]
+   ]
+  },
+  "survival/s022": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.cox_hr_adjusted",
+     10.590798533075338
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     5.797968396740271
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     5.191742768674726
+    ],
+    [
+     "survival.rmst_difference",
+     3.4979888495761218
+    ],
+    [
+     "survival.ph_check",
+     3.1031948407798384
+    ],
+    [
+     "survival.logrank",
+     2.760710045793503
+    ],
+    [
+     "continuous.mean_difference",
+     1.8505870347898876
+    ],
+    [
+     "survival.km_median",
+     0.498526629455007
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ],
+    [
+     "survival.km_survival_at_t",
+     0.0
+    ],
+    [
+     "survival.rmst",
+     0.0
+    ]
+   ]
+  },
+  "survival/s023": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.cox_hr_adjusted",
+     3.1178744358428343
+    ],
+    [
+     "continuous.mean_difference",
+     3.05072111755407
+    ],
+    [
+     "survival.km_median",
+     1.8222020997886932
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     1.4725952946678682
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     1.2876540702500388
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ],
+    [
+     "survival.km_survival_at_t",
+     0.0
+    ],
+    [
+     "survival.logrank",
+     0.0
+    ],
+    [
+     "survival.ph_check",
+     0.0
+    ],
+    [
+     "survival.rmst",
+     0.0
+    ],
+    [
+     "survival.rmst_difference",
+     0.0
+    ]
+   ]
+  },
+  "survival/s024": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.cox_hr_adjusted",
+     11.990733782072816
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     4.992580787311615
+    ],
+    [
+     "survival.km_median",
+     4.018804007431443
+    ],
+    [
+     "survival.ph_check",
+     3.609765938803376
+    ],
+    [
+     "survival.logrank",
+     3.601423467694142
+    ],
+    [
+     "continuous.mean_difference",
+     3.05072111755407
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     2.100829767018901
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ],
+    [
+     "survival.km_survival_at_t",
+     0.0
+    ],
+    [
+     "survival.rmst",
+     0.0
+    ],
+    [
+     "survival.rmst_difference",
+     0.0
+    ]
+   ]
+  },
+  "survival/s025": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.cox_hr_unadjusted",
+     3.222571877513456
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     2.5095579659439844
+    ],
+    [
+     "survival.rmst_difference",
+     2.0163482778409723
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     1.7043401198022785
+    ],
+    [
+     "survival.logrank",
+     1.6716205018137607
+    ],
+    [
+     "survival.ph_check",
+     1.5185107379293685
+    ],
+    [
+     "survival.km_median",
+     0.498526629455007
+    ],
+    [
+     "continuous.mean_difference",
+     0.451998101183879
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ],
+    [
+     "survival.km_survival_at_t",
+     0.0
+    ],
+    [
+     "survival.rmst",
+     0.0
+    ]
+   ]
+  },
+  "survival/s026": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.ph_check",
+     11.884071095238657
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     7.330273059731135
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     5.654397595088174
+    ],
+    [
+     "survival.rmst_difference",
+     3.374379827466843
+    ],
+    [
+     "survival.rmst",
+     2.597402568946545
+    ],
+    [
+     "survival.logrank",
+     1.3513708748153208
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.8131756967688619
+    ],
+    [
+     "continuous.mean_difference",
+     0.0
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ],
+    [
+     "survival.km_median",
+     0.0
+    ],
+    [
+     "survival.km_survival_at_t",
+     0.0
+    ]
+   ]
+  },
+  "survival/s027": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.rmst_difference",
+     3.242781246826093
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     2.819457901888188
+    ],
+    [
+     "survival.ph_check",
+     2.2185422808643542
+    ],
+    [
+     "survival.km_median",
+     1.6271794243234068
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     1.3130574195022868
+    ],
+    [
+     "survival.logrank",
+     1.2390791845972295
+    ],
+    [
+     "survival.km_survival_at_t",
+     1.2230923201644914
+    ],
+    [
+     "survival.rmst",
+     1.2098458329424935
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.606830978317929
+    ],
+    [
+     "continuous.mean_difference",
+     0.451998101183879
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ]
+   ]
+  },
+  "survival/s028": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.ph_check",
+     13.056083326109976
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.0
+    ],
+    [
+     "continuous.mean_difference",
+     0.0
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     0.0
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     0.0
+    ],
+    [
+     "survival.km_median",
+     0.0
+    ],
+    [
+     "survival.km_survival_at_t",
+     0.0
+    ],
+    [
+     "survival.logrank",
+     0.0
+    ],
+    [
+     "survival.rmst",
+     0.0
+    ],
+    [
+     "survival.rmst_difference",
+     0.0
+    ]
+   ]
+  },
+  "survival/s029": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs role(s) the dataset cannot supply: event",
+    "survival.cox_hr_unadjusted": "needs role(s) the dataset cannot supply: event",
+    "survival.km_median": "needs role(s) the dataset cannot supply: event",
+    "survival.km_survival_at_t": "needs role(s) the dataset cannot supply: event",
+    "survival.logrank": "needs role(s) the dataset cannot supply: event",
+    "survival.ph_check": "needs role(s) the dataset cannot supply: event",
+    "survival.rmst": "needs role(s) the dataset cannot supply: event",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: event"
+   },
+   "results": [
+    [
+     "survival.cuminc_at_t",
+     20.67288404324911
+    ],
+    [
+     "survival.fine_gray_unadjusted",
+     10.186173152976032
+    ],
+    [
+     "survival.cs_hr_unadjusted",
+     6.5840332585958805
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.0
+    ],
+    [
+     "continuous.mean_difference",
+     0.0
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ]
+   ]
+  },
+  "survival/s030": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs role(s) the dataset cannot supply: event",
+    "survival.cox_hr_unadjusted": "needs role(s) the dataset cannot supply: event",
+    "survival.km_median": "needs role(s) the dataset cannot supply: event",
+    "survival.km_survival_at_t": "needs role(s) the dataset cannot supply: event",
+    "survival.logrank": "needs role(s) the dataset cannot supply: event",
+    "survival.ph_check": "needs role(s) the dataset cannot supply: event",
+    "survival.rmst": "needs role(s) the dataset cannot supply: event",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: event"
+   },
+   "results": [
+    [
+     "survival.cs_hr_unadjusted",
+     11.567861825736284
+    ],
+    [
+     "survival.cuminc_at_t",
+     8.854552164645298
+    ],
+    [
+     "survival.fine_gray_unadjusted",
+     6.742226100484344
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.0
+    ],
+    [
+     "continuous.mean_difference",
+     0.0
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ]
+   ]
+  },
+  "survival/s031": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs role(s) the dataset cannot supply: event",
+    "survival.cox_hr_unadjusted": "needs role(s) the dataset cannot supply: event",
+    "survival.km_median": "needs role(s) the dataset cannot supply: event",
+    "survival.km_survival_at_t": "needs role(s) the dataset cannot supply: event",
+    "survival.logrank": "needs role(s) the dataset cannot supply: event",
+    "survival.ph_check": "needs role(s) the dataset cannot supply: event",
+    "survival.rmst": "needs role(s) the dataset cannot supply: event",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: event"
+   },
+   "results": [
+    [
+     "survival.cuminc_at_t",
+     7.591304331954245
+    ],
+    [
+     "survival.fine_gray_unadjusted",
+     5.46896192774638
+    ],
+    [
+     "survival.cs_hr_unadjusted",
+     4.25488484872619
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.606830978317929
+    ],
+    [
+     "continuous.mean_difference",
+     0.451998101183879
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ]
+   ]
+  },
+  "survival/s032": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs role(s) the dataset cannot supply: event",
+    "survival.cox_hr_unadjusted": "needs role(s) the dataset cannot supply: event",
+    "survival.km_median": "needs role(s) the dataset cannot supply: event",
+    "survival.km_survival_at_t": "needs role(s) the dataset cannot supply: event",
+    "survival.logrank": "needs role(s) the dataset cannot supply: event",
+    "survival.ph_check": "needs role(s) the dataset cannot supply: event",
+    "survival.rmst": "needs role(s) the dataset cannot supply: event",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: event"
+   },
+   "results": [
+    [
+     "survival.fine_gray_unadjusted",
+     10.080859375123854
+    ],
+    [
+     "survival.cs_hr_unadjusted",
+     6.072696356838083
+    ],
+    [
+     "survival.cuminc_at_t",
+     2.821201039432462
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.0
+    ],
+    [
+     "continuous.mean_difference",
+     0.0
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ]
+   ]
+  },
+  "survival/s033": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs role(s) the dataset cannot supply: event",
+    "survival.cox_hr_unadjusted": "needs role(s) the dataset cannot supply: event",
+    "survival.km_median": "needs role(s) the dataset cannot supply: event",
+    "survival.km_survival_at_t": "needs role(s) the dataset cannot supply: event",
+    "survival.logrank": "needs role(s) the dataset cannot supply: event",
+    "survival.ph_check": "needs role(s) the dataset cannot supply: event",
+    "survival.rmst": "needs role(s) the dataset cannot supply: event",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: event"
+   },
+   "results": [
+    [
+     "survival.fine_gray_unadjusted",
+     7.649126284599687
+    ],
+    [
+     "survival.cs_hr_unadjusted",
+     6.211304654585293
+    ],
+    [
+     "survival.cuminc_at_t",
+     6.033351125212837
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     1.7306614768990871
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.0
+    ],
+    [
+     "continuous.mean_difference",
+     0.0
+    ]
+   ]
+  },
+  "survival/s034": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs role(s) the dataset cannot supply: event",
+    "survival.cox_hr_unadjusted": "needs role(s) the dataset cannot supply: event",
+    "survival.km_median": "needs role(s) the dataset cannot supply: event",
+    "survival.km_survival_at_t": "needs role(s) the dataset cannot supply: event",
+    "survival.logrank": "needs role(s) the dataset cannot supply: event",
+    "survival.ph_check": "needs role(s) the dataset cannot supply: event",
+    "survival.rmst": "needs role(s) the dataset cannot supply: event",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: event"
+   },
+   "results": [
+    [
+     "survival.cs_hr_unadjusted",
+     12.933498835134339
+    ],
+    [
+     "survival.fine_gray_unadjusted",
+     7.221766675698645
+    ],
+    [
+     "survival.cuminc_at_t",
+     7.114997373532792
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.606830978317929
+    ],
+    [
+     "continuous.mean_difference",
+     0.451998101183879
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ]
+   ]
+  },
+  "survival/s035": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs role(s) the dataset cannot supply: event",
+    "survival.cox_hr_unadjusted": "needs role(s) the dataset cannot supply: event",
+    "survival.km_median": "needs role(s) the dataset cannot supply: event",
+    "survival.km_survival_at_t": "needs role(s) the dataset cannot supply: event",
+    "survival.logrank": "needs role(s) the dataset cannot supply: event",
+    "survival.ph_check": "needs role(s) the dataset cannot supply: event",
+    "survival.rmst": "needs role(s) the dataset cannot supply: event",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: event"
+   },
+   "results": [
+    [
+     "survival.cs_hr_unadjusted",
+     16.282462605290615
+    ],
+    [
+     "survival.cuminc_at_t",
+     7.998754237737085
+    ],
+    [
+     "survival.fine_gray_unadjusted",
+     5.42372397987535
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     1.7996213479095309
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.0
+    ],
+    [
+     "continuous.mean_difference",
+     0.0
+    ]
+   ]
+  },
+  "survival/s036": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs role(s) the dataset cannot supply: event",
+    "survival.cox_hr_unadjusted": "needs role(s) the dataset cannot supply: event",
+    "survival.km_median": "needs role(s) the dataset cannot supply: event",
+    "survival.km_survival_at_t": "needs role(s) the dataset cannot supply: event",
+    "survival.logrank": "needs role(s) the dataset cannot supply: event",
+    "survival.ph_check": "needs role(s) the dataset cannot supply: event",
+    "survival.rmst": "needs role(s) the dataset cannot supply: event",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: event"
+   },
+   "results": [
+    [
+     "survival.cs_hr_unadjusted",
+     6.211304654585294
+    ],
+    [
+     "survival.cuminc_at_t",
+     6.033351125212836
+    ],
+    [
+     "survival.fine_gray_unadjusted",
+     4.98942135253208
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.0
+    ],
+    [
+     "continuous.mean_difference",
+     0.0
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ]
+   ]
+  },
+  "survival/s037": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs role(s) the dataset cannot supply: event",
+    "survival.cox_hr_unadjusted": "needs role(s) the dataset cannot supply: event",
+    "survival.km_median": "needs role(s) the dataset cannot supply: event",
+    "survival.km_survival_at_t": "needs role(s) the dataset cannot supply: event",
+    "survival.logrank": "needs role(s) the dataset cannot supply: event",
+    "survival.ph_check": "needs role(s) the dataset cannot supply: event",
+    "survival.rmst": "needs role(s) the dataset cannot supply: event",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: event"
+   },
+   "results": [
+    [
+     "survival.cs_hr_unadjusted",
+     6.5450413543533905
+    ],
+    [
+     "survival.fine_gray_unadjusted",
+     5.90326455508965
+    ],
+    [
+     "survival.cuminc_at_t",
+     2.821201039432462
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.606830978317929
+    ],
+    [
+     "continuous.mean_difference",
+     0.451998101183879
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ]
+   ]
+  },
+  "survival/s038": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.cox_hr_unadjusted",
+     4.325373102072403
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     4.107167767762134
+    ],
+    [
+     "survival.rmst_difference",
+     3.4979888495761218
+    ],
+    [
+     "survival.ph_check",
+     3.1031948407798384
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.606830978317929
+    ],
+    [
+     "survival.logrank",
+     0.5106574529146819
+    ],
+    [
+     "survival.km_median",
+     0.498526629455007
+    ],
+    [
+     "continuous.mean_difference",
+     0.451998101183879
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ],
+    [
+     "survival.km_survival_at_t",
+     0.0
+    ],
+    [
+     "survival.rmst",
+     0.0
+    ]
+   ]
+  },
+  "survival/s039": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.rmst",
+     3.9684295516787325
+    ],
+    [
+     "survival.km_survival_at_t",
+     2.9605708616453335
+    ],
+    [
+     "survival.rmst_difference",
+     1.1792065879465883
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.0
+    ],
+    [
+     "continuous.mean_difference",
+     0.0
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     0.0
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     0.0
+    ],
+    [
+     "survival.km_median",
+     0.0
+    ],
+    [
+     "survival.logrank",
+     0.0
+    ],
+    [
+     "survival.ph_check",
+     0.0
+    ]
+   ]
+  },
+  "survival/s040": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs role(s) the dataset cannot supply: event",
+    "survival.cox_hr_unadjusted": "needs role(s) the dataset cannot supply: event",
+    "survival.km_median": "needs role(s) the dataset cannot supply: event",
+    "survival.km_survival_at_t": "needs role(s) the dataset cannot supply: event",
+    "survival.logrank": "needs role(s) the dataset cannot supply: event",
+    "survival.ph_check": "needs role(s) the dataset cannot supply: event",
+    "survival.rmst": "needs role(s) the dataset cannot supply: event",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: event"
+   },
+   "results": [
+    [
+     "survival.cuminc_at_t",
+     8.832419476684926
+    ],
+    [
+     "survival.cs_hr_unadjusted",
+     3.890311842264109
+    ],
+    [
+     "survival.fine_gray_unadjusted",
+     3.505609495904528
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     1.7996213479095309
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.0
+    ],
+    [
+     "continuous.mean_difference",
+     0.0
+    ]
+   ]
+  },
+  "survival/s041": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs role(s) the dataset cannot supply: event",
+    "survival.cox_hr_unadjusted": "needs role(s) the dataset cannot supply: event",
+    "survival.km_median": "needs role(s) the dataset cannot supply: event",
+    "survival.km_survival_at_t": "needs role(s) the dataset cannot supply: event",
+    "survival.logrank": "needs role(s) the dataset cannot supply: event",
+    "survival.ph_check": "needs role(s) the dataset cannot supply: event",
+    "survival.rmst": "needs role(s) the dataset cannot supply: event",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: event"
+   },
+   "results": [
+    [
+     "survival.cuminc_at_t",
+     3.7740595085536754
+    ],
+    [
+     "survival.cs_hr_unadjusted",
+     2.4287648033744094
+    ],
+    [
+     "survival.fine_gray_unadjusted",
+     1.752804747952264
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     1.2153534808382667
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.0
+    ],
+    [
+     "continuous.mean_difference",
+     0.0
+    ]
+   ]
+  },
+  "survival/s042": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.logrank",
+     8.552378959083494
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     3.657375076113343
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     3.6010740220327184
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     3.453050455910332
+    ],
+    [
+     "survival.rmst_difference",
+     3.3965109760387264
+    ],
+    [
+     "survival.ph_check",
+     3.1031948407798384
+    ],
+    [
+     "survival.km_median",
+     2.1966019076427497
+    ],
+    [
+     "survival.km_survival_at_t",
+     1.9495977059932574
+    ],
+    [
+     "continuous.mean_difference",
+     0.774860403580808
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.5006447818617001
+    ],
+    [
+     "survival.rmst",
+     0.0
+    ]
+   ]
+  },
+  "survival/s043": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.ph_check",
+     8.988505269547423
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     5.630683632801172
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     5.009842707964937
+    ],
+    [
+     "survival.rmst_difference",
+     3.4979888495761218
+    ],
+    [
+     "survival.km_survival_at_t",
+     2.454087871862288
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     1.4200066750867908
+    ],
+    [
+     "survival.logrank",
+     0.5106574529146819
+    ],
+    [
+     "survival.km_median",
+     0.498526629455007
+    ],
+    [
+     "continuous.mean_difference",
+     0.451998101183879
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ],
+    [
+     "survival.rmst",
+     0.0
+    ]
+   ]
+  },
+  "survival/s044": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs role(s) the dataset cannot supply: event",
+    "survival.cox_hr_unadjusted": "needs role(s) the dataset cannot supply: event",
+    "survival.km_median": "needs role(s) the dataset cannot supply: event",
+    "survival.km_survival_at_t": "needs role(s) the dataset cannot supply: event",
+    "survival.logrank": "needs role(s) the dataset cannot supply: event",
+    "survival.ph_check": "needs role(s) the dataset cannot supply: event",
+    "survival.rmst": "needs role(s) the dataset cannot supply: event",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: event"
+   },
+   "results": [
+    [
+     "survival.cuminc_at_t",
+     13.141780028677967
+    ],
+    [
+     "survival.cs_hr_unadjusted",
+     9.086180322007838
+    ],
+    [
+     "survival.fine_gray_unadjusted",
+     7.016733823117714
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.606830978317929
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.47253403872748223
+    ],
+    [
+     "continuous.mean_difference",
+     0.451998101183879
+    ]
+   ]
+  },
+  "survival/s045": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.logrank",
+     5.154216453014295
+    ],
+    [
+     "survival.rmst_difference",
+     5.073541323396575
+    ],
+    [
+     "survival.km_median",
+     4.880399738789407
+    ],
+    [
+     "survival.rmst",
+     3.4467704888656474
+    ],
+    [
+     "continuous.mean_difference",
+     3.10453627265589
+    ],
+    [
+     "survival.km_survival_at_t",
+     2.1761423641652855
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     1.628317792503779
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     1.2153534808382667
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     1.0819785568865279
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     0.0
+    ],
+    [
+     "survival.ph_check",
+     0.0
+    ]
+   ]
+  },
+  "survival/s046": {
+   "filter_reasons": {
+    "continuous.ancova_adjusted_mean_difference": "needs 3 distinct columns for outcome + group + covariate; dataset has 2 eligible (AGE, DOSE)",
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.rmst_difference",
+     8.475773278441649
+    ],
+    [
+     "survival.rmst",
+     7.313895036205664
+    ],
+    [
+     "continuous.mean_difference",
+     3.176601513622399
+    ],
+    [
+     "survival.km_survival_at_t",
+     2.8072962054481474
+    ],
+    [
+     "survival.logrank",
+     2.7445812116688195
+    ],
+    [
+     "survival.km_median",
+     2.5099716374496874
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     1.8036341869536057
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     1.7608431381477878
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     0.0
+    ],
+    [
+     "survival.ph_check",
+     0.0
+    ]
+   ]
+  },
+  "survival/s047": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cox_hr_adjusted": "needs role(s) the dataset cannot supply: event",
+    "survival.cox_hr_unadjusted": "needs role(s) the dataset cannot supply: event",
+    "survival.km_median": "needs role(s) the dataset cannot supply: event",
+    "survival.km_survival_at_t": "needs role(s) the dataset cannot supply: event",
+    "survival.logrank": "needs role(s) the dataset cannot supply: event",
+    "survival.ph_check": "needs role(s) the dataset cannot supply: event",
+    "survival.rmst": "needs role(s) the dataset cannot supply: event",
+    "survival.rmst_difference": "needs role(s) the dataset cannot supply: event"
+   },
+   "results": [
+    [
+     "survival.cuminc_at_t",
+     6.508667769186868
+    ],
+    [
+     "survival.fine_gray_unadjusted",
+     3.8657505367446774
+    ],
+    [
+     "survival.cs_hr_unadjusted",
+     2.4287648033744094
+    ],
+    [
+     "continuous.mean_difference",
+     1.6700644749434708
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     1.4334077021146012
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.0
+    ]
+   ]
+  },
+  "survival/s048": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.rmst",
+     3.6808676800260267
+    ],
+    [
+     "survival.km_median",
+     3.081545952738534
+    ],
+    [
+     "survival.ph_check",
+     2.1623569420966584
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     1.2153534808382667
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.0
+    ],
+    [
+     "continuous.mean_difference",
+     0.0
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     0.0
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     0.0
+    ],
+    [
+     "survival.km_survival_at_t",
+     0.0
+    ],
+    [
+     "survival.logrank",
+     0.0
+    ],
+    [
+     "survival.rmst_difference",
+     0.0
+    ]
+   ]
+  },
+  "survival/s049": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.cox_hr_unadjusted",
+     4.5548009391118445
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     3.9422575876602557
+    ],
+    [
+     "survival.ph_check",
+     3.784911616722497
+    ],
+    [
+     "survival.rmst_difference",
+     3.7113651505969867
+    ],
+    [
+     "survival.km_survival_at_t",
+     3.6771801920267793
+    ],
+    [
+     "survival.km_median",
+     1.6271794243234068
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     1.4200066750867908
+    ],
+    [
+     "survival.logrank",
+     1.2390791845972295
+    ],
+    [
+     "survival.rmst",
+     1.2098458329424935
+    ],
+    [
+     "continuous.mean_difference",
+     0.451998101183879
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ]
+   ]
+  },
+  "survival/s050": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.km_survival_at_t",
+     3.568866265248956
+    ],
+    [
+     "survival.km_median",
+     2.1966019076427497
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.0
+    ],
+    [
+     "continuous.mean_difference",
+     0.0
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     0.0
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     0.0
+    ],
+    [
+     "survival.logrank",
+     0.0
+    ],
+    [
+     "survival.ph_check",
+     0.0
+    ],
+    [
+     "survival.rmst",
+     0.0
+    ],
+    [
+     "survival.rmst_difference",
+     0.0
+    ]
+   ]
+  },
+  "survival/s051": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.rmst",
+     15.01586376137175
+    ],
+    [
+     "survival.km_median",
+     5.846554387188488
+    ],
+    [
+     "survival.ph_check",
+     2.1623569420966584
+    ],
+    [
+     "continuous.mean_difference",
+     1.652132183948061
+    ],
+    [
+     "survival.rmst_difference",
+     1.6287453842863082
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     1.2153534808382667
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     0.0
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     0.0
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     0.0
+    ],
+    [
+     "survival.km_survival_at_t",
+     0.0
+    ],
+    [
+     "survival.logrank",
+     0.0
+    ]
+   ]
+  },
+  "survival/s052": {
+   "filter_reasons": {
+    "continuous.mmrm_visit_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.paired_mean_difference": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "continuous.wilcoxon_signed_rank": "needs role(s) the dataset cannot supply: subject_id, visit",
+    "survival.cs_hr_unadjusted": "needs role(s) the dataset cannot supply: event_type",
+    "survival.cuminc_at_t": "needs role(s) the dataset cannot supply: event_type",
+    "survival.fine_gray_unadjusted": "needs role(s) the dataset cannot supply: event_type"
+   },
+   "results": [
+    [
+     "survival.km_median",
+     6.7604641281435764
+    ],
+    [
+     "survival.rmst",
+     6.578421528082156
+    ],
+    [
+     "survival.km_survival_at_t",
+     4.6302302360275736
+    ],
+    [
+     "survival.cox_hr_unadjusted",
+     3.721578011947892
+    ],
+    [
+     "survival.rmst_difference",
+     3.539874186270702
+    ],
+    [
+     "continuous.ancova_adjusted_mean_difference",
+     1.3796104193393595
+    ],
+    [
+     "survival.logrank",
+     1.1609630488990788
+    ],
+    [
+     "continuous.mean_difference",
+     1.0276029276609884
+    ],
+    [
+     "continuous.wilcoxon_rank_sum_hl",
+     0.0
+    ],
+    [
+     "survival.cox_hr_adjusted",
+     0.0
+    ],
+    [
+     "survival.ph_check",
+     0.0
+    ]
+   ]
+  }
+ }
+}

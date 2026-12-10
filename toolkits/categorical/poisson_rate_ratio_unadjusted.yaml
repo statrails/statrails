@@ -1,0 +1,148 @@
+id: categorical.poisson_rate_ratio_unadjusted
+version: 0.1.0
+status: draft
+title: Rate ratio from Poisson regression (unadjusted)
+toolkit: categorical
+
+estimand:
+  concept: rate_ratio
+  stato: null  # TODO: map
+  summary: >
+    The ratio of event rates (comparison vs reference level of the
+    exposure, or per unit of a numeric exposure), with person-time as an
+    offset, from a Poisson regression with the exposure alone.
+
+method:
+  concept: poisson_regression
+  stato: null  # TODO: map
+  name: Poisson regression with a log person-time offset
+  package: stats
+  function: glm
+
+description: >
+  Estimate an incidence rate ratio for a count outcome (exacerbations,
+  infections, claims) between exposure levels with Poisson regression,
+  using person-time as an offset. Without person-time it compares mean
+  counts. Checks overdispersion and points to negative binomial
+  regression when counts vary more than Poisson allows.
+
+aliases: [incidence rate ratio, IRR, Poisson regression, rate ratio, log-linear model for counts, exacerbation rate ratio]
+
+when_to_use:
+  - Counts per subject with known exposure time and roughly Poisson variation
+  - A quick rate ratio when counts are not overdispersed
+
+when_not_to_use:
+  - situation: Counts are overdispersed (variance well above the mean)
+    redirect: categorical.negbin_rate_ratio_unadjusted
+  - situation: Adjustment for covariates or strata
+    redirect: categorical.poisson_rate_ratio_adjusted
+  - situation: A binary outcome (any event yes/no)
+    redirect: categorical.risk_ratio
+
+data_roles:
+  required: [outcome, exposure]
+  optional: [person_time]
+  types:
+    outcome: count
+
+arguments:
+  - name: reference
+    type: string
+    default: null
+    doc: Reference level when exposure is a factor. Defaults to the first level.
+  - name: ci
+    type: string
+    default: profile
+    allowed: [profile, wald]
+    doc: profile likelihood interval (R default for glm) or Wald (SAS PROC GENMOD default).
+  - name: conf_level
+    type: numeric
+    default: 0.95
+    allowed: "(0, 1)"
+
+na_policy:
+  outcome: [refuse, complete_case]
+  exposure: [refuse, complete_case]
+  person_time: [refuse, complete_case]
+
+preconditions:
+  - check: n_levels
+    params: {role: exposure, min: 2}
+    applies_when: "is.factor(exposure)"
+    on_fail: refuse
+    message: A factor exposure needs at least 2 levels.
+  - check: positive
+    params: {role: person_time}
+    applies_when: "!is.null(person_time)"
+    on_fail: refuse
+    message: Person-time must be > 0 for every row.
+  - check: overdispersion
+    params: {max_ratio: 1.5}
+    on_fail: warn
+    redirect: categorical.negbin_rate_ratio_unadjusted
+    message: >
+      The counts are overdispersed (Pearson chi-square / df above 1.5), so
+      Poisson standard errors are too small. Use negative binomial regression.
+
+assumptions:
+  - concept: poisson_variance
+    checked_by: overdispersion  # precondition above
+  - concept: independent_events
+    checked_by: null
+
+call: |
+  stats::glm({outcome} ~ {exposure} + offset(log({person_time})), family = poisson, data = data)
+
+outputs:
+  - {name: term, type: string, doc: Exposure term (the intercept is not reported).}
+  - {name: is_exposure, type: logical}
+  - {name: rate_ratio, type: numeric}
+  - {name: lcl, type: numeric}
+  - {name: ucl, type: numeric}
+  - {name: coef, type: numeric, doc: Log rate ratio.}
+  - {name: se, type: numeric}
+  - {name: p_value, type: numeric, doc: Wald z.}
+  - {name: n_total, type: integer}
+  - {name: events, type: numeric}
+  - {name: person_time, type: numeric, doc: Total person-time; NA without the role.}
+  - {name: dispersion, type: numeric, doc: Pearson chi-square / residual df.}
+  - {name: theta, type: numeric, doc: NA (negative binomial only).}
+  - {name: theta_se, type: numeric}
+  - {name: family, type: string}
+  - {name: ci, type: string}
+  - {name: vcov, type: string}
+
+interpretation:
+  guide: >
+    Report the rate ratio and interval with the reference level and the
+    person-time unit, e.g. "The exacerbation rate was 43% lower on treatment
+    (RR 0.57, 95% CI 0.53 to 0.62)." Report the dispersion.
+  pitfalls:
+    - With overdispersion the interval is far too narrow; check the dispersion and use the negative binomial tool.
+    - Without person_time the ratio compares mean counts, which is only a rate ratio if follow-up is equal.
+
+follow_ups:
+  - tool: categorical.negbin_rate_ratio_unadjusted
+    reason: The standard model when the dispersion is above 1.
+
+golden_tests:
+  - name: quine days absent, N vs A (no person-time)
+    dataset: MASS::quine
+    roles: {outcome: Days, exposure: Eth}
+    expected:
+      - {term: EthN, rate_ratio: 0.5737511635, coef: -0.55555948891, se: 0.04181736058}
+    tolerance: 1.0e-6
+    source: cross_package
+    cross_check: "Ratio of mean Days (closed form); glmmTMB 1.1.14 glmmTMB(Days ~ Eth, family = poisson) coef and se"
+  - name: Insurance claims by district, offset policy-years, Wald
+    dataset: MASS::Insurance
+    roles: {outcome: Claims, exposure: District, person_time: Holders}
+    args: {ci: wald}
+    expected:
+      - {term: District4, events: 3151, person_time: 23359}
+    tolerance: 0
+    source: self
+
+environment:
+  R: 4.5.1
