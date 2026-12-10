@@ -32,7 +32,7 @@ from statrails.worker.client import Worker
 
 from conftest import run_r
 from test_categorical_platform import tcard
-from test_export_scripts import run_script
+from missing_data_export import export_round_trip
 from test_roletypes import write_cards
 
 NA_MI = {"outcome": ["refuse", "complete_case", "multiple_imputation"],
@@ -104,7 +104,6 @@ for (case in cases) {
     if (case$kind == "request") {
       data <- eval(parse(text = case$data), envir = globalenv())
       req <- case$req
-      if (!is.null(req$dataset)) req$dataset$hash <- dataset_hash(as.data.frame(data))
       r <- run_request(req, data, cards_dir)
       r$loaded_namespaces <- NULL
       r$seen <- MI_SEEN
@@ -189,9 +188,6 @@ CASES = [
      "req": req("mi_lm", na_action="multiple_imputation", na_options={"m": 1})},
     {"name": "nothing_to_impute", "kind": "request", "data": DATA_FULL,
      "req": req("mi_lm", na_action="multiple_imputation", na_options=MI5)},
-    {"name": "script", "kind": "request", "data": DATA,
-     "req": req("mi_lm", na_action="multiple_imputation", na_options={"m": 5, "auxiliary": ["z"]},
-                dataset={"id": "inline", "source": DATA, "derive": {}})},
     {"name": "maxit", "kind": "code",
      "code": "d <- " + DATA + "; m <- mi_impute(d[c('y', 'x', 'arm')], 5L, 20261210L); m$imp$iteration"},
 ]
@@ -401,20 +397,22 @@ def test_nothing_to_impute_runs_once_with_a_warning(r_results):
 # ------------------------------------------------------------- script
 
 
-def test_exported_script_reproduces_the_pooled_result(r_results, tmp_path):
-    resp = r_results["script"]
-    assert resp["status"] == "ok", resp
+def test_exported_script_reproduces_the_pooled_result(tmp_path):
+    """The exported script of an MI run (ANCOVA on mice::nhanes2, auxiliary hyp)
+    reproduces the pooled outputs in a fresh R session."""
+    resp, got = export_round_trip(tmp_path, "continuous.ancova_adjusted_mean_difference", "mice::nhanes2",
+                                  {"outcome": "chl", "group": "age", "covariate": ["bmi"]},
+                                  na_action="multiple_imputation", na_options={"m": 5, "auxiliary": ["hyp"]})
     script = resp["script"]
     assert "mice::mice" in script and "pool.scalar" in script and "seed = 20261210L" in script
     assert "mice = " in script.split("pins <- ", 1)[1].split("\n", 1)[0]
-    path = tmp_path / "script.R"
-    path.write_text(script, encoding="utf-8")
-    proc = run_script(path, tmp_path / "result.json")
-    assert proc.returncode == 0, proc.stderr[-2000:]
-    got = json.loads((tmp_path / "result.json").read_text(encoding="utf-8"))
+    assert len(got) == len(resp["outputs"])
     for g, w in zip(got, resp["outputs"]):
         for k in ("estimate", "se", "df", "lcl", "ucl", "p_value"):
-            assert abs(g[k] - w[k]) <= 1e-8 * max(1, abs(w[k])), (k, g[k], w[k])
+            if w.get(k) is None:
+                assert g.get(k) is None
+            else:
+                assert abs(g[k] - w[k]) <= 1e-8 * max(1, abs(w[k])), (k, g[k], w[k])
 
 
 # ------------------------------------------------------------- card checks

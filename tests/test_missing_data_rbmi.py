@@ -2,17 +2,15 @@
 rbmi::antidepressant_data (the jackknife runs the ANCOVA once per subject + 1,
 so the full data is left to the golden tests)."""
 
-import asyncio
 import json
 
 import pytest
 
-from statrails.worker.datasets import prepare_dataset
 from statrails.paths import RUNTIME_R_DIR, TOOLKITS_DIR, load_cards
-from statrails.worker.client import Worker
 
 from conftest import run_r
-from test_export_scripts import compare, job_for, run_script
+from missing_data_export import export_round_trip
+from test_export_scripts import compare
 from test_missing_data_cards import DRIVER
 
 RBMI = "missing_data.reference_based_mi"
@@ -43,12 +41,19 @@ CASES = [
 
 @pytest.fixture(scope="module")
 def r_results(tmp_path_factory) -> dict:
+    """One R process per case, as the worker runs one job per process: on
+    Windows, a second rbmi run in an R process launched like the worker's can
+    corrupt R's heap ("GC encountered a node ... unknown SEXP type"; not seen
+    under `pixi run`). Follow-up: find the cause."""
     tmp = tmp_path_factory.mktemp("rbmi")
     script = tmp / "rbmi.R"
     script.write_text(DRIVER, encoding="utf-8")
-    proc = run_r(script, [str(RUNTIME_R_DIR), str(TOOLKITS_DIR), json.dumps(CASES)], home=tmp, timeout=600)
-    assert proc.returncode == 0, proc.stderr[-3000:]
-    return json.loads(proc.stdout)
+    out = {}
+    for case in CASES:
+        proc = run_r(script, [str(RUNTIME_R_DIR), str(TOOLKITS_DIR), json.dumps([case])], home=tmp, timeout=300)
+        assert proc.returncode == 0, proc.stderr[-3000:]
+        out.update(json.loads(proc.stdout))
+    return out
 
 
 def test_card_declares_the_ancova_subtool():
@@ -91,18 +96,6 @@ def test_refusals(r_results, name, reason):
 
 
 def test_exported_script_reproduces_the_run(tmp_path):
-    ds = prepare_dataset("rbmi60", {"source": SUBSET, "derive": {}}, cache_dir=tmp_path / "cache")
-    card = load_cards(TOOLKITS_DIR)[RBMI]
-    worker = Worker("ws://unused", "t", "test", {ds.id: ds}, TOOLKITS_DIR)
-    test = {"roles": ROLES, "args": {}}
-    result = asyncio.run(worker.run_job(job_for(card, test, ds.id, "ev_00000000000000aa")))
-    resp = result["response"]
-    assert resp["status"] == "ok" and resp.get("script"), resp.get("message")
-    script = tmp_path / "s" / "script.R"
-    script.parent.mkdir()
-    script.write_text(resp["script"], encoding="utf-8")
-    proc = run_script(script, script.parent / "result.json")
-    assert proc.returncode == 0, proc.stderr[-2000:]
-    got = json.loads((script.parent / "result.json").read_text(encoding="utf-8"))
+    resp, got = export_round_trip(tmp_path, RBMI, SUBSET, ROLES)
     want = [{k: r[k] for k in ("type", "term", "visit", "estimate", "se", "lcl", "ucl", "p_value")} for r in resp["outputs"]]
     assert not compare(got, want)
