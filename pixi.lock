@@ -190,6 +190,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/r-glue-1.8.1-r45hddc5280_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/r-haven-2.5.5-r45h6d565e7_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/r-isoband-0.3.0-r45hfa9885e_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/linux-64/r-jinjar-0.3.2-r45h3697838_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/r-jomo-2.7_6-r45h54b55ab_3.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/r-jsonlite-2.0.0-r45hddc5280_2.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/r-lattice-0.23_1-r45hddc5280_1.conda
@@ -335,6 +336,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/sysroot_linux-64-2.28-h4ee821c_9.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/tzdata-2026e-h5d301ff_0.conda
       - conda: https://statrails.github.io/conda-addons/noarch/r-ratesci-1.1.1-h4616a5c_0.conda
+      - conda: https://statrails.github.io/conda-addons/noarch/r-rbmi-1.7.1-h4616a5c_0.conda
       - conda: https://statrails.github.io/conda-addons/noarch/r-survrm2-1.0_5-h4616a5c_0.conda
       win-64:
       - conda: https://conda.anaconda.org/conda-forge/noarch/_r-mutex-1.0.1-anacondar_1.tar.bz2
@@ -547,6 +549,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/win-64/r-glue-1.8.1-r45ha31549c_1.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/r-haven-2.5.5-r45h68b42e3_1.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/r-isoband-0.3.0-r45hfd789f3_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/win-64/r-jinjar-0.3.2-r45he95c60c_1.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/r-jomo-2.7_6-r45heceb674_3.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/r-jsonlite-2.0.0-r45ha31549c_2.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/r-lattice-0.23_1-r45ha31549c_1.conda
@@ -611,6 +614,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/win-64/zlib-1.3.2-h6590445_4.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/zstd-1.5.7-h534d264_7.conda
       - conda: https://statrails.github.io/conda-addons/noarch/r-ratesci-1.1.1-h4616a5c_0.conda
+      - conda: https://statrails.github.io/conda-addons/noarch/r-rbmi-1.7.1-h4616a5c_0.conda
       - conda: https://statrails.github.io/conda-addons/noarch/r-survrm2-1.0_5-h4616a5c_0.conda
 packages:
 - conda: https://conda.anaconda.org/conda-forge/linux-64/_openmp_mutex-4.5-20_gnu.conda
@@ -2976,6 +2980,24 @@ packages:
   run_exports: {}
   size: 1656637
   timestamp: 1796756755432
+- conda: https://conda.anaconda.org/conda-forge/linux-64/r-jinjar-0.3.2-r45h3697838_1.conda
+  sha256: 01b3a24ab8a27f337f1f9564141f5ed00fbe33e8ca0276b52f59f40677f2eb70
+  md5: 15000c83bc9c3d1ba05b81cfcd904556
+  depends:
+  - __glibc >=2.17,<3.0.a0
+  - libgcc >=14
+  - libstdcxx >=14
+  - r-base >=4.5,<4.6.0a0
+  - r-cli
+  - r-cpp11
+  - r-fs
+  - r-jsonlite
+  - r-rlang >=1.0.0
+  license: MIT
+  license_family: MIT
+  run_exports: {}
+  size: 276936
+  timestamp: 1760440884434
 - conda: https://conda.anaconda.org/conda-forge/linux-64/r-jomo-2.7_6-r45h54b55ab_3.conda
   sha256: 10237c10f84274c1a4a663efe4fd93213d652335bc9ed9af5b2048ff084ea4d9
   md5: 7b85b86778cb3a5aa333d02fe5deed91
@@ -7201,6 +7223,26 @@ packages:
   run_exports: {}
   size: 1665736
   timestamp: 1796756895048
+- conda: https://conda.anaconda.org/conda-forge/win-64/r-jinjar-0.3.2-r45he95c60c_1.conda
+  sha256: 4c1e3771d8950a3d3e187f9b96366131c70b87b439450a7c90c8ff16e6bccb30
+  md5: ab6d1f050ac196206be973dde1c654f7
+  depends:
+  - libgcc >=14
+  - libstdcxx >=14
+  - r-base >=4.5,<4.6.0a0
+  - r-cli
+  - r-cpp11
+  - r-fs
+  - r-jsonlite
+  - r-rlang >=1.0.0
+  - ucrt >=10.0.20348.0
+  - vc >=14.3,<15
+  - vc14_runtime >=14.44.35208
+  license: MIT
+  license_family: MIT
+  run_exports: {}
+  size: 275615
+  timestamp: 1760441139921
 - conda: https://conda.anaconda.org/conda-forge/win-64/r-jomo-2.7_6-r45heceb674_3.conda
   sha256: de582573e09e3c56ed0e009e3802cfed9dcd5059d9cb985327477316a43d7694
   md5: f68ba22a081fa293aa5be437dc7caddb
@@ -8248,6 +8290,24 @@ packages:
   size: 1297951
   timestamp: 1796851302242
   indexed_timestamp: 1796852563982
+- conda: https://statrails.github.io/conda-addons/noarch/r-rbmi-1.7.1-h4616a5c_0.conda
+  sha256: f3154d6cffd250f86884956f2ec3863ecb72e1f228a661c5be47f2b6de2e87d8
+  md5: 8520f09a746266217d46d4606b32d0f1
+  depends:
+  - r-base >=4.5
+  - r-mmrm
+  - r-pkgload
+  - r-matrix
+  - r-r6
+  - r-assertthat
+  - r-jinjar
+  - r-fs
+  - r-stringr
+  - r-lifecycle
+  license: Apache-2.0
+  size: 951308
+  timestamp: 1796920893099
+  indexed_timestamp: 1796921065920
 - conda: https://statrails.github.io/conda-addons/noarch/r-survrm2-1.0_5-h4616a5c_0.conda
   sha256: b781d8bff073fa80e5d49ce684c9f691fb3df589dacae7ff741485c304de90b8
   md5: 4bd3b36b2c0fc55cb6761d17682026e4
