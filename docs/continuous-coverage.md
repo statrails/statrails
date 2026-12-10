@@ -43,17 +43,19 @@ rows that TK2 builds).
 | `wilcoxon_signed_rank` ✅ | Paired location shift (HL pseudomedian) | `stats::wilcox.test(paired = TRUE)` | `coin::wilcoxsign_test` exact; Walsh averages |
 | `ancova_adjusted_mean_difference` ✅ | Covariate-adjusted (LS) mean difference | `stats::lm`, `emmeans::emmeans`, `emmeans::contrast` | Normal equations; `nlme::gls` |
 | `mmrm_visit_difference` ✅ | LS mean difference at each visit (MMRM) | `mmrm::mmrm`, `emmeans::emmeans` | `nlme::gls` (corSymm + varIdent), 1e-4 |
+| `oneway_anova` ✅ (TK4) | Equality of means, 3+ groups (Welch by default; classic F with `var_equal`) | `stats::oneway.test` | NIST StRD SiRstv certified F (published); Welch (1951) by formula; `onewaytests::welch.test` |
+| `kruskal_wallis` ✅ (TK4) | Equality of distributions, 3+ groups (rank test) | `stats::kruskal.test` | Hollander & Wolfe mucociliary example (textbook); `coin::kruskal_test` |
 
-All six are `draft` until the user signs off on the validation report.
+All eight are `draft` until the user signs off on the validation report.
+
+Correlation (Pearson / Spearman / Kendall) moved to the descriptive toolkit as `descriptive.correlation` (TK4).
 
 ### Deferred
 
 | Candidate | Estimand | Functions | Priority | Note |
 | --- | --- | --- | --- | --- |
-| `anova_overall` | Equality of means, > 2 groups (overall F) | `stats::aov`, `car::Anova` | P2 | Wish list for now: "one-way ANOVA" is an unanswerable eval item (c029). |
-| `pairwise_mean_comparisons` | All-pairs / many-to-one adjusted contrasts (Tukey, Dunnett) | `multcomp::glht`, `emmeans::contrast` | P2 | Many-to-one with an approximate Dunnett adjustment is already the ANCOVA's `adjust: dunnettx`. All-pairs (Tukey) is the gap. |
+| `pairwise_mean_comparisons` | All-pairs / many-to-one adjusted contrasts (Tukey, Dunnett; Dunn after Kruskal-Wallis) | `multcomp::glht`, `emmeans::contrast` | P2 | Many-to-one with an approximate Dunnett adjustment is already the ANCOVA's `adjust: dunnettx`. All-pairs (Tukey) is the gap; `oneway_anova` and `kruskal_wallis` give the overall test only. |
 | `lmm_slope_difference` | Difference in rate of change (random-slope LMM) | `lme4::lmer`, `lmerTest`, `nlme::lme` | P2 | lme4 changes `Matrix` in the lock file (TK3 noted this); coordinate before adding. |
-| `correlation` | Pearson / Spearman / Kendall with CI | `stats::cor.test` | P2 | May belong to the descriptive toolkit. Unanswerable eval item c030. |
 | `gee_mean_difference` | Population-averaged mean difference (GEE) | `geepack::geeglm` | P3 | |
 | `median_regression_difference` | Adjusted median difference | `quantreg::rq` | P3 | |
 

@@ -1,0 +1,131 @@
+id: continuous.kruskal_wallis
+version: 0.1.0
+status: draft
+title: Kruskal-Wallis test across three or more groups (rank-based)
+toolkit: continuous
+
+estimand:
+  concept: equality_of_distributions
+  stato: null  # TODO: map
+  summary: >
+    An overall rank-based test that a continuous (or ordinal) outcome has
+    the same distribution in three or more independent groups, with each
+    group's n and median.
+
+method:
+  concept: kruskal_wallis_test
+  stato: null  # TODO: map
+  name: Kruskal-Wallis rank sum test (chi-square approximation, ties corrected)
+  package: stats
+  function: kruskal.test
+
+description: >
+  Test whether a skewed or ordinal measurement tends to be higher in some
+  of three or more independent groups, without assuming normality, e.g.
+  length of stay across three hospitals. The rank-based extension of the
+  Wilcoxon rank-sum test to more groups, with each group's n and median. It
+  is one overall test; it does not say which groups differ.
+
+aliases: [Kruskal-Wallis, Kruskal Wallis test, Kruskal-Wallis H test, rank-based ANOVA, nonparametric ANOVA, non-parametric one-way ANOVA, H test, compare medians of three groups]
+
+when_to_use:
+  - Three or more independent groups with a skewed, outlier-prone or ordinal outcome
+  - A nonparametric check alongside one-way ANOVA
+
+when_not_to_use:
+  - situation: Exactly two groups
+    redirect: continuous.wilcoxon_rank_sum_hl
+  - situation: Roughly normal data where the means are of interest
+    redirect: continuous.oneway_anova
+  - situation: Which pairs of groups differ (post-hoc comparisons, Dunn's test)
+    redirect: null  # wish list
+  - situation: Repeated measurements on the same subjects (Friedman)
+    redirect: null  # wish list
+
+data_roles:
+  required: [outcome, group]
+  optional: []
+  types:
+    outcome: numeric
+    group: factor
+
+arguments: []
+
+na_policy:
+  outcome: [refuse, complete_case]
+  group: [refuse, complete_case]
+
+preconditions:
+  - check: n_levels
+    params: {role: group, min: 3}
+    on_fail: refuse
+    redirect: continuous.wilcoxon_rank_sum_hl
+    message: The Kruskal-Wallis test here needs at least 3 groups; for two, use the Wilcoxon rank-sum test.
+  - check: min_n
+    params: {role: outcome, min: 2, per: group}
+    on_fail: refuse
+    message: Each group needs at least 2 observations.
+
+assumptions:
+  - concept: independent_observations
+    checked_by: null
+
+call: |
+  stats::kruskal.test({outcome}, {group})
+
+outputs:
+  - {name: group, type: string}
+  - {name: "n", type: integer}
+  - {name: median, type: numeric}
+  - {name: statistic, type: numeric, doc: The Kruskal-Wallis H statistic (chi-square approximation; same on every row).}
+  - {name: df, type: numeric, doc: Groups - 1.}
+  - {name: p_value, type: numeric}
+  - {name: method, type: string}
+
+interpretation:
+  guide: >
+    Report each group's median and the test, e.g. "Birth weight differed
+    between the three groups (medians 3062, 2849 and 2835 g;
+    Kruskal-Wallis H = 8.52, 2 df, p = 0.014)."
+  pitfalls:
+    - It tests whether one group tends to have larger values (stochastic dominance), not equality of medians, unless the distributions have the same shape.
+    - A significant H says the groups are not all alike, not which differ; pairwise tests need a multiplicity adjustment.
+    - The chi-square approximation is rough with very small groups.
+
+follow_ups:
+  - tool: continuous.oneway_anova
+    reason: The parametric test of equal means.
+  - tool: descriptive.summary_continuous
+    reason: Medians and quartiles by group.
+
+golden_tests:
+  - name: Hollander and Wolfe mucociliary clearance
+    dataset: "data.frame(clearance = c(2.9, 3.0, 2.5, 2.6, 3.2, 3.8, 2.7, 4.0, 2.4, 2.8, 3.4, 3.7, 2.2, 2.0), subjects = factor(rep(c('normal', 'airway disease', 'asbestosis'), c(5, 4, 5)), c('normal', 'airway disease', 'asbestosis')))"
+    roles: {outcome: clearance, group: subjects}
+    expected: {statistic: 0.7714, df: 2, p_value: 0.68}
+    tolerance: 5.0e-3
+    source: textbook
+    reference_note: >
+      Hollander and Wolfe (1973), Nonparametric Statistical Methods, p. 116
+      (the ?kruskal.test example): mucociliary efficiency in normal subjects
+      (5), subjects with obstructive airway disease (4) and with asbestosis
+      (5); H = 0.7714, 2 df, p = 0.68.
+  - name: birthwt weight by race vs coin
+    dataset: MASS::birthwt
+    derive: {race: "factor(race, 1:3, c('white', 'black', 'other'))"}
+    roles: {outcome: bwt, group: race}
+    expected:
+      - {group: white, "n": 96}
+      - {group: other, "n": 67, statistic: 8.51987975902028, df: 2, p_value: 0.0141231514754257}
+    tolerance: 1.0e-10
+    source: cross_package
+    cross_check: "coin::kruskal_test(bwt ~ race) (coin 1.4.5, asymptotic): chi-squared 8.51987975902, df 2, p 0.0141231514754"
+  - name: two groups refused with a redirect
+    dataset: MASS::birthwt
+    derive: {smoke: "factor(smoke)"}
+    roles: {outcome: bwt, group: smoke}
+    expected: {status: refused, reason: precondition_failed, check: n_levels}
+    source: self
+
+environment:
+  R: 4.5.1

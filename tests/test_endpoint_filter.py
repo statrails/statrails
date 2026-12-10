@@ -65,10 +65,15 @@ def test_no_endpoint_search_matches_dev_fixture(sig, question, want):
 FIXTURE_STEMS = ("survival", "continuous")  # the eval files that existed when the fixture was recorded
 
 
+# Items added to those files after the fixture was recorded (named, so a dropped item still fails).
+ADDED_AFTER_FIXTURE = {"continuous/c032", "continuous/c033", "continuous/c034"}  # TK4 M3b: ANOVA / Kruskal-Wallis
+
+
 def test_fixture_covers_every_eval_item():
     """Every item of the fixture's eval files is in it (later files, e.g. categorical, postdate it)."""
     keys = {f"{stem}/{it['id']}" for stem in FIXTURE_STEMS for it in EVALS[stem]["items"]}
-    assert set(FIXTURE["items"]) == keys
+    assert ADDED_AFTER_FIXTURE <= keys
+    assert set(FIXTURE["items"]) == keys - ADDED_AFTER_FIXTURE
 
 
 # ------------------------------------------------------------- the rule (V2-V8)
