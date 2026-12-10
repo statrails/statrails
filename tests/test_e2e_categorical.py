@@ -23,7 +23,7 @@ from mcp import Client
 from statrails.worker.datasets import DEFAULT_CONFIG
 
 from test_e2e import TOKEN, free_port, run_mcp
-from test_export_scripts import compare, run_script
+from test_export_scripts import compare, run_prep, run_script
 
 DATASETS = ("birthwt", "quine", "wine")
 
@@ -167,6 +167,10 @@ def test_ordinal_matches_christensen(runs):
 
 @pytest.mark.parametrize("kind", list(CASES))
 def test_exported_script_reproduces_the_outputs(runs, kind, tmp_path):
+    # Two-part export: prep.py rebuilds data.parquet + contract.json, then script.R.
+    (tmp_path / "prep.py").write_text(runs[kind]["export"]["prep_script"], encoding="utf-8")
+    proc = run_prep(tmp_path / "prep.py")
+    assert proc.returncode == 0, proc.stderr[-3000:]
     script = tmp_path / "script.R"
     script.write_text(runs[kind]["export"]["script"], encoding="utf-8")
     proc = run_script(script, tmp_path / "result.json")

@@ -194,12 +194,3 @@ class RRuntime:
             return error_response("r_failed", f"R exited with code {proc.returncode} without a JSON response. stderr:\n{tail}")
         response.setdefault("timing", {})["r_seconds"] = round(time.perf_counter() - started, 3)
         return response
-
-    def prepare(self, spec: dict, timeout: float = 300.0) -> subprocess.CompletedProcess:
-        """Run runtime/R/prepare_dataset.R with the dataset spec on stdin."""
-        with tempfile.TemporaryDirectory(prefix="statrails-prepare-", ignore_cleanup_errors=True) as home:
-            launch = self.launch_spec(RUNTIME_R_DIR / "prepare_dataset.R", home=Path(home))
-            return subprocess.run(
-                launch.argv, env=launch.env, cwd=launch.cwd, input=json.dumps(spec),
-                capture_output=True, text=True, encoding="utf-8", timeout=timeout,
-            )

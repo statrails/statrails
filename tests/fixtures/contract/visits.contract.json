@@ -1,0 +1,23 @@
+{
+  "contract_version": 1,
+  "n_rows": 7,
+  "hash": "sha256v2:2f9d7a7b37552045a17daa4073b3855f9d8eb1ea79f24ee5ebf5071d8acac40b",
+  "columns": [
+    {
+      "name": "visit",
+      "type": "factor",
+      "levels": [
+        "VIS1",
+        "VIS2",
+        "VIS3",
+        "VIS4",
+        "VIS5",
+        "VIS6",
+        "VIS7",
+        "VIS8",
+        "VIS9",
+        "VIS10"
+      ]
+    }
+  ]
+}

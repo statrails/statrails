@@ -37,7 +37,7 @@ def test_lung_metadata(prepared):
     assert cols["sex"]["type"] == "factor" and cols["sex"]["levels"] == ["Male", "Female"]
     assert cols["ph.ecog"]["type"] == "numeric" and cols["ph.ecog"]["integer_valued"]
     assert cols["ph.ecog"]["n_missing"] == 1
-    assert meta["hash"].startswith("sha256:")
+    assert meta["hash"].startswith("sha256v2:")
 
 
 def test_mgus2_metadata(prepared):

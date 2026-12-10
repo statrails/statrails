@@ -15,6 +15,11 @@ dependencies = [
     "pyyaml",
     "httpx",  # public mode: the Google token exchange (mcp itself uses httpx2)
     "certifi",  # worker: CA bundle for wss:// (see worker/client.py tls_context)
+    # Dataset preparation engine (statrails.data, docs/data-contract.md)
+    "polars>=1.30",
+    "pyreadstat>=1.2",  # SAS, XPT, SPSS and Stata sources
+    "fastexcel>=0.12",  # Excel sources (polars.read_excel)
+    "pyarrow>=15",  # factor/categorical level lists stored in parquet sources
 ]
 
 [project.optional-dependencies]
@@ -27,7 +32,7 @@ statrails = "statrails.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-"statrails.worker" = ["datasets.yaml"]
+"statrails.worker" = ["datasets.yaml", "datasets.confirmations.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "evals/retrieval"]

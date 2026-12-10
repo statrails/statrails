@@ -103,7 +103,8 @@ Flow:
 4. export_run(run_id): when the user asks how a result was computed or wants to
    rerun it, pass the run_id from run_tool. It returns the run's audit card (tool and
    card version, dataset hash, package functions called, environment) and, for ok
-   runs, a standalone R script that recomputes the result from the source data.
+   runs, two scripts: prep.py rebuilds the prepared data from the source, and a
+   standalone R script recomputes the result from that data.
 
 Results:
 - status "ok": report the outputs following interpretation.guide and pitfalls;
@@ -119,6 +120,8 @@ Results:
   Reason repeated_measures means the dataset has several rows per subject (it marks a
   visit column) and the tool assumes one; use a tool from `alternatives`.
 Always report n_used / n_dropped alongside results.
+If a result has dataset_status "draft", say so when reporting it: the dataset's
+registration (roles, labels, levels) was not confirmed by a person.
 """
 
 
@@ -151,11 +154,17 @@ def _dataset_summary(worker: str, meta: dict) -> dict:
         "n_rows": meta.get("n_rows"),
         "n_columns": len(meta["columns"]),
         "hash": meta.get("hash"),
+        "status": meta.get("status"),
+        **({"status_note": meta["status_note"]} if meta.get("status_note") else {}),
         "role_columns": {c["role"]: c["name"] for c in meta["columns"] if c.get("role")},
     }
 
 
 ENDPOINT_MAX = 3  # search_tools endpoint_columns: at most this many columns
+
+# Added to run_tool warnings (and describe_dataset) for a draft dataset.
+DRAFT_WARNING = ("Dataset registration not confirmed by a person (status draft); roles, labels and levels "
+                 "may be guesses.")
 
 
 def _endpoint_problem(endpoint_columns, meta: dict) -> str | None:
@@ -179,7 +188,8 @@ def _endpoint_problem(endpoint_columns, meta: dict) -> str | None:
     return None
 
 
-COLUMN_FIELDS = ("name", "label", "type", "role", "n_levels", "levels", "levels_truncated", "n_missing", "integer_valued")
+COLUMN_FIELDS = ("name", "label", "type", "role", "n_levels", "levels", "levels_truncated", "levels_source", "n_missing",
+                 "integer_valued")
 DESCRIBE_ALL_MAX = 50  # describe_dataset lists every column up to this many
 
 
@@ -310,8 +320,9 @@ class StatRailsServer:
 
         @mcp.tool()
         async def export_run(run_id: str, include_script: bool = True) -> dict:
-            """Get the audit card of an earlier run_tool call and, for ok runs, a standalone R
-            script that recomputes its result from the source data (no StatRails needed). Use it
+            """Get the audit card of an earlier run_tool call and, for ok runs, prep.py (rebuilds
+            the prepared data from the source) and a standalone R script that recomputes the result
+            from that data (no StatRails needed). Use it
             when the user asks how a result was computed or wants to rerun it. `run_id` is the
             run_id returned by run_tool."""
             return self.export_run(run_id, include_script, owner=self._caller())
@@ -353,11 +364,16 @@ class StatRailsServer:
             out["paths"] = run["paths"]  # server-absolute paths only make sense locally
         if include_script:
             out["script"] = run["script"]
+            out["prep_script"] = run.get("prep_script")
             if run["script"] is None:
                 out["script_note"] = "Only runs with status ok have an exported script."
             else:
-                out["script_usage"] = ("Save as script.R and run it from the StatRails repo root with "
-                                       "`pixi run Rscript script.R`; it needs only the pinned R packages.")
+                out["script_usage"] = (
+                    "Two parts. Save prep_script as prep.py and script as script.R in one directory. "
+                    "`python prep.py [SOURCE]` rebuilds data.parquet and contract.json from the source "
+                    "(needs polars); without Python, copy them from the worker with "
+                    "`statrails data export <dataset> <dir>`. Then `pixi run Rscript script.R` from that "
+                    "directory recomputes the result; it needs only the pinned R packages.")
         self._log({**event, "status": "ok", "has_script": run["script"] is not None}, owner)
         return out
 
@@ -391,6 +407,10 @@ class StatRailsServer:
         cols = meta["columns"]
         by_name = {c["name"]: c for c in cols}
         out = {"status": "ok", "dataset_id": dataset_id, "n_columns": len(cols)}
+        if meta.get("status"):
+            out["dataset_status"] = meta["status"]
+            if meta["status"] == "draft":
+                out["dataset_status_note"] = DRAFT_WARNING
         if columns:
             out["columns"] = [_column_summary(by_name[n]) for n in columns if n in by_name]
             out["unknown"] = [n for n in columns if n not in by_name]
@@ -577,7 +597,8 @@ class StatRailsServer:
             response=r, timings=event["timings"], owner=owner, retention=self._retention(owner),
         )
         script = r.get("script") if r.get("status") == "ok" else None
-        event["run_files"] = self.runs.write(audit, script)
+        prep_script = r.get("prep_script") if script is not None else None
+        event["run_files"] = self.runs.write(audit, script, prep_script)
         event.update({k: r.get(k) for k in ("versions", "outputs", "warnings", "n_used", "n_dropped", "checks")})
 
         response = {k: r.get(k) for k in ("status", "reason", "message") if r.get(k) is not None}
@@ -586,11 +607,13 @@ class StatRailsServer:
             "card_version": card["version"],
             "dataset_id": dataset_id,
             "dataset_hash": meta.get("hash"),
+            "dataset_status": meta.get("status"),
             "roles": job["roles"],
             "args": job["args"],
             "na_action": job["na_action"],
             "outputs": r.get("outputs") or [],
-            "warnings": r.get("warnings") or [],
+            "warnings": (r.get("warnings") or [])
+            + ([f"Dataset '{dataset_id}': {DRAFT_WARNING}"] if meta.get("status") == "draft" else []),
             "checks": r.get("checks") or [],
             "n_used": r.get("n_used"),
             "n_dropped": r.get("n_dropped"),

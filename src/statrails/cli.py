@@ -6,6 +6,8 @@
   statrails admin invite EMAIL [--retention minimal] | disable EMAIL | list
   statrails admin worker-token issue EMAIL --label NAME | revoke PREFIX | list
   statrails admin purge EMAIL      (server must be stopped)
+  statrails data init FILE [--id ID] | check [ID...] | confirm ID [--by NAME] | list | export ID DIR
+                                   (all take --datasets FILE)
 
 The server binds 127.0.0.1 in both modes; in public mode (STATRAILS_AUTH=google)
 Caddy terminates TLS in front of it.
@@ -131,7 +133,7 @@ def _worker_connect(args: argparse.Namespace) -> int:
     from statrails.paths import worker_cards_dir
     from statrails.server.app import DEFAULT_TOKEN
     from statrails.worker.client import Worker
-    from statrails.worker.datasets import prepare_all
+    from statrails.worker.datasets import datasets_path, prepare_all
 
     from statrails.worker.runtimes import default_runtimes
 
@@ -146,10 +148,12 @@ def _worker_connect(args: argparse.Namespace) -> int:
     except RuntimeError as e:
         print(f"Cannot start the R runtime: {e}", file=sys.stderr)
         return 2
-    print(f"Preparing datasets from {args.datasets or 'the default datasets.yaml'} ...", flush=True)
-    datasets = prepare_all(args.datasets, refresh=args.refresh)
+    path = datasets_path(args.datasets)
+    print(f"Preparing datasets from {path} ...", flush=True)
+    datasets = prepare_all(path, refresh=args.refresh)
     for ds in datasets.values():
-        print(f"  {ds.id}: {ds.metadata['n_rows']} rows, {ds.metadata['hash'][:19]}...", flush=True)
+        print(f"  {ds.id}: {ds.metadata['n_rows']} rows, {ds.metadata['status']}, {ds.metadata['hash'][:21]}...",
+              flush=True)
     print(f"Cards: {cards}", flush=True)
     worker = Worker(args.server, token, args.name, datasets, cards, job_timeout=args.job_timeout, runtimes=runtimes)
     try:
@@ -177,7 +181,8 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--token", default=None, help="Defaults to $STATRAILS_TOKEN.")
     c.add_argument("--name", default="laptop")
     c.add_argument("--cards", default=None, help="Card directory; defaults to $STATRAILS_CARDS, then toolkits/.")
-    c.add_argument("--datasets", default=None, help="datasets.yaml; defaults to the one shipped with the worker.")
+    c.add_argument("--datasets", default=None, help="datasets.yaml; defaults to $STATRAILS_DATASETS, then "
+                   "~/.statrails/datasets.yaml if it exists, then the demo file shipped with the worker.")
     c.add_argument("--refresh", action="store_true", help="Re-prepare datasets even if cached.")
     c.add_argument("--job-timeout", type=float, default=100.0)
     c.set_defaults(func=_worker_connect)
@@ -206,6 +211,9 @@ def build_parser() -> argparse.ArgumentParser:
     pur = asub.add_parser("purge", help="Delete a user's event-log lines and runs (server must be stopped).")
     pur.add_argument("email")
     pur.set_defaults(admin_func=_admin_purge)
+
+    from statrails.data.cli import add_parser as add_data_parser
+    add_data_parser(sub)
     return p
 
 

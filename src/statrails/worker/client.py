@@ -128,7 +128,11 @@ class Worker:
             "run_id": job.get("run_id"),
             "lockfile_sha256": (runtime.describe() or {}).get("lockfile_sha256"),
         }
-        return await runtime.run(request, self.job_timeout)
+        response = await runtime.run(request, self.job_timeout)
+        # Export part 1: the standalone prep.py that rebuilds the prepared data.
+        if response.get("status") == "ok" and response.get("script"):
+            response["prep_script"] = ds.prep_script
+        return response
 
     # ----------------------------------------------------------- connection
 

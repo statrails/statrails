@@ -1,0 +1,35 @@
+{
+  "contract_version": 1,
+  "n_rows": 3,
+  "hash": "sha256v2:4369a6b142d58a5e13fd50162e50b40627877f3c3ce0cca13c5ff796df3a693b",
+  "columns": [
+    {
+      "name": "id",
+      "type": "character"
+    },
+    {
+      "name": "grp",
+      "type": "factor",
+      "levels": [
+        "B",
+        "A"
+      ]
+    },
+    {
+      "name": "i",
+      "type": "integer"
+    },
+    {
+      "name": "f",
+      "type": "numeric"
+    },
+    {
+      "name": "b",
+      "type": "logical"
+    },
+    {
+      "name": "d",
+      "type": "date"
+    }
+  ]
+}
