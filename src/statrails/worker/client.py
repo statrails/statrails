@@ -2,12 +2,14 @@
 
 Protocol 2 (JSON text frames):
   worker -> server  {"type": "hello", "protocol": 2, "token", "worker", "datasets": [metadata],
-                     "cards": {tool_id: version}, "runtimes": {name: describe()}}
+                     "cards": {tool_id: version}, "runtimes": {name: describe()}, "features": ["profile"]}
   server -> worker  {"type": "welcome"} | {"type": "error", "message"} (then close)
   server -> worker  {"type": "job", "job_id", "tool_id", "card_version", "dataset_id", "roles", "args", "na_action"}
+  server -> worker  {"type": "profile", "job_id", "dataset_id", "columns"?}   (only if "profile" in features)
   worker -> server  {"type": "result", "job_id", "response": {...}, "timing": {...}}
 
-Only metadata and tool outputs (summary tables) leave the worker; row-level
+Only metadata, tool outputs (summary tables) and dataset profiles (aggregates,
+see statrails.data.profile) leave the worker; row-level
 data stays in the local parquet cache.
 """
 
@@ -23,6 +25,7 @@ from pathlib import Path
 
 import websockets
 
+from statrails.data.profile import profile
 from statrails.paths import load_cards
 from statrails.worker.datasets import PreparedDataset
 from statrails.worker.runtimes import Runtime, default_runtimes
@@ -46,6 +49,7 @@ def tls_context(server_url: str) -> ssl.SSLContext | None:
     return ssl.create_default_context(cafile=cafile)
 
 PROTOCOL_VERSION = 2
+FEATURES = ["profile"]  # optional messages this worker answers; the protocol number is unchanged
 
 
 class Worker:
@@ -79,12 +83,13 @@ class Worker:
             "datasets": [d.metadata for d in self.datasets.values()],
             "cards": {tool_id: card["version"] for tool_id, card in self.cards.items()},
             "runtimes": {name: rt.describe() for name, rt in self.runtimes.items()},
+            "features": list(FEATURES),
         }
 
     async def run_job(self, job: dict) -> dict:
-        """Run one job and return the result message."""
+        """Run one job or profile request and return the result message."""
         started = time.perf_counter()
-        response = await self._execute(job)
+        response = await (self._profile(job) if job.get("type") == "profile" else self._execute(job))
         return {
             "type": "result",
             "job_id": job.get("job_id"),
@@ -92,6 +97,18 @@ class Worker:
             "response": response,
             "timing": {"worker_seconds": round(time.perf_counter() - started, 3)},
         }
+
+    async def _profile(self, job: dict) -> dict:
+        """Aggregates of a served dataset (polars in a thread; no R)."""
+        ds = self.datasets.get(job.get("dataset_id"))
+        if ds is None:
+            return _error("unknown_dataset", f"The worker does not serve dataset '{job.get('dataset_id')}'.")
+        try:
+            return await asyncio.to_thread(profile, ds, job.get("columns"))
+        except Exception as e:  # the message may quote data, so only the type is sent
+            log.exception("profile of %s failed", ds.id)
+            return _error("profile_failed", f"Profiling '{ds.id}' failed on the worker ({type(e).__name__}); "
+                                            "see the worker's log.")
 
     async def _execute(self, job: dict) -> dict:
         tool_id = job.get("tool_id")
@@ -154,7 +171,7 @@ class Worker:
 
             async for raw in ws:
                 msg = json.loads(raw)
-                if msg.get("type") == "job":
+                if msg.get("type") in ("job", "profile"):
                     task = asyncio.create_task(handle(msg))
                     tasks.add(task)
                     task.add_done_callback(tasks.discard)

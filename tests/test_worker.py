@@ -136,3 +136,33 @@ def test_wss_uses_certifi_not_os_store(monkeypatch, tmp_path):
     monkeypatch.setenv("SSL_CERT_FILE", str(own))
     tls_context("wss://api.statrails.com/worker")
     assert seen == [{"cafile": certifi.where()}, {"cafile": str(own)}]
+
+
+# profile_dataset ---------------------------------------------------------------
+
+
+def test_hello_names_the_profile_feature(prepared):
+    hello = Worker("ws://unused", "t", "test", prepared, TOOLKITS_DIR).hello()
+    assert hello["features"] == ["profile"] and hello["protocol"] == 2
+
+
+def test_profile_message(prepared):
+    """Answered without R; an unknown dataset is an error."""
+    worker = Worker("ws://unused", "t", "test", prepared, TOOLKITS_DIR, runtimes={})
+    ok = asyncio.run(worker.run_job({"type": "profile", "job_id": "p1", "dataset_id": "lung", "columns": ["sex"]}))
+    assert ok["type"] == "result" and ok["job_id"] == "p1"
+    assert [c["name"] for c in ok["response"]["columns"]] == ["sex"]
+    assert ok["response"]["status"] == "ok" and ok["response"]["n_rows"] == 228
+    missing = asyncio.run(worker.run_job({"type": "profile", "job_id": "p2", "dataset_id": "nope"}))["response"]
+    assert missing["status"] == "error" and missing["reason"] == "unknown_dataset"
+
+
+def test_profile_failure_sends_no_exception_text(prepared, monkeypatch):
+    def boom(*a):
+        raise ValueError("SECRET-001 is not a number")
+
+    monkeypatch.setattr("statrails.worker.client.profile", boom)
+    worker = Worker("ws://unused", "t", "test", prepared, TOOLKITS_DIR)
+    resp = asyncio.run(worker.run_job({"type": "profile", "job_id": "p", "dataset_id": "lung"}))["response"]
+    assert resp["reason"] == "profile_failed" and "ValueError" in resp["message"]
+    assert "SECRET" not in json.dumps(resp)
