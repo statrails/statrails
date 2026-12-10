@@ -87,3 +87,22 @@ def test_survival_recall_at_1_on_own_cards():
     assert own == "0.64"
     saved = json.loads(SAVED.read_text(encoding="utf-8"))[METHOD]["recall@1"]
     assert f"{saved:.2f}" == "0.64"
+
+
+# Categorical floor (TK3 plan Q7): measured at M6 (2026-12-09) on the
+# categorical cards alone with endpoints, recall@1 0.71 (results/
+# 20261209-categorical-bm25.json), minus a 0.05 margin. Own-cards, because
+# the all-cards number moves when other toolkits add cards (reported only).
+CATEGORICAL_MEASURED = 0.71
+CATEGORICAL_FLOOR = round(CATEGORICAL_MEASURED - 0.05, 2)
+
+
+def test_categorical_recall_at_1_floor():
+    out = run_eval("categorical")
+    m = re.search(r"categorical cards only \(\d+ cards\): " + re.escape(METHOD)
+                  + r", with endpoints recall@1 (\S+)", out)
+    assert m, out
+    assert float(m.group(1)) >= CATEGORICAL_FLOOR
+    saved = json.loads((EVAL_DIR / "results" / "20261209-categorical-bm25.json").read_text(encoding="utf-8"))
+    own = saved[f"categorical cards only: {METHOD}, with endpoints"]["recall@1"]
+    assert f"{own:.2f}" == f"{CATEGORICAL_MEASURED:.2f}"
