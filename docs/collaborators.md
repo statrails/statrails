@@ -34,22 +34,31 @@ claude mcp add --transport http statrails https://api.statrails.com/mcp
 ```
 
 Then, in Claude Code, run `/mcp`, choose **statrails** and **Authenticate**. A browser window
-opens for Google sign-in. Sign in with the invited account. (While StatRails is in development,
+opens for Google sign-in. Sign in with the invited account. (While StatRails is in beta,
 Google shows the app as unverified/testing; that is expected.)
 
 ## 3. Connect a worker with your data
 
 Install StatRails and its R environment on the machine that holds your data, following the
-*Requirements* and *Install* sections of [quickstart.md](quickstart.md). Describe your datasets
-in a `datasets.yaml` (see the shipped `src/statrails/worker/datasets.yaml` for the format), then:
+*Requirements* and *Install* sections of [quickstart.md](quickstart.md). Then connect a worker:
 
 ```sh
 statrails worker connect --server wss://api.statrails.com/worker \
-  --token <your worker token> --name laptop --datasets path/to/datasets.yaml
+  --token <your worker token> --name laptop
 ```
 
 The worker dials out to the server; you don't need to open any port. Ask Claude to "check
 StatRails status": it should list your worker and datasets.
+
+Until you register data of your own, the worker serves demo datasets from R packages (`lung` and
+`mgus2` from `survival`, `birthwt` from `MASS`, and others). Try a few questions on them first (see *Test it* in the
+[README](../README.md#4-test-it)).
+
+To add your own data, register it with `statrails data init <file>`, then review it with
+`statrails data check` and record that you checked it with `statrails data confirm <id>`
+(see [data-registration.md](data-registration.md)). This writes `~/.statrails/datasets.yaml`,
+which the worker then serves in place of the demo datasets; restart the worker to pick it up.
+`--datasets <file>` serves a different datasets file.
 
 Limits per account: 3 connected workers, 50 datasets, 2 tool runs at a time, and 30 tool runs
 per minute. Dataset ids must be unique across your own workers (other collaborators can use the
@@ -57,7 +66,7 @@ same ids without conflict).
 
 ## Data notice
 
-StatRails is at a **development stage**. To find and fix problems, the hosted server keeps, by
+StatRails is in **beta**. To find and fix problems, the hosted server keeps, by
 default (**"full" retention**):
 
 - **The event log**: one line per call you make (`check_status`, `describe_dataset`,
