@@ -99,6 +99,7 @@ The server's MCP instructions tell the agent the flow:
 | --- | --- |
 | `check_status` | The dataset catalog: description, rows, number of columns, hash, and the time/event/event_type columns. No column lists. |
 | `describe_dataset(dataset_id, query=, columns=, k=20)` | Columns with their labels, types, levels and missing counts. With no filter it lists all columns (up to 50); `query` searches names and labels; `columns` looks up exact names. |
+| `profile_dataset(dataset_id, columns=)` | What to review in a dataset (odd codings, repeated subjects, placeholders like -99, text dates), with suggested edits of the datasets file. Read-only. See [Registering your data](data-registration.md#profiling-in-chat). |
 | `search_tools(query, dataset_id)` | Candidate tools for the question, each with `eligible_columns` (the columns each data role can bind), plus the tools the dataset can't support. |
 | `run_tool(tool_id, dataset_id, roles, args)` | Runs the tool. The response includes a `run_id`. |
 | `export_run(run_id)` | The run's audit card and, for ok runs, `prep.py` (rebuilds the data) and a standalone R script. |

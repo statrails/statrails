@@ -21,6 +21,7 @@ import pytest
 from statrails.cli import main
 from statrails.worker.datasets import prepare_all
 
+from test_e2e import find_leaks
 from test_export_scripts import compare, run_prep, run_script
 from test_server_inprocess import call, stack
 
@@ -134,3 +135,35 @@ def test_registered_views_run_and_export(registered, tmp_path):
     assert proc.returncode == 0, proc.stderr[-2000:]
     got = json.loads((r_only / "result.json").read_text(encoding="utf-8"))
     assert compare(got, out["km_export"]["audit"]["result"]["outputs"]) == []
+
+
+def test_profile_through_server_and_worker_leaks_no_rows(prepared, tmp_path, monkeypatch):
+    """profile_dataset plan #8: a draft XPT and the shipped lung, with the leak
+    detector run on every traced message."""
+    make_sources(tmp_path)
+    cfg = tmp_path / "datasets.yaml"
+    monkeypatch.setenv("STATRAILS_HOME", str(tmp_path / "home"))
+    assert main(["data", "init", str(tmp_path / "adtte.xpt"), "--datasets", str(cfg)]) == 0
+    served = {**prepare_all(cfg, tmp_path / "home" / "cache"), "lung": prepared["lung"]}
+
+    async def go():
+        async with stack(tmp_path, served) as (client, srv):
+            out = {}
+            for ds_id in served:
+                srv.registry.trace_path = tmp_path / f"{ds_id}.jsonl"
+                out[ds_id] = await call(client, "profile_dataset", dataset_id=ds_id)
+            return out
+
+    out = asyncio.run(go())
+    for ds_id, p in served.items():
+        assert out[ds_id]["status"] == "ok", out[ds_id]
+        trace = [json.loads(line) for line in (tmp_path / f"{ds_id}.jsonl").read_text(encoding="utf-8").splitlines()]
+        assert {t["message"]["type"] for t in trace} == {"profile", "result"}
+        df = pl.read_parquet(p.data_path)
+        columns = {c: [float(v) if isinstance(v, int) else v for v in df[c].to_list()] for c in df.columns}
+        assert [x for t in trace for x in find_leaks(t["message"], columns, df.height)] == []
+    draft = out["adtte"]
+    assert draft["dataset_status"] == "draft" and draft["review"]
+    kinds = {f["kind"] for f in draft["findings"]}
+    assert {"role_suggestion", "event_coding", "duplicate_subject", "inferred_levels"} <= kinds
+    assert "S00" not in json.dumps(draft)  # no subject id

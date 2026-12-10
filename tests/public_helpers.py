@@ -155,8 +155,10 @@ class ScriptedWorker:
     """A worker that says hello and answers every job with an ok result naming itself.
     `hold` (an asyncio.Event) makes it wait before answering."""
 
-    def __init__(self, base: str, token: str, name: str, dataset_ids: list[str], hold: asyncio.Event | None = None):
+    def __init__(self, base: str, token: str, name: str, dataset_ids: list[str], hold: asyncio.Event | None = None,
+                 features: list[str] | None = None):
         self.url = base.replace("http://", "ws://") + "/worker"
+        self.features = features  # None: a worker from before hello "features"
         self.token, self.name, self.dataset_ids, self.hold = token, name, dataset_ids, hold
         self.jobs: list[dict] = []
         self.reply: dict | None = None
@@ -165,8 +167,9 @@ class ScriptedWorker:
         self.task: asyncio.Task | None = None
 
     def hello(self) -> dict:
+        extra = {} if self.features is None else {"features": self.features}
         return {"type": "hello", "protocol": 2, "token": self.token, "worker": self.name,
-                "datasets": [synthetic_meta(d) for d in self.dataset_ids], "cards": {}, "runtimes": {}}
+                "datasets": [synthetic_meta(d) for d in self.dataset_ids], "cards": {}, "runtimes": {}, **extra}
 
     async def _run(self) -> None:
         async with websockets.connect(self.url, max_size=None) as ws:
@@ -185,9 +188,12 @@ class ScriptedWorker:
                     self.jobs.append(job)
                     if self.hold is not None:
                         await self.hold.wait()
-                    await ws.send(json.dumps({"type": "result", "job_id": job["job_id"], "response": {
-                        "status": "ok", "outputs": [{"name": "worker", "value": self.name}], "n_used": 100,
-                        "n_dropped": 0}}))
+                    response = {"status": "ok", "outputs": [{"name": "worker", "value": self.name}], "n_used": 100,
+                                "n_dropped": 0}
+                    if job.get("type") == "profile":
+                        response = {"status": "ok", "dataset_id": job["dataset_id"], "columns": [{"name": self.name}],
+                                    "findings": [{"kind": "constant"}], "derived": []}
+                    await ws.send(json.dumps({"type": "result", "job_id": job["job_id"], "response": response}))
             except websockets.ConnectionClosed:
                 pass
             self.close_code = ws.close_code

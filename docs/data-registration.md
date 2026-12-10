@@ -66,6 +66,40 @@ the worker (`lung`, `mgus2`, `sleep`, ...). `data init` with neither creates
 `~/.statrails/datasets.yaml`; from then on the worker serves that file
 instead of the demo datasets.
 
+### Profiling in chat
+
+Once the worker is serving a dataset, ask Claude to help finish it. The tool
+`profile_dataset(dataset_id)` runs on your machine and returns:
+
+- a summary of each column (missing and distinct counts; category counts;
+  5-number summaries);
+- **findings**, most with a suggested edit:
+
+| Finding | Meaning |
+| --- | --- |
+| `role_suggestion` | No roles are set; guesses from the column names. |
+| `event_coding` | A censoring flag (inverted) or a 1/2 status. |
+| `duplicate_subject` | Subjects repeat; names the column that tells the rows apart. |
+| `sentinel` | -99, -999, 999, 9999, `.`, `NA` or blank text, often meaning missing. |
+| `date_text` | Dates stored as text. |
+| `coded_numeric` | A few whole values that may be category codes. |
+| `inferred_levels` | A factor whose level order was guessed. |
+| `constant`, `all_missing` | A column with one value, or none. |
+| `time_negative` | A time-like column with negative values. |
+
+- the "needs a person" list of `data check`, and a check of each derived column.
+
+Findings are heuristics from names and values: check each against the data's
+documentation. The tool changes nothing. In a suggestion, lines starting with
+`- ` are steps (they go under the entry's `steps:`); other lines are keys of the
+entry. After editing, run `statrails data check` and `data confirm`, then
+restart the worker (it serves the data it prepared when it started).
+
+It profiles served datasets only (profile before setting `serve: false`) and
+takes no file paths. With more than 50 columns it summarises 50 (role columns
+first); pass `columns` to see others. A worker from before this feature
+answers `worker_outdated`: update it.
+
 ## The datasets file
 
 ```yaml
@@ -160,6 +194,16 @@ Notes:
   the full level lists, and, for R sources, the R expression or `prep.R`
   script. Do not put sensitive values in steps. For sensitive data, use
   local mode only.
+- **Each `profile_dataset` answer** carries aggregates: missing and distinct
+  counts; factor counts and derived-column cross-tab cells, with counts below
+  5 shown as `<5`; for numbers a 5-number summary (none for fewer than 10
+  values); the text of derive steps; and in suggestions the category names,
+  codes or placeholder values concerned. No values of identifiers or free
+  text. Cross-tabs and code lists are sent only for values that recur.
+  **Hiding small counts does not make a dataset anonymous**: a single hidden
+  count can be worked out from the other counts and the row total. The server
+  does not store the answer; its event log records only the dataset id, the
+  status and the number of findings.
 
 ## Exported runs: `prep.py` + `script.R`
 
