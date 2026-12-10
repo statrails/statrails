@@ -81,8 +81,11 @@ The worker describes its R runtime, prepares the datasets declared in
 metadata and its runtime (worker protocol 2; the v0.2 server refuses v0.1
 workers). It reconnects on its own if the server restarts.
 
-Options: `--datasets <file>` for another dataset list, `--cards <dir>` (or
-`STATRAILS_CARDS`) for another card directory, `--refresh` to re-prepare.
+Options: `--datasets <file>` for another dataset list (default:
+`$STATRAILS_DATASETS`, then `~/.statrails/datasets.yaml` if it exists, then
+the shipped demo file), `--cards <dir>` (or `STATRAILS_CARDS`) for another
+card directory, `--refresh` to re-prepare. To serve your own data, see
+[data-registration.md](data-registration.md) (`statrails data init`).
 
 ## 3. Connect Claude Code
 
@@ -98,7 +101,7 @@ The server's MCP instructions tell the agent the flow:
 | `describe_dataset(dataset_id, query=, columns=, k=20)` | Columns with their labels, types, levels and missing counts. With no filter it lists all columns (up to 50); `query` searches names and labels; `columns` looks up exact names. |
 | `search_tools(query, dataset_id)` | Candidate tools for the question, each with `eligible_columns` (the columns each data role can bind), plus the tools the dataset can't support. |
 | `run_tool(tool_id, dataset_id, roles, args)` | Runs the tool. The response includes a `run_id`. |
-| `export_run(run_id)` | The run's audit card and, for ok runs, a standalone R script. |
+| `export_run(run_id)` | The run's audit card and, for ok runs, `prep.py` (rebuilds the data) and a standalone R script. |
 
 ## Audit cards and exported scripts
 
@@ -110,7 +113,7 @@ digits). `export_run(run_id)` returns its audit card,
 | --- | --- |
 | `run_id`, `created_at`, `statrails` | Run id, time, StatRails version and git commit |
 | `tool` | Card id, card version and the card file's sha256 |
-| `dataset` | Dataset id, hash (sha256 over a canonical text form of the prepared data) and source |
+| `dataset` | Dataset id, hash (`sha256v2:`, over the canonical form in [data-contract.md](data-contract.md)), source, registration `status` (draft or confirmed) and `recipe_hash` |
 | `request` | The roles, args and `na_action` sent |
 | `result` | Status, reason, `n_used`, `n_dropped`, precondition checks, warnings, outputs and `outputs_sha256` |
 | `implementation` | The package functions the tool declares (`calls`), whether they were `verified`, and their citations |
@@ -128,16 +131,20 @@ digits). `export_run(run_id)` returns its audit card,
   outputs. It does **not** mean the statistics were checked again; the golden
   tests do that.
 
-For ok runs, `export_run` also returns `script.R`, which recomputes the result
-from the source data with no StatRails code. Save it and run it from the
-repository (so pixi finds `pixi.toml`):
+For ok runs, `export_run` also returns two scripts with no StatRails code:
+`prep.py` rebuilds `data.parquet` and `contract.json` from the source, and
+`script.R` recomputes the result from them. Save both in one folder, then run
+them from the repository (so pixi finds `pixi.toml`):
 
 ```sh
+python prep.py [SOURCE]          # SOURCE: the data file, if not beside prep.py
 pixi run Rscript script.R
 ```
 
-The script stops if R or a package version differs from the run, or if the
-rebuilt data's hash differs from the run's. It writes out the factor levels
+R-only users can skip `prep.py`: `statrails data export <dataset> <folder>`
+copies the worker's prepared data. `prep.py` refuses a source file that
+differs from the run's; the R script stops if R or a package version differs
+from the run, or if the data's hash differs from the run's. It writes out the factor levels
 the run used, so the result doesn't depend on the locale. `run_tool` never
 returns the script itself.
 
@@ -172,5 +179,5 @@ pixi run Rscript runtime/R/tests/run_golden.R      # golden tests only; --cards 
 ## Not in v0.2
 
 Real authentication, `register_data` (datasets come from the worker's
-`datasets.yaml`), more than one worker per dataset, runtimes other than R, and
+datasets file; see [data-registration.md](data-registration.md)), more than one worker per dataset, runtimes other than R, and
 anything beyond localhost.

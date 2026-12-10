@@ -1,7 +1,7 @@
 """Repeated-measures datasets on the server (platform A2; plan D4, D12).
 
 A long `sleep` dataset (subject_id ID, visit group) is prepared through the
-real prepare_dataset.R. The server gets its metadata through a stub worker
+real data engine. The server gets its metadata through a stub worker
 whose `send` fails the test if a job is ever dispatched. Plan verification
 lines V9, V13, V18, V21.
 """
