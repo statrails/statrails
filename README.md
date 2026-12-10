@@ -75,9 +75,11 @@ the R `survival` package, `lung` and `mgus2`. Start with those, before your own 
    both datasets.
 2. Ask: *"What's the median survival by sex in the lung dataset?"*
 3. Ask: *"What's the hazard ratio for women vs. men, adjusted for age?"*
-4. Ask: *"Give me the R script for that."* (`export_run`), save it, and run
-   `pixi run Rscript script.R` from the repository. It should reproduce the
-   numbers with no StatRails code.
+4. Ask: *"Give me the scripts for that."* (`export_run`). Save `prep.py`
+   and `script.R` in one folder, then run `python prep.py` (rebuilds the
+   data) and `pixi run Rscript script.R` from the repository. It should
+   reproduce the numbers with no StatRails code; see
+   [docs/quickstart.md](docs/quickstart.md#audit-cards-and-exported-scripts).
 
 Then register your own data (`statrails data init` → `check` → `confirm`; see
 [docs/data-registration.md](docs/data-registration.md)) and reconnect the worker.
