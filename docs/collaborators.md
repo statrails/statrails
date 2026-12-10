@@ -50,8 +50,8 @@ statrails worker connect --server wss://api.statrails.com/worker \
 The worker dials out to the server; you don't need to open any port. Ask Claude to "check
 StatRails status": it should list your worker and datasets.
 
-Until you register data of your own, the worker serves two demo datasets, `lung` and `mgus2`
-from the R `survival` package. Try a few questions on them first (see *Test it* in the
+Until you register data of your own, the worker serves demo datasets from R packages (`lung` and
+`mgus2` from `survival`, `birthwt` from `MASS`, and others). Try a few questions on them first (see *Test it* in the
 [README](../README.md#4-test-it)).
 
 To add your own data, register it with `statrails data init <file>`, then review it with

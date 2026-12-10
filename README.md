@@ -68,14 +68,16 @@ Full details are in [docs/collaborators.md](docs/collaborators.md).
 
 ### 4. Test it
 
-With no datasets file of your own, the worker serves two demo datasets from
-the R `survival` package, `lung` and `mgus2`. Start with those, before your own data:
+With no datasets file of your own, the worker serves demo datasets from R
+packages (`lung` and `mgus2` from `survival`, `birthwt` from `MASS`, and
+others). Start with those, before your own data:
 
 1. Ask Claude: *"Check StatRails status."* It should list your worker and
-   both datasets.
+   the demo datasets.
 2. Ask: *"What's the median survival by sex in the lung dataset?"*
 3. Ask: *"What's the hazard ratio for women vs. men, adjusted for age?"*
-4. Ask: *"Give me the scripts for that."* (`export_run`). Save `prep.py`
+   Then try *"Make a Table 1 for birthwt by smoking status."*
+4. Ask: *"Give me the scripts for the hazard ratio run."* (`export_run`). Save `prep.py`
    and `script.R` in one folder, then run `python prep.py` (rebuilds the
    data) and `pixi run Rscript script.R` from the repository. It should
    reproduce the numbers with no StatRails code; see
@@ -118,8 +120,9 @@ AI harness ──MCP──▶ StatRails server ◀──outbound WebSocket──
 
 1. The worker prepares the datasets in its datasets file, then dials out to
    the server and announces their metadata (never rows).
-2. The AI calls `check_status` and `describe_dataset` to see what's there,
-   `search_tools` to find candidate tools and the columns each can use, then
+2. The AI calls `check_status` and `describe_dataset` to see what's there
+   (and `profile_dataset` to flag what a person should review, such as odd
+   codings or placeholder values), `search_tools` to find candidate tools and the columns each can use, then
    `run_tool`.
 3. The server checks the tool's data contract, then routes the job to the
    worker that holds the dataset.
@@ -155,9 +158,9 @@ runs only their own workers, datasets and runs.
 | Toolkit | Status | Coverage |
 | --- | --- | --- |
 | Survival | Built (11 tools) | [docs/survival-coverage.md](docs/survival-coverage.md) |
-| Continuous / longitudinal | Built (6 tools) | [docs/continuous-coverage.md](docs/continuous-coverage.md) |
+| Continuous / longitudinal | Built (8 tools) | [docs/continuous-coverage.md](docs/continuous-coverage.md) |
 | Categorical | Built (17 tools) | [docs/categorical-coverage.md](docs/categorical-coverage.md) |
-| Descriptive | In progress | |
+| Descriptive | Built (6 tools) | [docs/descriptive-coverage.md](docs/descriptive-coverage.md) |
 | Missing data | Planned | |
 
 First users: academic biostatisticians and small biotech or CRO statistics
