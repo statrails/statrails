@@ -50,6 +50,10 @@ Flow:
    when_to_use / when_not_to_use, the estimand and the required data roles; each
    result's eligible_columns lists the columns each role can bind. Tools that can't
    run on the dataset are listed under filtered_out with a reason.
+   When you can tell which column(s) the question measures (its endpoint: the outcome,
+   or the time and event columns of a survival question), pass them as
+   endpoint_columns, e.g. search_tools(query, dataset_id, endpoint_columns=["AGE"]).
+   Tools that can't take them as their outcome are filtered out. Omit it when unsure.
    To find a column the user names in their own words, call
    describe_dataset(dataset_id, query="...") (searches column names and labels), or
    describe_dataset(dataset_id, columns=[...]) for exact names. It gives each
@@ -114,6 +118,30 @@ def _dataset_summary(worker: str, meta: dict) -> dict:
     }
 
 
+ENDPOINT_MAX = 3  # search_tools endpoint_columns: at most this many columns
+
+
+def _endpoint_problem(endpoint_columns, meta: dict) -> str | None:
+    """Why search_tools' endpoint_columns is invalid for this dataset, or None (also when absent)."""
+    if endpoint_columns is None:
+        return None
+    if not isinstance(endpoint_columns, list) or not all(isinstance(c, str) for c in endpoint_columns):
+        return ("endpoint_columns must be a list of column names, e.g. [\"AGE\"] or [\"time\", \"status\"]; "
+                f"got {endpoint_columns!r}.")
+    if len(endpoint_columns) > ENDPOINT_MAX:
+        return (f"endpoint_columns names {len(endpoint_columns)} columns; give at most {ENDPOINT_MAX} "
+                "(the column(s) the question measures).")
+    dupes = sorted({c for c in endpoint_columns if endpoint_columns.count(c) > 1})
+    if dupes:
+        return f"endpoint_columns names {', '.join(dupes)} more than once; give each column once."
+    names = {c["name"] for c in meta["columns"]}
+    unknown = [c for c in endpoint_columns if c not in names]
+    if unknown:
+        return (f"endpoint_columns names column(s) not in dataset '{meta['id']}': {', '.join(unknown)}. "
+                f"Use describe_dataset('{meta['id']}', query=...) to find the column names.")
+    return None
+
+
 COLUMN_FIELDS = ("name", "label", "type", "role", "n_levels", "levels", "levels_truncated", "n_missing", "integer_valued")
 DESCRIBE_ALL_MAX = 50  # describe_dataset lists every column up to this many
 
@@ -166,14 +194,18 @@ class StatRailsServer:
             return self.describe_dataset(dataset_id, query, columns, k)
 
         @mcp.tool()
-        async def search_tools(query: str, dataset_id: str, k: int = 5, user_question: str | None = None) -> dict:
+        async def search_tools(query: str, dataset_id: str, k: int = 5, user_question: str | None = None,
+                               endpoint_columns: list[str] | None = None) -> dict:
             """Search the validated tools for an analysis question on a dataset. Returns the top-k
             tool cards that can run on the dataset (with estimand, data roles, the columns each
             role can bind, arguments, when to use and when not to use) and the tools filtered out
             because the dataset can't supply
             their data roles. `query` is a short analysis description; pass the user's own words
-            as `user_question` when they differ."""
-            return self.search_tools(query, dataset_id, k, user_question)
+            as `user_question` when they differ. `endpoint_columns` (optional, 1-3 column names):
+            the column(s) the question measures, e.g. ["AGE"] for "compare age by sex", or the time
+            and event columns for a survival question. Tools that can't take them as their outcome
+            are filtered out. Pass them when you can identify them; omit them when unsure."""
+            return self.search_tools(query, dataset_id, k, user_question, endpoint_columns)
 
         @mcp.tool()
         async def run_tool(
@@ -290,17 +322,25 @@ class StatRailsServer:
         out["n_eligible"] = counts
         return out
 
-    def search_tools(self, query: str, dataset_id: str, k: int = 5, user_question: str | None = None) -> dict:
+    def search_tools(self, query: str, dataset_id: str, k: int = 5, user_question: str | None = None,
+                     endpoint_columns: list[str] | None = None) -> dict:
         event = {"mcp_tool": "search_tools", "query": query, "dataset_id": dataset_id, "k": k,
                  "user_question": user_question}
+        if endpoint_columns is not None:
+            event["endpoint_columns"] = endpoint_columns
         found = self._dataset_or_error(dataset_id)
         if isinstance(found, dict):
             self.events.append({**event, "status": "error", "reason": found["reason"]})
             return found
         _, meta = found
+        problem = _endpoint_problem(endpoint_columns, meta)
+        if problem:
+            self.events.append({**event, "status": "error", "reason": "invalid_arguments"})
+            return {"status": "error", "reason": "invalid_arguments", "message": problem}
+        endpoint = list(endpoint_columns) if endpoint_columns else None
         signature = signature_from_metadata(meta)
-        ranked = self.search_index.search(query, signature)[: max(1, int(k))]
-        reasons = filter_reasons(self.cards, signature)
+        ranked = self.search_index.search(query, signature, endpoint)[: max(1, int(k))]
+        reasons = filter_reasons(self.cards, signature, endpoint)
         result = {
             "status": "ok",
             "dataset_id": dataset_id,
@@ -309,6 +349,13 @@ class StatRailsServer:
             "filtered_out": [{"id": t, "title": self.cards[t]["title"], "reason": r} for t, r in sorted(reasons.items())],
             "next_steps": "Pick the tool whose estimand matches the question, then call run_tool with roles bound to column names.",
         }
+        if endpoint:
+            result["endpoint_columns"] = endpoint
+            if not ranked:
+                result["next_steps"] = (
+                    f"No tool can take {', '.join(endpoint)} as its endpoint on this dataset. Check the endpoint "
+                    "column(s) with describe_dataset, or search again without endpoint_columns."
+                )
         self.events.append({**event, "status": "ok", "results": [r["id"] for r in result["results"]],
                             "scores": [r["score"] for r in result["results"]],
                             "filtered_out": [f["id"] for f in result["filtered_out"]]})

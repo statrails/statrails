@@ -4,13 +4,15 @@ Each eval file is ranked against all toolkits' cards, as the server does;
 run_eval.py also reports the file's own toolkit alone. Gates:
 - survival recall@1 on its own cards stays exactly 0.64 (survival cards and
   the search method are unchanged);
-- for every eval file, no answerable item ranks another toolkit's tool first
+- for every eval file, with each item's `endpoint:` passed as search_tools'
+  endpoint_columns, no answerable item ranks another toolkit's tool first
   (cross-toolkit confusion, e.g. a t-test for a survival question), except
   user-approved entries in KNOWN_CROSS_TOOLKIT, each naming the fix that
   removes it.
 The all-cards recall is reported, not gated: other toolkits' cards shift
 BM25 term weights, which reorders a toolkit's own tools (user decision
-2026-12-09, replacing the all-cards >= 0.64 floor).
+2026-12-09, replacing the all-cards >= 0.64 floor). The no-endpoint
+fallback's cross-toolkit count is reported, not gated (endpoint-filter plan).
 """
 
 import json
@@ -54,18 +56,14 @@ def test_eval_file_runs_against_all_cards(stem):
 
 # Known cross-toolkit flips, allowed until the fix named in the reason lands.
 # Each entry needs the user's approval; remove it when the fix merges.
-KNOWN_CROSS_TOOLKIT = {
-    ("continuous", "c005"): (
-        "BM25 near-tie (rmst_difference 6.11 vs mean_difference 5.99) tipped by adding TK3's count cards, "
-        "which share no words with the question; to be fixed by the endpoint filter in search_tools "
-        "(platform PR planned 2026-12-09). User-approved exception, 2026-12-09."
-    ),
-}
+# (c005 was removed when the endpoint filter landed.)
+KNOWN_CROSS_TOOLKIT: dict[tuple[str, str], str] = {}
 
 
-def cross_toolkit_ids(out: str) -> set[str]:
+def cross_toolkit_ids(out: str, label: str = ", with endpoints") -> set[str]:
     """Item ids whose rank-1 tool is from another toolkit, from run_eval.py's report line."""
-    m = re.search(r"^cross-toolkit rank-1 \(bm25 [^)]*\): (\d+)(.*)$", out, flags=re.M)
+    m = re.search(r"^cross-toolkit rank-1 \(bm25 [^)]*" + re.escape(label) + r"\): (\d+)(.*)$", out, flags=re.M)
+    assert m, out
     ids = set(re.findall(r"'(\w+): ", m.group(2)))
     assert len(ids) == int(m.group(1)), m.group(0)
     return ids

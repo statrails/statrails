@@ -32,6 +32,8 @@ from statrails.search import BM25Search, eligible_tools  # noqa: E402
 EVAL_DIR = ROOT / "evals" / "retrieval"
 TOOLKITS_DIR = ROOT / "toolkits"
 MAIN_METHOD = "title+aliases+desc"  # the field set the server uses
+NO_ENDPOINTS = ", no endpoints"
+WITH_ENDPOINTS = ", with endpoints"  # items' `endpoint:` passed as search_tools' endpoint_columns
 
 FIELD_SETS = {
     "desc": ["description"],
@@ -100,10 +102,15 @@ def random_recall_at(k: int, n: int, n_good: int) -> float:
 # ------------------------------------------------------------------ running
 
 
-def evaluate(search, items, signatures) -> dict:
+def evaluate(search, items, signatures, use_endpoint: bool = False) -> dict:
+    """Score one search method. With use_endpoint, each item's `endpoint:` columns
+    (if any) are passed to the search, as Claude would pass endpoint_columns."""
     rows = []
     for it in items:
-        results = search(it["question"], signatures[it["data"]])
+        if use_endpoint:
+            results = search(it["question"], signatures[it["data"]], it.get("endpoint"))
+        else:
+            results = search(it["question"], signatures[it["data"]])
         ranked = [t for t, _ in results]
         top_score = results[0][1] if results else 0.0
         g = grades(it)
@@ -194,6 +201,9 @@ def run_methods(items, sigs, cards) -> dict:
     results = {"random (filter only)": random_baseline(items, sigs, cards)}
     for name, fields in FIELD_SETS.items():
         results[f"bm25 {name}"] = evaluate(BM25Search(cards, fields).search, items, sigs)
+    results[f"bm25 {MAIN_METHOD}{WITH_ENDPOINTS}"] = evaluate(
+        BM25Search(cards, FIELD_SETS[MAIN_METHOD]).search, items, sigs, use_endpoint=True,
+    )
     results["bm25 +estimand+when_to_use, no filter"] = evaluate(
         BM25Search(cards, FIELD_SETS["+estimand+when_to_use"], filter_roles=False).search,
         items, sigs,
@@ -201,8 +211,11 @@ def run_methods(items, sigs, cards) -> dict:
     return results
 
 
-def cross_toolkit_top1(items, sigs, cards, toolkit: str) -> list[tuple[str, str]]:
+def cross_toolkit_top1(items, sigs, cards, toolkit: str, use_endpoint: bool = False) -> list[tuple[str, str]]:
     """Answerable items whose rank-1 tool (server method, all cards) is from another toolkit.
+
+    With use_endpoint, each item's `endpoint:` columns go to the search
+    (the gated path); without, the no-endpoint fallback (reported only).
 
     This is the cross-toolkit harm a gate should catch (e.g. a t-test for a
     survival question). Recall on the all-cards corpus also moves when other
@@ -214,7 +227,7 @@ def cross_toolkit_top1(items, sigs, cards, toolkit: str) -> list[tuple[str, str]
     for it in items:
         if not is_answerable(it):
             continue
-        ranked = search(it["question"], sigs[it["data"]])
+        ranked = search(it["question"], sigs[it["data"]], it.get("endpoint") if use_endpoint else None)
         if ranked and ranked[0][0].split(".")[0] != toolkit:
             out.append((it["id"], ranked[0][0]))
     return out
@@ -237,12 +250,20 @@ def report(eval_path: Path, all_cards: dict, detail_name: str, save: bool) -> No
     for name, s in results.items():
         print(f"{name:<42}" + "".join(f"{fmt(s.get(c)):>15}" for c in cols))
 
-    own_main = evaluate(BM25Search(own, FIELD_SETS[MAIN_METHOD]).search, items, sigs)
+    own_search = BM25Search(own, FIELD_SETS[MAIN_METHOD]).search
+    own_main = evaluate(own_search, items, sigs)
+    own_ep = evaluate(own_search, items, sigs, use_endpoint=True)
     print(f"\n{toolkit} cards only ({len(own)} cards): bm25 {MAIN_METHOD} "
           f"recall@1 {fmt(own_main['recall@1'])}  recall@3 {fmt(own_main['recall@3'])}")
-    cross = cross_toolkit_top1(items, sigs, all_cards, toolkit)
-    print(f"cross-toolkit rank-1 (bm25 {MAIN_METHOD}): {len(cross)}"
-          + (f"  {[f'{i}: {t}' for i, t in cross]}" if cross else ""))
+    print(f"{toolkit} cards only ({len(own)} cards): bm25 {MAIN_METHOD}{WITH_ENDPOINTS} "
+          f"recall@1 {fmt(own_ep['recall@1'])}  recall@3 {fmt(own_ep['recall@3'])}")
+    n_ep = sum(1 for it in items if it.get("endpoint"))
+    print(f"items with an endpoint: {n_ep} of {len(items)}")
+    cross = {}
+    for label, use in ((NO_ENDPOINTS, False), (WITH_ENDPOINTS, True)):
+        cross[label] = cross_toolkit_top1(items, sigs, all_cards, toolkit, use_endpoint=use)
+        print(f"cross-toolkit rank-1 (bm25 {MAIN_METHOD}{label}): {len(cross[label])}"
+              + (f"  {[f'{i}: {t}' for i, t in cross[label]]}" if cross[label] else ""))
 
     detail = results[f"bm25 {detail_name}"]
     print(f"\nrecall@1 by phrasing (bm25 {detail_name}):")
@@ -260,7 +281,9 @@ def report(eval_path: Path, all_cards: dict, detail_name: str, save: bool) -> No
         out.parent.mkdir(parents=True, exist_ok=True)
         payload = {"corpus": "all toolkits", "n_cards": len(all_cards), **results,
                    f"{toolkit} cards only: bm25 {MAIN_METHOD}": own_main,
-                   "cross_toolkit_top1": [list(c) for c in cross]}
+                   f"{toolkit} cards only: bm25 {MAIN_METHOD}{WITH_ENDPOINTS}": own_ep,
+                   "cross_toolkit_top1": [list(c) for c in cross[NO_ENDPOINTS]],
+                   "cross_toolkit_top1_with_endpoints": [list(c) for c in cross[WITH_ENDPOINTS]]}
         out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8", newline="\n")
         print(f"\nwrote {out.relative_to(ROOT)}")
     print()

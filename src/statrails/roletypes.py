@@ -26,6 +26,10 @@ from typing import Callable
 
 COLUMN_ROLES = ("time", "event", "event_type", "subject_id", "visit")
 MULTI_COLUMN_ROLES = ("covariate", "strata")
+# Roles that hold what a question measures (its endpoint). Every other role is
+# a predictor or design role (group, exposure, covariate, strata, subject_id,
+# visit, and a rate's person_time). search.endpoint_filter_reason uses these.
+ENDPOINT_ROLES = ("outcome", "time", "event", "event_type")
 
 
 def _is_numeric(col: dict) -> bool:
@@ -63,6 +67,11 @@ def _as_list(value) -> list[str]:
 def card_roles(card: dict) -> list[str]:
     dr = card["data_roles"]
     return list(dr.get("required") or []) + list(dr.get("optional") or [])
+
+
+def endpoint_roles(card: dict) -> list[str]:
+    """The card's endpoint roles (required or optional), in card order."""
+    return [r for r in card_roles(card) if r in ENDPOINT_ROLES]
 
 
 def role_types(card: dict, role: str) -> list[str] | None:

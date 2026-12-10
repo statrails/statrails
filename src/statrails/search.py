@@ -17,7 +17,13 @@ from pathlib import Path
 
 import yaml
 
-from statrails.roletypes import COLUMN_ROLES, check_card, repeated_measures_applies, role_candidates
+from statrails.roletypes import (
+    COLUMN_ROLES,
+    check_card,
+    endpoint_roles,
+    repeated_measures_applies,
+    role_candidates,
+)
 
 STOP_WORDS = frozenset(
     """a an the of in to for and or is are be was were it its this that these
@@ -102,15 +108,46 @@ def card_filter_reason(card: dict, signature: dict) -> str | None:
     return None
 
 
-def eligible_tools(cards: dict[str, dict], signature: dict) -> list[str]:
-    return [tool_id for tool_id, card in cards.items() if card_filter_reason(card, signature) is None]
+def endpoint_filter_reason(card: dict, signature: dict, endpoint_columns: list[str]) -> str | None:
+    """Why this card can't take `endpoint_columns` (the column(s) a question measures), or None.
+
+    A card passes iff it has no endpoint role (roletypes.ENDPOINT_ROLES; the
+    filter then has no opinion), or the named columns can be given distinct
+    endpoint roles of the card, each column a candidate for its role
+    (role_candidates: marked columns only fill their own column role, and
+    analysis roles take unmarked columns of an accepted type). It separates
+    survival from non-survival tools; a whole-number column can still fit
+    both a numeric and a count outcome. Must match evals/retrieval/check_evals.R.
+    """
+    roles = endpoint_roles(card)
+    if not roles:
+        return None
+    cols = signature["columns"]
+    accepts = {role: set(role_candidates(card, role, cols)) for role in roles}
+    candidates = {col: [r for r in roles if col in accepts[r]] for col in endpoint_columns}
+    if _distinct_match(candidates) < len(endpoint_columns):
+        return f"endpoint: {', '.join(endpoint_columns)} can't be this tool's {' + '.join(roles)}"
+    return None
 
 
-def filter_reasons(cards: dict[str, dict], signature: dict) -> dict[str, str]:
+def tool_filter_reason(card: dict, signature: dict, endpoint_columns: list[str] | None = None) -> str | None:
+    """The data-filter reason, else (when endpoint columns are given) the endpoint reason."""
+    reason = card_filter_reason(card, signature)
+    if reason is None and endpoint_columns:
+        reason = endpoint_filter_reason(card, signature, endpoint_columns)
+    return reason
+
+
+def eligible_tools(cards: dict[str, dict], signature: dict, endpoint_columns: list[str] | None = None) -> list[str]:
+    return [t for t, card in cards.items() if tool_filter_reason(card, signature, endpoint_columns) is None]
+
+
+def filter_reasons(cards: dict[str, dict], signature: dict,
+                   endpoint_columns: list[str] | None = None) -> dict[str, str]:
     """Why each ineligible tool was filtered out: tool id -> reason."""
     reasons = {}
     for tool_id, card in cards.items():
-        reason = card_filter_reason(card, signature)
+        reason = tool_filter_reason(card, signature, endpoint_columns)
         if reason is not None:
             reasons[tool_id] = reason
     return reasons
@@ -182,9 +219,12 @@ class BM25Search:
         }
         self.bm25 = BM25(docs)
 
-    def search(self, question: str, signature: dict) -> list[tuple[str, float]]:
+    def search(self, question: str, signature: dict,
+               endpoint_columns: list[str] | None = None) -> list[tuple[str, float]]:
+        """Rank eligible tools. `endpoint_columns` (optional) adds the endpoint filter;
+        it applies only with filter_roles (the unfiltered baseline ignores it)."""
         candidates = (
-            eligible_tools(self.cards, signature) if self.filter_roles else list(self.cards)
+            eligible_tools(self.cards, signature, endpoint_columns) if self.filter_roles else list(self.cards)
         )
         q = tokenize(question)
         scored = [(t, self.bm25.score(q, t)) for t in candidates]

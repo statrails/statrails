@@ -149,6 +149,36 @@ whose card doesn't use the `visit` role assumes one row per subject, so:
 
 To run such a tool on one visit, register a dataset with one row per subject.
 
+### Endpoint roles
+
+A card's **endpoint roles** are `outcome`, `time`, `event` and `event_type`:
+the roles that hold what a question measures (`roletypes.ENDPOINT_ROLES`).
+Every other role is a predictor or design role: `group`, `exposure`,
+`covariate`, `strata`, `subject_id`, `visit`, and a rate's `person_time`.
+
+`search_tools` takes an optional `endpoint_columns` (1–3 column names): the
+column(s) the question is about. A card passes the endpoint filter iff
+
+1. it has no endpoint role (the filter has no opinion on it), or
+2. the named columns can be given **distinct** endpoint roles of the card,
+   each column a candidate for its role by the usual role rules (a marked
+   column fills only its own column role; `outcome` takes unmarked columns
+   of the card's outcome type).
+
+So `[OS_MONTHS, OS_EVENT]` (time + event marks) keeps survival cards and
+drops continuous ones, and `[AGE]` drops survival cards. Cards that fail are
+listed under `filtered_out` with a reason starting `endpoint:`; a card that
+also fails the data filter shows its data reason. Without
+`endpoint_columns`, search is unchanged.
+
+**Limit: continuous vs count.** A whole-number column with min >= 0 (e.g.
+AGE) is a candidate for a count outcome as well as a numeric outcome, so
+`[AGE]` leaves continuous and count/rate cards both eligible, and word
+ranking (BM25) still decides between them. The filter guarantees only the
+survival vs non-survival split.
+
+`evals/retrieval/check_evals.R` mirrors this rule; keep the two in step.
+
 ### Paired data
 
 Paired data is registered **long** (`subject_id` + `visit`), never as two
