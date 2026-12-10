@@ -116,8 +116,13 @@ Results:
   na_action="complete_case". When allowed_na_actions includes "available_case"
   (descriptive summaries), the user may instead keep each variable's available
   values: every summary then reports its own n and n_missing, and only rows with
-  missing values in other roles (e.g. the group) are dropped. Never choose for the
-  user silently.
+  missing values in other roles (e.g. the group) are dropped. When it includes
+  "multiple_imputation" (analysis tools whose outcome or covariates may be imputed),
+  the user may instead have the missing outcome/covariate values imputed under
+  missing at random: na_action="multiple_imputation" (optional na_options {m, seed,
+  auxiliary}) runs the tool on m imputed datasets and pools the results with Rubin's
+  rules; report the `mi` block (m, seed, n_imputed) and say the result assumes MAR.
+  Never choose for the user silently.
 - status "refused": a precondition failed or the data can't support the tool;
   explain the message and suggest the alternative it names.
 - status "error": fix the call (the message says what is wrong) or call check_status.
@@ -333,14 +338,20 @@ class StatRailsServer:
             roles: dict[str, str | list[str]],
             args: dict[str, Any] | None = None,
             na_action: str = "refuse",
+            na_options: dict[str, Any] | None = None,
         ) -> dict:
             """Run a tool on a dataset. `roles` binds the tool's data roles to column names, e.g.
             {"time": "time", "event": "event", "group": "sex"}; covariate, strata and variable take a list.
             `args` are the tool's arguments (see search_tools). `na_action` is "refuse" (default),
             "complete_case" or "available_case"; only use "complete_case" after the user agreed to drop
             rows with missing values, or "available_case" (tools whose na_policy lists it, e.g.
-            descriptive summaries) after the user agreed to keep each variable's available values."""
-            return await self.run_tool(tool_id, dataset_id, roles, args, na_action, owner=self._caller())
+            descriptive summaries) after the user agreed to keep each variable's available values,
+            or "multiple_imputation" (tools whose needs_decision lists it) after the user agreed to
+            impute missing outcome/covariate values under missing at random. `na_options` (only with
+            multiple_imputation): {"m": imputations (default 20), "seed": (default 20261210),
+            "auxiliary": [extra columns used only to predict the missing values]}."""
+            return await self.run_tool(tool_id, dataset_id, roles, args, na_action, owner=self._caller(),
+                                       na_options=na_options)
 
         @mcp.tool()
         async def export_run(run_id: str, include_script: bool = True) -> dict:
@@ -573,7 +584,7 @@ class StatRailsServer:
         return result
 
     async def run_tool(self, tool_id: str, dataset_id: str, roles: dict | None, args: dict | None, na_action: str | None,
-                       owner: str = LOCAL_OWNER) -> dict:
+                       owner: str = LOCAL_OWNER, na_options: dict | None = None) -> dict:
         started = time.perf_counter()
         event: dict[str, Any] = {
             "event_id": self.events.new_id(),
@@ -583,6 +594,7 @@ class StatRailsServer:
             "roles": roles,
             "args": args,
             "na_action": na_action,
+            **({"na_options": na_options} if na_options is not None else {}),
             "dispatched": False,
         }
         response: dict[str, Any] = {"status": "error", "reason": "internal_error", "message": "Unexpected server error."}
@@ -591,7 +603,7 @@ class StatRailsServer:
             if refused:
                 response = {"status": "error", "reason": "rate_limited", "message": refused}
             else:
-                response = await self._run_tool(event, tool_id, dataset_id, roles, args, na_action, owner)
+                response = await self._run_tool(event, tool_id, dataset_id, roles, args, na_action, owner, na_options)
         except Exception as e:  # logged below; the event is still written
             log.exception("run_tool failed")
             response = {"status": "error", "reason": "internal_error", "message": f"{type(e).__name__}: {e}"}
@@ -617,7 +629,8 @@ class StatRailsServer:
         same = [t for t in visit if t.split(".")[0] == card["id"].split(".")[0]]
         return sorted(same or visit)
 
-    async def _run_tool(self, event: dict, tool_id: str, dataset_id: str, roles, args, na_action, owner: str) -> dict:
+    async def _run_tool(self, event: dict, tool_id: str, dataset_id: str, roles, args, na_action, owner: str,
+                        na_options: dict | None = None) -> dict:
         card = self.cards.get(tool_id)
         if card is None:
             return {"status": "error", "reason": "unknown_tool",
@@ -627,7 +640,8 @@ class StatRailsServer:
             return found
         conn, meta = found
         try:
-            roles_n = validate_run(card, meta, roles, args, na_action, alternatives=self._visit_tools(card))
+            roles_n = validate_run(card, meta, roles, args, na_action, alternatives=self._visit_tools(card),
+                                   na_options=na_options)
         except ValidationError as e:
             return {"status": "error", "reason": e.reason, "message": " ".join(e.messages), "errors": e.messages,
                     **e.extra}
@@ -642,16 +656,24 @@ class StatRailsServer:
             "na_action": na_action or "refuse",
             "run_id": event["event_id"],
         }
+        if na_options is not None:
+            job["na_options"] = na_options
+        # A card with a long-running method sets timeout_s (TK5): the job may run that
+        # long on the worker, and the server waits a little longer for the answer.
+        card_timeout = float(card.get("timeout_s") or 0)
+        if card_timeout:
+            job["timeout_s"] = card_timeout
+        timeout = max(self.job_timeout, card_timeout + 20) if card_timeout else self.job_timeout
         if not await self._worker_still_authorized(conn):
             return _revoked(conn)
         event.update({"dispatched": True, "worker": conn.name, "card_version": card["version"],
                       "dataset_hash": meta.get("hash")})
         started = time.perf_counter()
         try:
-            result, _ = await self.registry.dispatch(conn, job, self.job_timeout)
+            result, _ = await self.registry.dispatch(conn, job, timeout)
         except asyncio.TimeoutError:
             result = {"response": {"status": "error", "reason": "timeout",
-                                   "message": f"The worker did not answer within {self.job_timeout:.0f} s."}}
+                                   "message": f"The worker did not answer within {timeout:.0f} s."}}
         except ConnectionError as e:
             result = {"response": {"status": "error", "reason": "worker_disconnected", "message": str(e)}}
         seconds = time.perf_counter() - started
@@ -681,6 +703,7 @@ class StatRailsServer:
             "roles": job["roles"],
             "args": job["args"],
             "na_action": job["na_action"],
+            **({"na_options": job["na_options"]} if "na_options" in job else {}),
             "outputs": r.get("outputs") or [],
             "warnings": (r.get("warnings") or [])
             + ([f"Dataset '{dataset_id}': {DRAFT_WARNING}"] if meta.get("status") == "draft" else []),
@@ -689,7 +712,7 @@ class StatRailsServer:
             "n_dropped": r.get("n_dropped"),
         })
         for key in ("n_missing", "n_missing_by_group", "group_column", "allowed_na_actions", "check", "implementation",
-                    "incomplete_pairs", "redirect", "subtool"):
+                    "incomplete_pairs", "redirect", "subtool", "mi", "logged_events", "n_rows_added"):
             if r.get(key) is not None:
                 response[key] = r[key]
         if r.get("status") == "ok":

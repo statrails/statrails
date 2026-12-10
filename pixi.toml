@@ -5,7 +5,7 @@
 # versions the golden tests were computed with. Other R packages use ranges;
 # pixi.lock holds the exact builds.
 #
-# survRM2 and ratesci are not on conda-forge. They are built from recipes/r-*
+# survRM2, ratesci and rbmi are not on conda-forge. They are built from recipes/r-*
 # with rattler-build (`pixi run -e build build-addons`, output in
 # channels/statrails, not committed) and published by committing them to the
 # statrails/conda-addons repo, which GitHub Pages serves as a static channel
@@ -50,6 +50,12 @@ r-sandwich = ">=3.1"
 # also gives the median CI. Golden-test reference packages (tableone,
 # gtsummary, Hmisc, stddiff, onewaytests) are not runtime dependencies.
 r-smd = ">=0.8"
+
+# Missing data toolkit (TK5): multiple imputation (mice) and reference-based
+# MI / tipping point (rbmi, from statrails/conda-addons; pure R, no rstan).
+# No naniar: its import r-norm has no R 4.5 build for win-64.
+r-mice = ">=3.17"
+r-rbmi = "==1.7.1"
 
 [feature.build.dependencies]
 rattler-build = "*"

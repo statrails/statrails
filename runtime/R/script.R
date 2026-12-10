@@ -68,7 +68,20 @@ script_outcome_event <- function(ctx, col, var = "event", helper = TRUE) {
 # The missing-value step for `na_action` on a data frame of the bound columns
 # `cols`. `available_cols`: the columns whose missing values available_case
 # keeps (roles whose na_policy lists it).
-script_na_lines <- function(na_action, cols, available_cols = NULL) {
+script_na_lines <- function(na_action, cols, available_cols = NULL, mi_cols = NULL) {
+  if (identical(na_action, "multiple_imputation")) {
+    drop_cols <- setdiff(cols, mi_cols)
+    return(c(
+      "# na_action = multiple_imputation: missing values in the columns of roles whose na_policy",
+      sprintf("# lists multiple_imputation (%s) are imputed below. Rows with a missing value in any",
+              paste(intersect(cols, mi_cols), collapse = ", ")),
+      "# other bound column are dropped, as under complete_case.",
+      if (length(drop_cols)) {
+        sprintf("data <- data[stats::complete.cases(data[%s]), , drop = FALSE]", script_lit(drop_cols))
+      } else {
+        "# (no other bound columns)"
+      }))
+  }
   if (identical(na_action, "complete_case")) {
     return(c("# na_action = complete_case: drop rows with a missing value in a bound column.",
              "data <- data[stats::complete.cases(data), , drop = FALSE]"))
@@ -128,6 +141,24 @@ script_subtool <- function(id, ctx, roles, args = list(), na_action = "refuse") 
                     collapse = "\n"))
 }
 
+# Multiple imputation (TK5): impute with mice, run the tool's lines on each
+# completed dataset, pool with Rubin's rules (mi.R helpers, inlined).
+script_mi_lines <- function(mi, cols, code, args) {
+  body <- unlist(strsplit(paste(code, collapse = "\n"), "\n", fixed = TRUE))
+  c(script_helpers(c("mi_impute", "mi_complete", "mi_pool")),
+    sprintf("# Multiple imputation: m = %d completed datasets from mice (seed %d), the analysis on each,", mi$m, mi$seed),
+    "# then the estimates pooled with Rubin's rules (Barnard-Rubin df).",
+    sprintf("mi <- mi_impute(data, m = %dL, seed = %dL)", mi$m, mi$seed),
+    "results <- lapply(seq_len(mi$imp$m), function(i) {",
+    sprintf("  data <- mi_complete(mi, i, %s)", script_lit(cols)),
+    paste0("  ", body),
+    "  result",
+    "})",
+    sprintf("block <- %s", script_lit(mi$block)),
+    sprintf("args <- %s", script_lit(args)),
+    "result <- mi_pool(results, block, args)$outputs")
+}
+
 script_section <- function(title) {
   paste0("\n# ---- ", title, " ", strrep("-", max(3, 72 - nchar(title))))
 }
@@ -151,7 +182,9 @@ render_script <- function(entry, ctx) {
       sprintf("data[[%s]] <- droplevels(data[[%s]])", script_lit(col), script_lit(col))
     }, character(1))
   }))
-  na_lines <- script_na_lines(ctx$na_action, cols, ctx$available_case_cols)
+  na_lines <- script_na_lines(ctx$na_action, cols, ctx$available_case_cols, ctx$mi_cols)
+  mi <- ctx$mi
+  aux <- mi$auxiliary %||% character()
   pr <- ctx$paired
   select_lines <- if (!is.null(pr)) {
     sprintf("data <- data[as.character(data[[%s]]) %%in%% %s, , drop = FALSE]  # the two paired visits",
@@ -216,7 +249,8 @@ render_script <- function(entry, ctx) {
     script_helpers("coerce_columns"),
     sprintf("roles <- %s", script_lit(ctx$roles)),
     "data <- coerce_columns(data, roles)$data",
-    sprintf("data <- data[%s]", script_lit(cols)),
+    sprintf("data <- data[%s]", script_lit(c(cols, aux))),
+    if (length(aux)) sprintf("# %s: auxiliary column(s), used only as predictors in the imputation model.", paste(aux, collapse = ", ")),
     if (length(factor_lines)) "# Factor levels in the order the run used (the first is the reference unless releveled below).",
     unname(factor_lines),
     select_lines,
@@ -225,12 +259,20 @@ render_script <- function(entry, ctx) {
     unname(droplevel_lines),
     if (!is.null(pr)) script_section("pairing"),
     pair_lines,
-    sprintf("stopifnot(nrow(data) == %dL)  # n_used in the run (%d dropped)", as.integer(ctx$n_used), as.integer(ctx$n_dropped %||% 0L)),
+    # complete_visit_grid (TK5): the tool's lines add the absent subject x
+    # visit rows, so the rows here are n_used minus those.
+    if (length(ctx$n_rows_added) && ctx$n_rows_added > 0) {
+      sprintf("stopifnot(nrow(data) == %dL)  # n_used in the run (%d) minus the %d subject x visit row(s) added below (%d dropped)",
+              as.integer(ctx$n_used - ctx$n_rows_added), as.integer(ctx$n_used), as.integer(ctx$n_rows_added),
+              as.integer(ctx$n_dropped %||% 0L))
+    } else {
+      sprintf("stopifnot(nrow(data) == %dL)  # n_used in the run (%d dropped)", as.integer(ctx$n_used), as.integer(ctx$n_dropped %||% 0L))
+    },
     script_section("preconditions (checked by the run)"),
     if (length(check_lines)) unname(check_lines) else "#   (none)",
     script_section("analysis"),
     if (length(tool$helpers)) script_helpers(tool$helpers),
-    tool$code,
+    if (is.null(mi)) tool$code else script_mi_lines(mi, cols, tool$code, ctx$args),
     "",
     "print(result)",
     script_section("environment"),

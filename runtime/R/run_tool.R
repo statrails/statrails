@@ -3,7 +3,7 @@
 # CLI:  Rscript runtime/R/run_tool.R < request.json > response.json
 #       Rscript runtime/R/run_tool.R --describe    (runtime + tool declarations)
 #
-# Request JSON: {tool_id, roles, args, na_action, data_path, cards_dir?}
+# Request JSON: {tool_id, roles, args, na_action, na_options?, data_path, cards_dir?}
 # `data_path` is a parquet file prepared by the dataset engine
 # (statrails.data); it is read through the contract.json beside it
 # (read_contract in canonical.R). The response is the JSON built by
@@ -26,6 +26,7 @@ if (!exists("STATRAILS_RUNTIME_DIR")) {
 
 source(file.path(STATRAILS_RUNTIME_DIR, "common.R"))
 source(file.path(STATRAILS_RUNTIME_DIR, "canonical.R"))
+source(file.path(STATRAILS_RUNTIME_DIR, "mi.R"))
 source(file.path(STATRAILS_RUNTIME_DIR, "script.R"))
 for (f in sort(list.files(file.path(STATRAILS_RUNTIME_DIR, "tools"), pattern = "\\.R$", full.names = TRUE))) {
   source(f)

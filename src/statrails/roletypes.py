@@ -200,6 +200,43 @@ def check_card(card: dict) -> None:
             )
     if card["data_roles"].get("paired"):
         _check_paired(card, cid)
+    if card["data_roles"].get("complete_visit_grid"):
+        # TK5: run_request adds the absent subject x visit rows (missing outcome).
+        missing = [r for r in ("outcome", "subject_id", "visit") if r not in (card["data_roles"].get("required") or [])]
+        if missing:
+            raise CardError(f"Card {cid}: data_roles.complete_visit_grid needs required role(s) {', '.join(missing)}.")
+    _check_mi(card, cid)
+    timeout = card.get("timeout_s")
+    if timeout is not None and (isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or timeout <= 0):
+        raise CardError(f"Card {cid}: timeout_s must be a positive number of seconds.")
+
+
+def _check_mi(card: dict, cid: str) -> None:
+    """The multiple_imputation block (TK5) agrees with na_policy and outputs
+    (mirrors check_mi_block in runtime/R/mi.R)."""
+    mi_roles = [r for r, actions in (card.get("na_policy") or {}).items()
+                if "multiple_imputation" in (actions or [])]
+    block = card.get("multiple_imputation")
+    if not mi_roles and block is None:
+        return
+    if block is None:
+        raise CardError(f"Card {cid}: na_policy lists multiple_imputation but the card has no multiple_imputation block.")
+    if not mi_roles:
+        raise CardError(f"Card {cid}: the card has a multiple_imputation block but its na_policy lists it for no role.")
+    wrong = [r for r in mi_roles if r not in ("outcome", "covariate")]
+    if wrong:
+        raise CardError(f"Card {cid}: multiple_imputation is for outcome and covariate roles only; "
+                        f"na_policy lists it for {', '.join(wrong)}.")
+    if any(block.get(k) is None for k in ("keys", "estimate", "se", "dfcom")):
+        raise CardError(f"Card {cid}: the multiple_imputation block needs keys, estimate, se and dfcom.")
+    outputs = {o.get("name") for o in card.get("outputs") or []}
+    dfcom = block["dfcom"]
+    cols = [*block["keys"], block["estimate"], block["se"], *(block.get("constant") or []),
+            *([block["back_transform"]["to"]] if block.get("back_transform") else []),
+            *([dfcom] if isinstance(dfcom, str) and dfcom != "Inf" else [])]
+    missing = [c for c in cols if c not in outputs]
+    if missing:
+        raise CardError(f"Card {cid}: multiple_imputation names column(s) not in outputs: {', '.join(missing)}.")
 
 
 def _check_paired(card: dict, cid: str) -> None:

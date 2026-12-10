@@ -153,6 +153,8 @@ interpretation:
 follow_ups:
   - tool: continuous.ancova_adjusted_mean_difference
     reason: A single-visit ANCOVA on completers as a sensitivity check at the primary visit.
+  - tool: missing_data.reference_based_mi
+    reason: MMRM assumes missing at random; a sensitivity analysis imputing outcomes after dropout under jump to reference / copy reference / CIR.
 
 golden_tests:
   - name: fev, TRT - PBO by visit, unstructured, vs nlme::gls

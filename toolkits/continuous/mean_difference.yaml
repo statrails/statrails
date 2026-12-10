@@ -79,8 +79,19 @@ arguments:
       output row (as other missing values are).
 
 na_policy:
-  outcome: [refuse, complete_case]
+  outcome: [refuse, complete_case, multiple_imputation]
   group: [refuse, complete_case]
+
+# na_action multiple_imputation (TK5): the difference is pooled with Rubin's
+# rules; complete-data df is each imputation's t-test df (Welch-Satterthwaite,
+# or n1 + n2 - 2 with var_equal); p-value and CI follow `alternative`.
+multiple_imputation:
+  keys: [comparison]
+  estimate: estimate
+  se: se
+  constant: [method, n_comparison, n_reference]
+  dfcom: df
+  alternative: alternative
 
 preconditions:
   - check: n_levels
@@ -226,6 +237,29 @@ golden_tests:
     roles: {outcome: age, group: grp3}
     expected: {status: refused, reason: precondition_failed, check: n_levels}
     source: self
+  - name: lung weight loss, Female vs Male, multiple imputation (m 5)
+    dataset: survival::lung
+    derive: {sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {outcome: wt.loss, group: sex}
+    na_action: multiple_imputation
+    na_options: {m: 5}
+    expected:
+      comparison: Female vs Male
+      estimate: -3.5792270531401
+      se: 1.84676891495358
+      df: 135.441110126763
+      t: -1.93810228456767
+      p_value: 0.0546912018395262
+      lcl: -7.23146010395681
+      ucl: 0.0730059976766166
+      n_comparison: 90
+      n_reference: 138
+    tolerance: 1.0e-9
+    source: self
+    reference_note: >
+      Regression value of the run itself (seed 20261210). Pooling is checked
+      against hand-coded Rubin's rules in tests/test_missing_data_platform.py;
+      the 14 missing weight losses are imputed by mice (pmm, sex as predictor).
 
 environment:
   R: 4.5.1

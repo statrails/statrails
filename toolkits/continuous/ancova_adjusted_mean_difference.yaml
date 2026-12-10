@@ -72,9 +72,23 @@ arguments:
       dunnettx (approximate Dunnett). No effect with two groups.
 
 na_policy:
-  outcome: [refuse, complete_case]
+  outcome: [refuse, complete_case, multiple_imputation]
   group: [refuse, complete_case]
-  covariate: [refuse, complete_case]
+  covariate: [refuse, complete_case, multiple_imputation]
+
+# na_action multiple_imputation (TK5; docs/tool-cards.md > Multiple imputation):
+# every row is pooled with Rubin's rules, df by Barnard-Rubin with the
+# residual df as complete-data df. holm / bonferroni are applied to the
+# pooled contrast p-values (CIs at the Bonferroni level, as emmeans does);
+# dunnettx can't be pooled and is refused.
+multiple_imputation:
+  keys: [type, term]
+  estimate: estimate
+  se: se
+  constant: [adjust, n_obs]
+  dfcom: df
+  requires: 'adjust != "dunnettx"'
+  p_adjust: {arg: adjust, rows: 'type == "contrast"'}
 
 preconditions:
   - check: n_levels
@@ -214,6 +228,25 @@ golden_tests:
     roles: {outcome: time, group: one, covariate: [age]}
     expected: {status: refused, reason: precondition_failed, check: n_levels}
     source: self
+  - name: nhanes2 chl by age adjusted for bmi, multiple imputation (m 5) vs mitools::MIcombine
+    dataset: mice::nhanes2
+    roles: {outcome: chl, group: age, covariate: [bmi]}
+    na_action: multiple_imputation
+    na_options: {m: 5}
+    expected:
+      - {term: (40-59) - (20-39), type: contrast, estimate: 43.9504557291360, se: 21.6173416614066}
+      - {term: (60-99) - (20-39), type: contrast, estimate: 64.6829560273193, se: 25.6273362210032}
+      - {n_obs: 25, adjust: none}
+    tolerance: 1.0e-9
+    source: cross_package
+    cross_check: >
+      The run's imputations (mice::mice(nhanes2[c("chl", "age", "bmi")], m = 5,
+      seed = 20261210)), lm(chl ~ age + bmi) on each, and
+      mitools::MIcombine(coef, vcov, df.complete = 21) for the age
+      coefficients (each the adjusted contrast with 20-39): estimate and SE.
+      Not df: MIcombine's observed-data df uses vbar / (vbar + B), not
+      Barnard & Rubin's 1 - (1 + 1/m) B / T; the Barnard-Rubin df is checked
+      against a hand-coded computation in tests/test_missing_data_platform.py.
 
 environment:
   R: 4.5.1

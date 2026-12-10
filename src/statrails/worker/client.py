@@ -4,7 +4,8 @@ Protocol 2 (JSON text frames):
   worker -> server  {"type": "hello", "protocol": 2, "token", "worker", "datasets": [metadata],
                      "cards": {tool_id: version}, "runtimes": {name: describe()}, "features": ["profile"]}
   server -> worker  {"type": "welcome"} | {"type": "error", "message"} (then close)
-  server -> worker  {"type": "job", "job_id", "tool_id", "card_version", "dataset_id", "roles", "args", "na_action"}
+  server -> worker  {"type": "job", "job_id", "tool_id", "card_version", "dataset_id", "roles", "args", "na_action",
+                     "na_options"?, "timeout_s"?}
   server -> worker  {"type": "profile", "job_id", "dataset_id", "columns"?}   (only if "profile" in features)
   worker -> server  {"type": "result", "job_id", "response": {...}, "timing": {...}}
 
@@ -139,13 +140,16 @@ class Worker:
             "roles": job.get("roles") or {},
             "args": job.get("args") or {},
             "na_action": job.get("na_action") or "refuse",
+            **({"na_options": job["na_options"]} if job.get("na_options") is not None else {}),
             "data_path": str(ds.data_path),
             "cards_dir": str(self.cards_dir),
             "dataset": ds.job_dataset(),
             "run_id": job.get("run_id"),
             "lockfile_sha256": (runtime.describe() or {}).get("lockfile_sha256"),
         }
-        response = await runtime.run(request, self.job_timeout)
+        # A card with a long-running method (timeout_s, TK5) raises the limit.
+        timeout = max(self.job_timeout, float(job.get("timeout_s") or 0))
+        response = await runtime.run(request, timeout)
         # Export part 1: the standalone prep.py that rebuilds the prepared data.
         if response.get("status") == "ok" and response.get("script"):
             response["prep_script"] = ds.prep_script
