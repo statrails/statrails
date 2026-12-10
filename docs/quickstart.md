@@ -75,8 +75,9 @@ statrails worker connect --server ws://127.0.0.1:8000/worker --token $STATRAILS_
 ```
 
 The worker describes its R runtime, prepares the datasets declared in
-`src/statrails/worker/datasets.yaml` (`lung` and `mgus2` from the `survival`
-package) into `~/.statrails/cache/`, then connects and announces their
+`src/statrails/worker/datasets.yaml` (survival: `lung`, `mgus2`; continuous:
+`sleep`, `anorexia`, `fev`; categorical: `birthwt`, `quine`, `wine`) into
+`~/.statrails/cache/`, then connects and announces their
 metadata and its runtime (worker protocol 2; the v0.2 server refuses v0.1
 workers). It reconnects on its own if the server restarts.
 
@@ -150,6 +151,16 @@ returns the script itself.
 - "What's the 1-year survival probability in lung?" (`survival.km_survival_at_t`)
 - "In mgus2, what's the 10-year cumulative incidence of plasma cell malignancy by sex,
   accounting for death as a competing risk?" (`survival.cuminc_at_t`)
+- "In birthwt, what's the risk difference in low birth weight between smokers and
+  non-smokers?" (`categorical.risk_difference`; ask for the relative risk or odds
+  ratio and you get `risk_ratio` / `odds_ratio`)
+- "In birthwt, what's the adjusted odds ratio for smoking on low birth weight,
+  controlling for age and race?" (`categorical.logistic_or_adjusted`)
+- "In quine, do days absent differ by ethnicity, adjusted for sex, age and learner
+  status?" (`categorical.negbin_rate_ratio_adjusted`; the Poisson tool flags the
+  overdispersion and points here)
+- "In wine, does warm temperature raise the bitterness rating, adjusting for skin
+  contact?" (`categorical.proportional_odds_or_adjusted`)
 
 ## Tests
 
