@@ -392,9 +392,14 @@ def test_golden_r_sources_keep_level_order(tmp_path):
     got = json.loads(proc.stdout)
     n_factors = 0
     for k, p in prepared.items():
-        assert got[k]["loaded"] == got[k]["source"], (specs[k].source, specs[k].r_derive)
+        source, loaded = got[k]["source"], got[k]["loaded"]
+        # Every source factor keeps its levels in order; text columns may
+        # additionally become inferred factors.
+        assert {n: loaded.get(n) for n in source} == source, (specs[k].source, specs[k].r_derive)
+        for name in set(loaded) - set(source):
+            assert meta_col(p, name)["levels_source"] == "inferred"
         assert got[k]["ordered"] == [False]
-        for name in got[k]["source"]:
+        for name in source:
             assert meta_col(p, name)["levels_source"] == "source"
             n_factors += 1
     assert n_factors >= 10
