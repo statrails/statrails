@@ -39,8 +39,12 @@ when_not_to_use:
     redirect: continuous.paired_mean_difference
   - situation: Two independent groups of different subjects
     redirect: continuous.wilcoxon_rank_sum_hl
-  - situation: Comparing change between treatment arms, or more than two visits
+  - situation: Comparing treatment arms at one post-baseline visit (change or value, adjusted for baseline)
+    redirect: continuous.ancova_adjusted_mean_difference
+  - situation: Comparing treatment arms at several post-baseline visits
     redirect: continuous.mmrm_visit_difference
+  - situation: One group measured at more than two visits
+    redirect: null  # one-group repeated measures (e.g. Friedman): wish list
 
 data_roles:
   required: [outcome, subject_id, visit]

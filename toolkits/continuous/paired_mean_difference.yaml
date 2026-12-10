@@ -37,8 +37,12 @@ when_not_to_use:
     redirect: continuous.mean_difference
   - situation: Skewed changes or outliers where a location shift (not the mean) is the question
     redirect: continuous.wilcoxon_signed_rank
-  - situation: Comparing change between treatment arms, or more than two visits
+  - situation: Comparing treatment arms at one post-baseline visit (change or value, adjusted for baseline)
+    redirect: continuous.ancova_adjusted_mean_difference
+  - situation: Comparing treatment arms at several post-baseline visits
     redirect: continuous.mmrm_visit_difference
+  - situation: One group measured at more than two visits
+    redirect: null  # one-group repeated measures (e.g. Friedman): wish list
 
 data_roles:
   required: [outcome, subject_id, visit]
@@ -115,7 +119,8 @@ interpretation:
   pitfalls:
     - The difference is second minus first; check the levels order.
     - Subjects without both visits are not used; if many are missing, the remaining pairs may not be representative.
-    - A change from baseline in a single arm is not a treatment effect; compare arms with continuous.mmrm_visit_difference.
+    - A change from baseline in a single arm is not a treatment effect; compare arms with continuous.ancova_adjusted_mean_difference
+      (one post-baseline visit) or continuous.mmrm_visit_difference (several visits).
 
 follow_ups:
   - tool: continuous.wilcoxon_signed_rank

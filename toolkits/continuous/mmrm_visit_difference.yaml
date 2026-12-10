@@ -74,10 +74,11 @@ arguments:
     default: satterthwaite
     allowed: [satterthwaite, kenward-roger]
     doc: >
-      Degrees of freedom (and, for Kenward-Roger, the adjusted standard
-      errors). satterthwaite is the mmrm default; kenward-roger is the common
-      SAS PROC MIXED choice (DDFM=KR) and inflates the SEs for small
-      samples.
+      Degrees of freedom and, for Kenward-Roger, an adjusted covariance of
+      the estimates. satterthwaite is the mmrm default; kenward-roger is the
+      common SAS PROC MIXED choice (DDFM=KR). The Kenward-Roger SEs can be
+      larger or smaller than the unadjusted ones (smaller on fev: 1.658 vs
+      1.681 at VIS4). In mmrm 0.3.17 the two methods gave the same df on fev.
   - name: conf_level
     type: numeric
     default: 0.95
@@ -145,6 +146,9 @@ interpretation:
     - Missing at random is an assumption; dropout related to unobserved outcomes biases the estimates (consider sensitivity analyses).
     - Unstructured covariance can fail to converge with many visits or few subjects; then try toep or ar1 and say so.
     - Adjusted means average factor covariates with equal weights.
+    - Under complete_case, n_dropped counts subject-visit rows. A subject with no observed outcome at any visit
+      drops out entirely; compare n_subjects with the dataset's subject count (197 of 200 in fev).
+    - Each subject must stay in one group across visits (crossover data is refused).
 
 follow_ups:
   - tool: continuous.ancova_adjusted_mean_difference
@@ -228,6 +232,13 @@ golden_tests:
     dataset: datasets::ChickWeight
     derive: {period: "factor(ifelse(Time < 10, 'early', 'late'))", Diet: "factor(Diet)"}
     roles: {outcome: weight, group: Diet, subject_id: Chick, visit: period}
+    expected: {status: error, reason: invalid_data}
+    source: self
+  - name: subject switching group between visits refused
+    dataset: mmrm::fev_data
+    derive: {ARM2: "factor(ifelse(USUBJID == 'PT1' & AVISIT == 'VIS2', ifelse(ARMCD == 'TRT', 'PBO', 'TRT'), as.character(ARMCD)))"}
+    roles: {outcome: FEV1, group: ARM2, subject_id: USUBJID, visit: AVISIT}
+    na_action: complete_case
     expected: {status: error, reason: invalid_data}
     source: self
 

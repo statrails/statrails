@@ -1,14 +1,20 @@
 # continuous.mmrm_visit_difference: implementation of toolkits/continuous/mmrm_visit_difference.yaml.
 # Returns list(outputs = <data.frame>, n_model = <rows the model used>).
 
-# Prepare long data for mmrm: one row per (subject, visit), visit levels
-# without rows dropped (D10: e.g. after complete_case), subject as a factor.
-mmrm_prepare <- function(data, subject, visit) {
+# Prepare long data for mmrm: one row per (subject, visit), each subject in
+# one group, visit levels without rows dropped (D10: e.g. after
+# complete_case), subject as a factor.
+mmrm_prepare <- function(data, subject, visit, group) {
   key <- paste(data[[subject]], data[[visit]], sep = "\r")
   if (anyDuplicated(key)) {
     i <- which(duplicated(key))[1]
     stop(sprintf("Subject '%s' has more than one row at visit '%s'; MMRM needs one row per subject and visit.",
                  as.character(data[[subject]][i]), as.character(data[[visit]][i])), call. = FALSE)
+  }
+  n_groups <- tapply(as.character(data[[group]]), as.character(data[[subject]]), function(g) length(unique(g)))
+  if (any(n_groups > 1)) {
+    stop(sprintf("Subject '%s' is in more than one %s group across visits; this MMRM compares groups of different subjects (each subject in one group).",
+                 names(n_groups)[n_groups > 1][1], group), call. = FALSE)
   }
   data[[visit]] <- droplevels(data[[visit]])
   data[[subject]] <- factor(data[[subject]])
@@ -35,7 +41,10 @@ mmrm_table <- function(fit, data, group, visit, conf_level) {
 
 run_mmrm_visit_difference <- function(data, roles, args) {
   data <- relevel_reference(data, roles$group, args$reference)
-  data <- tryCatch(mmrm_prepare(data, roles$subject_id, roles$visit),
+  if (!is.factor(data[[roles$visit]])) {
+    stop_runtime("invalid_roles", sprintf("visit column '%s' must be a factor whose level order is the time order.", roles$visit))
+  }
+  data <- tryCatch(mmrm_prepare(data, roles$subject_id, roles$visit, roles$group),
                    error = function(e) stop_runtime("invalid_data", conditionMessage(e)))
   f <- stats::as.formula(paste(
     bt(roles$outcome), "~", paste(c(paste(bt(roles$group), "*", bt(roles$visit)), if (length(roles$covariate)) bt(roles$covariate)), collapse = " + "),
@@ -58,8 +67,8 @@ script_mmrm_visit_difference <- function(ctx) {
            sprintf("%s(%s | %s)", a$cov_structure, bt(r$visit), bt(r$subject_id)))
   list(helpers = c("mmrm_prepare", "mmrm_table"),
        code = c(script_relevel(ctx, r$group, a$reference), script_fill(r"---(
-# One row per subject and visit; drop visit levels with no rows (as the run does).
-data <- mmrm_prepare(data, {{subject}}, {{visit}})
+# One row per subject and visit, one group per subject; drop visit levels with no rows (as the run does).
+data <- mmrm_prepare(data, {{subject}}, {{visit}}, {{group}})
 fit <- mmrm::mmrm({{formula}}, data = data, reml = TRUE, method = {{method}})
 # Per visit: LS means per group, then each group minus the reference level.
 result <- mmrm_table(fit, data, {{group}}, {{visit}}, {{conf_level}})
