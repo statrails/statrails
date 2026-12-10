@@ -200,6 +200,11 @@ def check_card(card: dict) -> None:
             )
     if card["data_roles"].get("paired"):
         _check_paired(card, cid)
+    if card["data_roles"].get("complete_visit_grid"):
+        # TK5: run_request adds the absent subject x visit rows (missing outcome).
+        missing = [r for r in ("outcome", "subject_id", "visit") if r not in (card["data_roles"].get("required") or [])]
+        if missing:
+            raise CardError(f"Card {cid}: data_roles.complete_visit_grid needs required role(s) {', '.join(missing)}.")
     _check_mi(card, cid)
     timeout = card.get("timeout_s")
     if timeout is not None and (isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or timeout <= 0):

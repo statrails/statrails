@@ -1,0 +1,189 @@
+id: missing_data.reference_based_mi
+version: 0.1.0
+status: draft
+title: Treatment difference at a visit with reference-based multiple imputation after dropout (J2R, CR, CIR)
+toolkit: missing_data
+estimand:
+  concept: reference_based_mean_difference
+  stato: null  # TODO: map
+  summary: >
+    The difference in mean outcome between two arms at a target visit
+    (adjusted for baseline covariates by ANCOVA), where outcomes after a
+    subject's dropout are imputed under a reference-based assumption: jump
+    to reference (J2R), copy reference (CR), copy increments in reference
+    (CIR), or missing at random (MAR). A hypothetical / treatment-policy
+    style sensitivity analysis to the MAR assumption.
+method:
+  concept: reference_based_multiple_imputation
+  stato: null  # TODO: map
+  name: Reference-based multiple imputation (rbmi; conditional mean with jackknife, or approximate Bayesian) with ANCOVA
+  package: rbmi
+  function: draws
+description: >
+  Sensitivity analysis for missing data after dropout in a longitudinal
+  trial: the outcome after a subject's last observed visit is imputed as if
+  the subject had been in the reference (control) arm, under jump to
+  reference (J2R), copy reference (CR) or copy increments in reference
+  (CIR), or under missing at random (MAR). The imputation model is an MMRM
+  (arm by visit, covariates by visit, unstructured covariance); each
+  imputed dataset is analysed by ANCOVA at the target visit and the results
+  pooled (rbmi; Carpenter, Roger and Kenward 2013). Visits absent from the
+  data count as missing. Intermittent missing visits are imputed under MAR.
+aliases: [reference-based imputation, reference based multiple imputation, jump to reference, J2R, copy reference, CR, copy increments in reference, CIR, rbmi, control-based imputation, placebo-based imputation, sensitivity analysis for dropout, MNAR sensitivity analysis, missing not at random, estimand intercurrent event, treatment policy, hypothetical strategy]
+when_to_use:
+  - A sensitivity analysis to MAR for a continuous endpoint at the last visit of a randomized trial with dropout
+  - Imputing outcomes after treatment discontinuation as if the subject were on the control arm (J2R, CR, CIR)
+when_not_to_use:
+  - situation: The primary MAR analysis of a longitudinal continuous endpoint by visit (likelihood-based, no imputation)
+    redirect: continuous.mmrm_visit_difference
+  - situation: Imputing missing values under MAR for a single-visit analysis (use na_action multiple_imputation on the analysis tool)
+    redirect: continuous.ancova_adjusted_mean_difference
+  - situation: How large a shift in the imputed values would overturn the result
+    redirect: missing_data.tipping_point  # planned (TK5 M5)
+  - situation: Describing how much data is missing and the dropout pattern
+    redirect: missing_data.missingness_summary
+data_roles:
+  required: [outcome, group, subject_id, visit, covariate]
+  optional: []
+  types:
+    outcome: numeric
+  complete_visit_grid: true
+subtools: [continuous.ancova_adjusted_mean_difference]
+arguments:
+  - name: strategy
+    type: string
+    default: JR
+    allowed: [JR, CR, CIR, MAR]
+    doc: >
+      The assumption for the outcome after dropout. JR (default): jump to
+      reference, the subject's mean jumps to the reference arm's mean.
+      CR: copy reference, the subject's whole profile is the reference arm's.
+      CIR: copy increments in reference, the changes after dropout follow the
+      reference arm. MAR: missing at random given the subject's own arm.
+  - name: reference
+    type: string
+    default: null
+    doc: The reference (control) arm, a level of group; default the first level.
+  - name: target_visit
+    type: string
+    default: null
+    doc: The visit of the treatment comparison, a level of visit; default the last level.
+  - name: method
+    type: string
+    default: condmean_jackknife
+    allowed: [condmean_jackknife, approxbayes]
+    doc: >
+      condmean_jackknife (default): conditional mean imputation with
+      jackknife standard errors (Wolbers et al. 2022), deterministic; the
+      ANCOVA runs once per subject plus once. approxbayes: approximate
+      Bayesian multiple imputation with n_samples imputations, pooled by
+      Rubin's rules.
+  - name: n_samples
+    type: numeric
+    default: 20
+    doc: Imputations for method approxbayes (ignored otherwise).
+  - name: seed
+    type: numeric
+    default: 20261210
+    doc: Random seed for approxbayes (set before rbmi::draws).
+  - name: covariance
+    type: string
+    default: us
+    allowed: [us, cs, ar1, toep]
+    doc: Covariance structure of the imputation MMRM; us (unstructured) by default.
+  - name: conf_level
+    type: numeric
+    default: 0.95
+    allowed: "(0, 1)"
+na_policy:
+  outcome: [available_case]
+  group: [refuse, complete_case]
+  subject_id: [refuse]
+  visit: [refuse]
+  covariate: [refuse, complete_case]
+preconditions:
+  - check: n_levels
+    params: {role: group, min: 2, max: 2}
+    on_fail: refuse
+    message: reference_based_mi compares two arms; group must have exactly 2 levels.
+assumptions:
+  - concept: missing_after_dropout_per_strategy
+    checked_by: null
+  - concept: multivariate_normal_outcome
+    checked_by: null
+timeout_s: 600
+call: |
+  rbmi_impute(...); rbmi::analyse(imputations, fun = <ANCOVA at target_visit>); rbmi::pool(...)
+outputs:
+  - {name: type, type: string, doc: '"lsmean" (per arm) or "contrast".'}
+  - {name: term, type: string, doc: 'The arm, or "<other> - <reference>".'}
+  - {name: visit, type: string, doc: The target visit.}
+  - {name: estimate, type: numeric}
+  - {name: se, type: numeric}
+  - {name: lcl, type: numeric}
+  - {name: ucl, type: numeric}
+  - {name: p_value, type: numeric, doc: Contrast row only.}
+  - {name: strategy, type: string}
+  - {name: method, type: string}
+  - {name: n_subjects, type: integer}
+  - {name: n_ice, type: integer, doc: Subjects with an intercurrent event (missing at the last visit) imputed under the strategy.}
+interpretation:
+  guide: >
+    Report the difference with its CI and p-value, naming the assumption:
+    "Under jump to reference, the adjusted difference at week 6 was -2.2
+    (95% CI -4.2 to -0.2)". Present it next to the primary (MAR) analysis;
+    the gap between them shows how much the conclusion depends on the
+    missing data assumption.
+  pitfalls:
+    - Reference-based assumptions are not testable from the data; they are a choice of estimand / sensitivity scenario to state up front.
+    - J2R is usually conservative for an active arm; it is not appropriate when dropouts in the active arm would plausibly keep their benefit.
+    - The conditional mean jackknife SE is frequentist (repeated sampling); approxbayes with Rubin's rules can overstate the variance under reference-based assumptions.
+    - Group and covariates must be baseline values (constant within subject).
+follow_ups:
+  - tool: missing_data.tipping_point
+    reason: How large a shift in the imputed values would overturn the result.
+  - tool: continuous.mmrm_visit_difference
+    reason: The primary MAR analysis by visit.
+golden_tests:
+  - name: antidepressant_data, JR at week 7, condmean jackknife, vs the rbmi::ancova pipeline
+    dataset: rbmi::antidepressant_data
+    derive: {THERAPY: "factor(THERAPY, c('PLACEBO', 'DRUG'))"}
+    roles: {outcome: CHANGE, group: THERAPY, subject_id: PATIENT, visit: VISIT, covariate: [BASVAL]}
+    args: {strategy: JR}
+    expected:
+      - {type: contrast, term: DRUG - PLACEBO, estimate: -2.12553385231893, se: 0.858139358169943}
+      - {type: lsmean, term: PLACEBO, estimate: -4.83909403025459}
+      - {type: lsmean, term: DRUG, estimate: -6.96462788257352}
+      - {n_subjects: 172, n_ice: 43}
+    tolerance: 1.0e-6
+    source: cross_package
+    cross_check: >
+      rbmi::expand_locf to the full PATIENT x VISIT grid; ICE at the visit
+      after the last observed CHANGE (strategy JR); rbmi::draws with
+      covariates BASVAL*VISIT + THERAPY*VISIT, method_condmean(type =
+      "jackknife"); impute with every arm's reference PLACEBO;
+      rbmi::analyse(rbmi::ancova, covariates BASVAL, visits "7"); rbmi::pool:
+      trt_7, lsm_ref_7, lsm_alt_7.
+  - name: antidepressant_data, CR at week 7, condmean jackknife, vs the rbmi::ancova pipeline
+    dataset: rbmi::antidepressant_data
+    derive: {THERAPY: "factor(THERAPY, c('PLACEBO', 'DRUG'))"}
+    roles: {outcome: CHANGE, group: THERAPY, subject_id: PATIENT, visit: VISIT, covariate: [BASVAL]}
+    args: {strategy: CR}
+    expected:
+      - {type: contrast, term: DRUG - PLACEBO, estimate: -2.3707173463648, se: 0.981086788489847}
+      - {type: lsmean, term: PLACEBO, estimate: -4.83635785730564}
+      - {type: lsmean, term: DRUG, estimate: -7.20707520367045}
+      - {n_subjects: 172, n_ice: 43}
+    tolerance: 1.0e-6
+    source: cross_package
+    cross_check: >
+      rbmi::expand_locf to the full PATIENT x VISIT grid; ICE at the visit
+      after the last observed CHANGE (strategy CR); rbmi::draws with
+      covariates BASVAL*VISIT + THERAPY*VISIT, method_condmean(type =
+      "jackknife"); impute with every arm's reference PLACEBO;
+      rbmi::analyse(rbmi::ancova, covariates BASVAL, visits "7"); rbmi::pool:
+      trt_7, lsm_ref_7, lsm_alt_7.
+
+environment:
+  R: 4.5.1
+  rbmi: 1.7.1

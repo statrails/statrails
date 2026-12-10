@@ -259,7 +259,15 @@ render_script <- function(entry, ctx) {
     unname(droplevel_lines),
     if (!is.null(pr)) script_section("pairing"),
     pair_lines,
-    sprintf("stopifnot(nrow(data) == %dL)  # n_used in the run (%d dropped)", as.integer(ctx$n_used), as.integer(ctx$n_dropped %||% 0L)),
+    # complete_visit_grid (TK5): the tool's lines add the absent subject x
+    # visit rows, so the rows here are n_used minus those.
+    if (length(ctx$n_rows_added) && ctx$n_rows_added > 0) {
+      sprintf("stopifnot(nrow(data) == %dL)  # n_used in the run (%d) minus the %d subject x visit row(s) added below (%d dropped)",
+              as.integer(ctx$n_used - ctx$n_rows_added), as.integer(ctx$n_used), as.integer(ctx$n_rows_added),
+              as.integer(ctx$n_dropped %||% 0L))
+    } else {
+      sprintf("stopifnot(nrow(data) == %dL)  # n_used in the run (%d dropped)", as.integer(ctx$n_used), as.integer(ctx$n_dropped %||% 0L))
+    },
     script_section("preconditions (checked by the run)"),
     if (length(check_lines)) unname(check_lines) else "#   (none)",
     script_section("analysis"),

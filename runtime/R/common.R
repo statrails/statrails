@@ -618,6 +618,32 @@ grouping_column <- function(roles, data) {
   NULL
 }
 
+# For a card with data_roles.complete_visit_grid (TK5): subject x visit must
+# be unique, and the group and covariates constant within subject (they are
+# copied to the added rows); then expand_visit_grid (tools/rbmi_helpers.R).
+check_and_expand_grid <- function(roles, data) {
+  s <- roles$subject_id
+  v <- roles$visit
+  if (!is.factor(data[[v]])) {
+    stop_runtime("invalid_roles", sprintf("visit column '%s' must be a factor whose level order is the time order.", v))
+  }
+  key <- paste(as.character(data[[s]]), as.character(data[[v]]), sep = "\r")
+  if (anyDuplicated(key)) {
+    stop_runtime("invalid_roles", sprintf("%s x %s is not unique: %d duplicated row(s); one row per subject and visit is needed.",
+                                          s, v, sum(duplicated(key))), status = "refused")
+  }
+  for (col in unique(unlist(roles[c("group", "covariate")]))) {
+    k <- tapply(as.character(data[[col]]), as.character(data[[s]]), function(x) length(unique(x)))
+    if (any(k > 1)) {
+      stop_runtime("invalid_roles", sprintf(
+        "%s varies within subject for %d subject(s); group and covariates must be baseline values, constant within subject.",
+        col, sum(k > 1)), status = "refused")
+    }
+  }
+  data[[v]] <- droplevels(data[[v]])
+  expand_visit_grid(data, roles$outcome, s, v)
+}
+
 # The roles whose na_policy lists `action`.
 na_policy_roles <- function(card, action) {
   policy <- card$na_policy %||% list()
@@ -1370,6 +1396,14 @@ run_request <- function(req, data, cards_dir = NULL) {
         resp$n_used <- nrow(data)
         resp$n_dropped <- as.integer(n_subjects_at_levels - nrow(data))
       }
+      if (isTRUE(card$data_roles$complete_visit_grid)) {
+        # TK5 (reference_based_mi, tipping_point): absent subject x visit rows
+        # are added with a missing outcome, so n_used = subjects x visits.
+        n_before <- nrow(data)
+        data <- check_and_expand_grid(roles, data)
+        resp$n_used <- nrow(data)
+        resp$n_rows_added <- as.integer(nrow(data) - n_before)
+      }
       # Under multiple imputation the preconditions are checked on every
       # completed dataset (run_mi), the data each model fits, not here on data
       # with missing values.
@@ -1434,7 +1468,7 @@ run_request <- function(req, data, cards_dir = NULL) {
           levels = Filter(Negate(is.null), lapply(stats::setNames(bound, bound), function(col) {
             if (is.factor(bound_data[[col]])) levels(bound_data[[col]])
           })),
-          n_used = resp$n_used, n_dropped = resp$n_dropped, checks = pre$checks,
+          n_used = resp$n_used, n_dropped = resp$n_dropped, n_rows_added = resp$n_rows_added, checks = pre$checks,
           # Package pins: the parent's and the subtools' applied calls.
           calls = unique(c(run_entry$calls[req_calls], sub_calls)),
           # available_case: the columns whose missing values the run kept.
