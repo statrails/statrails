@@ -1,0 +1,139 @@
+id: categorical.negbin_rate_ratio_adjusted
+version: 0.1.0
+status: draft
+title: Covariate-adjusted rate ratio from negative binomial regression
+toolkit: categorical
+
+estimand:
+  concept: rate_ratio_conditional
+  stato: null  # TODO: map
+  summary: >
+    The rate ratio for the exposure, holding covariates fixed, from a
+    negative binomial (NB2) regression with person-time as an offset.
+
+method:
+  concept: negative_binomial_regression
+  stato: null  # TODO: map
+  name: Multivariable negative binomial (NB2) regression with offset
+  package: MASS
+  function: glm.nb
+
+description: >
+  Estimate an adjusted incidence rate ratio for overdispersed counts
+  (exacerbations, relapses, days absent) with multivariable negative
+  binomial regression on the exposure plus baseline covariates (prior
+  exacerbations, region), person-time as an offset. The usual primary
+  analysis of annualized exacerbation rates.
+
+aliases: [adjusted negative binomial, multivariable negative binomial, adjusted exacerbation rate ratio, annualized rate ratio, NB2 with covariates]
+
+when_to_use:
+  - Overdispersed counts with baseline covariates or stratification factors
+  - Trial primary analyses of annualized event rates
+
+when_not_to_use:
+  - situation: No covariates
+    redirect: categorical.negbin_rate_ratio_unadjusted
+  - situation: Counts close to Poisson
+    redirect: categorical.poisson_rate_ratio_adjusted
+
+data_roles:
+  required: [outcome, exposure, covariate]
+  optional: [person_time]
+  types:
+    outcome: count
+
+arguments:
+  - name: reference
+    type: string
+    default: null
+    doc: Reference level when exposure is a factor. Defaults to the first level.
+  - name: ci
+    type: string
+    default: profile
+    allowed: [profile, wald]
+    doc: profile likelihood with theta fixed (R default) or Wald (SAS default).
+  - name: conf_level
+    type: numeric
+    default: 0.95
+    allowed: "(0, 1)"
+
+na_policy:
+  outcome: [refuse, complete_case]
+  exposure: [refuse, complete_case]
+  covariate: [refuse, complete_case]
+  person_time: [refuse, complete_case]
+
+preconditions:
+  - check: n_levels
+    params: {role: exposure, min: 2}
+    applies_when: "is.factor(exposure)"
+    on_fail: refuse
+    message: A factor exposure needs at least 2 levels.
+  - check: positive
+    params: {role: person_time}
+    applies_when: "!is.null(person_time)"
+    on_fail: refuse
+    message: Person-time must be > 0 for every row.
+  - check: n_per_parameter
+    params: {min: 10}
+    on_fail: warn
+    message: Fewer than 10 rows per coefficient; estimates may be unstable.
+
+assumptions:
+  - concept: negative_binomial_variance
+    checked_by: null
+  - concept: independent_subjects
+    checked_by: null
+
+call: |
+  MASS::glm.nb({outcome} ~ {exposure} + {covariate...} + offset(log({person_time})), data = data)
+
+outputs:
+  - {name: term, type: string}
+  - {name: is_exposure, type: logical}
+  - {name: rate_ratio, type: numeric}
+  - {name: lcl, type: numeric}
+  - {name: ucl, type: numeric}
+  - {name: coef, type: numeric}
+  - {name: se, type: numeric}
+  - {name: p_value, type: numeric}
+  - {name: n_total, type: integer}
+  - {name: events, type: numeric}
+  - {name: person_time, type: numeric}
+  - {name: dispersion, type: numeric}
+  - {name: theta, type: numeric}
+  - {name: theta_se, type: numeric}
+  - {name: family, type: string}
+  - {name: ci, type: string}
+  - {name: vcov, type: string}
+
+interpretation:
+  guide: >
+    Report the exposure rate ratio with its interval, naming the covariates
+    and the offset, and theta.
+  pitfalls:
+    - Covariate rate ratios are not causal effects of those covariates.
+    - SAS reports the dispersion as 1 / theta.
+
+follow_ups:
+  - tool: categorical.rate_ci
+    reason: Per-arm rates to accompany the ratio.
+
+golden_tests:
+  - name: quine days absent, adjusted for sex, age, learner status
+    dataset: MASS::quine
+    roles: {outcome: Days, exposure: Eth, covariate: [Sex, Age, Lrn]}
+    args: {ci: wald}
+    expected:
+      - {term: EthN, is_exposure: true, coef: -0.56938253663, theta: 1.274887547}
+      - {term: SexM, coef: 0.08231077979}
+      - {term: AgeF3, coef: 0.35690966485}
+      - {term: LrnSL, coef: 0.29211028047}
+    tolerance: 1.0e-4
+    source: cross_package
+    cross_check: "glmmTMB 1.1.14 glmmTMB(Days ~ Eth + Sex + Age + Lrn, family = nbinom2): coef and sigma (= theta). SEs are not compared: glm.nb's covariance is the expected information with theta held fixed, glmmTMB's the observed joint Hessian (SEs differ by about 3%)"
+
+environment:
+  R: 4.5.1
+  MASS: 7.3-66

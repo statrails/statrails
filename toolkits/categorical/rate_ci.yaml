@@ -1,0 +1,129 @@
+id: categorical.rate_ci
+version: 0.1.0
+status: draft
+title: Event rate per person-time with exact Poisson interval
+toolkit: categorical
+
+estimand:
+  concept: incidence_rate
+  stato: null  # TODO: map
+  summary: >
+    Events per unit of person-time (incidence rate, exacerbation rate),
+    overall or within each level of a grouping factor, with the exact
+    Poisson (Garwood) confidence interval.
+
+method:
+  concept: exact_poisson_interval
+  stato: null  # TODO: map
+  name: Exact Poisson (Garwood) interval for a rate
+  package: stats
+  function: poisson.test
+
+description: >
+  Estimate an incidence rate or exacerbation rate: total events divided by
+  total person-time (patient-years of exposure), with an exact Poisson
+  interval, overall or per arm. Scaled to a chosen unit (per 100
+  patient-years). Descriptive only.
+
+aliases: [incidence rate, exacerbation rate, events per patient-year, event rate, exposure-adjusted incidence rate, EAIR, Poisson confidence interval, Garwood interval]
+
+when_to_use:
+  - Reporting an event rate per person-time, overall or per group
+  - Recurrent events counted over unequal follow-up
+
+when_not_to_use:
+  - situation: Contrasting the rates of groups
+    redirect: categorical.poisson_rate_ratio_unadjusted
+  - situation: Proportion of subjects with at least one event
+    redirect: categorical.proportion_ci
+  - situation: Time to first event with censoring
+    redirect: survival.km_survival_at_t
+
+data_roles:
+  required: [outcome, person_time]
+  optional: [group]
+  types:
+    outcome: count
+
+arguments:
+  - name: per
+    type: numeric
+    default: 1
+    doc: Rate multiplier, e.g. 100 for events per 100 person-years. Applies to rate, lcl and ucl.
+  - name: conf_level
+    type: numeric
+    default: 0.95
+    allowed: "(0, 1)"
+
+na_policy:
+  outcome: [refuse, complete_case]
+  person_time: [refuse, complete_case]
+  group: [refuse, complete_case]
+
+preconditions:
+  - check: positive
+    params: {role: person_time}
+    on_fail: refuse
+    message: Person-time must be > 0 for every row.
+
+assumptions:
+  - concept: constant_rate
+    checked_by: null  # Poisson rate model; overdispersion is not checked here
+  - concept: independent_events
+    checked_by: null
+
+call: |
+  stats::poisson.test(sum({outcome}), T = sum({person_time}), conf.level = {conf_level})   # per group
+
+outputs:
+  - {name: group, type: string, doc: Group level, or "overall".}
+  - {name: n_total, type: integer}
+  - {name: events, type: numeric}
+  - {name: person_time, type: numeric}
+  - {name: rate, type: numeric, doc: events / person_time * per.}
+  - {name: lcl, type: numeric}
+  - {name: ucl, type: numeric}
+  - {name: per, type: numeric}
+
+interpretation:
+  guide: >
+    Report events, person-time, the rate and its exact interval in stated
+    units, e.g. "1381 claims over 10545 policy-years (13.1 per 100; 95% CI
+    12.4 to 13.8)."
+  pitfalls:
+    - The exact interval assumes Poisson variation; recurrent events within subjects are usually overdispersed, so it is too narrow.
+    - Pooling person-time across subjects with different follow-up hides heterogeneity.
+
+follow_ups:
+  - tool: categorical.poisson_rate_ratio_unadjusted
+    reason: Per-group rates usually lead to a rate ratio.
+
+golden_tests:
+  - name: Insurance claims per policy-year by district
+    dataset: MASS::Insurance
+    roles: {outcome: Claims, person_time: Holders, group: District}
+    expected:
+      - {group: "1", events: 1381, person_time: 10545, rate: 0.1309625415, lcl: 0.1241456543, ucl: 0.1380563917}
+      - {group: "4", events: 326, person_time: 1994, rate: 0.1634904714, lcl: 0.1462228641, ucl: 0.1822365830}
+    tolerance: 1.0e-8
+    source: cross_package
+    cross_check: "Garwood limits from chi-square quantiles, qchisq(0.025, 2x)/2T and qchisq(0.975, 2x + 2)/2T (references script)"
+  - name: 10 events in 1 unit of person-time
+    dataset: "data.frame(events = c(4, 6), pt = c(0.5, 0.5))"
+    roles: {outcome: events, person_time: pt}
+    expected:
+      - {group: overall, rate: 10, lcl: 4.795388696, ucl: 18.390356042}
+    tolerance: 1.0e-8
+    source: cross_package
+    cross_check: "DescTools 0.99.60 PoissonCI(10, 1, method = 'exact') = 4.7954, 18.3904"
+  - name: per 100 policy-years
+    dataset: MASS::Insurance
+    roles: {outcome: Claims, person_time: Holders}
+    args: {per: 100}
+    expected:
+      - {group: overall, events: 3151, person_time: 23359}
+    tolerance: 0
+    source: self
+
+environment:
+  R: 4.5.1

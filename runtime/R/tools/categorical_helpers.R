@@ -145,3 +145,59 @@ marginal_contrast_core <- function(data, roles, args) {
   })
   do.call(rbind, rows)
 }
+
+# ---------------------------------------------------------------------------
+# Count models shared by the Poisson and negative binomial rate-ratio tools
+# (plain R: inlined into scripts). The model is
+#   outcome ~ exposure + covariates [+ offset(log(person_time))]
+# fitted by stats::glm (poisson) or MASS::glm.nb; one row per term
+# (intercept dropped), exponentiated to rate ratios.
+count_model_core <- function(data, roles, args) {
+  d <- data
+  rhs <- paste0("`", c(roles$exposure, roles$covariate), "`")
+  if (!is.null(roles$person_time)) {
+    d$.log_person_time <- log(d[[roles$person_time]])
+    rhs <- c(rhs, "offset(.log_person_time)")
+  }
+  f <- stats::as.formula(paste0("`", roles$outcome, "` ~ ", paste(rhs, collapse = " + ")), env = globalenv())
+  X <- stats::model.matrix(f, d)
+  nb <- args$family == "negbin"
+  fit <- if (nb) MASS::glm.nb(f, data = d) else stats::glm(f, family = stats::poisson(), data = d)
+  robust <- isTRUE(args$robust_se)
+  V <- if (robust) sandwich::vcovHC(fit, type = args$robust_type) else stats::vcov(fit)
+  coef <- stats::coef(fit)[-1]
+  se <- sqrt(diag(V))[-1]
+  ci_type <- if (robust) "wald" else args$ci
+  z <- stats::qnorm(1 - (1 - args$conf_level) / 2)
+  ci <- if (ci_type == "profile") {
+    suppressMessages(stats::confint(fit, level = args$conf_level))[-1, , drop = FALSE]
+  } else {
+    cbind(coef - z * se, coef + z * se)
+  }
+  dispersion <- sum(stats::residuals(fit, type = "pearson")^2) / fit$df.residual
+  data.frame(
+    term = names(coef), is_exposure = cat_term_is(X, f, roles$exposure),
+    rate_ratio = exp(unname(coef)), lcl = exp(unname(ci[, 1])), ucl = exp(unname(ci[, 2])),
+    coef = unname(coef), se = unname(se), p_value = 2 * stats::pnorm(-abs(unname(coef / se))),
+    n_total = nrow(d), events = sum(d[[roles$outcome]]),
+    person_time = if (is.null(roles$person_time)) NA_real_ else sum(d[[roles$person_time]]),
+    dispersion = dispersion, theta = if (nb) fit$theta else NA_real_, theta_se = if (nb) fit$SE.theta else NA_real_,
+    family = args$family, ci = ci_type, vcov = if (robust) args$robust_type else "model",
+    stringsAsFactors = FALSE
+  )
+}
+
+# Runs count_model_core for a tool (relevels the exposure first).
+run_count_model <- function(data, roles, args, family) {
+  data <- relevel_reference(data, roles$exposure, args$reference)
+  list(outputs = count_model_core(data, roles, c(args, list(family = family))), n_model = nrow(data))
+}
+
+# script_<tool> for a count-model tool.
+count_model_script <- function(family) {
+  force(family)
+  function(ctx) {
+    ctx$args$family <- family
+    cat_script("count_model_core", c("%||%", "cat_term_is"), relevel = "exposure")(ctx)
+  }
+}

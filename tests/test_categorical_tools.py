@@ -1,4 +1,4 @@
-"""Categorical toolkit M2-M3 tools: behaviour the golden tests cannot express.
+"""Categorical toolkit M2-M4 tools: behaviour the golden tests cannot express.
 
 The golden tests (runtime/R/tests/run_golden.R) carry the published,
 textbook and cross-package values; test_export_scripts.py checks that each
@@ -12,11 +12,15 @@ import json
 import pytest
 
 from statrails.paths import RUNTIME_R_DIR, TOOLKITS_DIR, load_cards
+from statrails.server.validation import ValidationError, validate_run
 
 from conftest import run_r
 
 M2 = ["proportion_ci", "risk_difference", "risk_ratio", "odds_ratio", "association_test", "trend_test",
-      "paired_proportions", "logistic_or_adjusted", "marginal_risk_difference", "marginal_risk_ratio"]
+      "paired_proportions", "logistic_or_adjusted", "marginal_risk_difference", "marginal_risk_ratio",
+      "rate_ci", "poisson_rate_ratio_unadjusted", "poisson_rate_ratio_adjusted", "negbin_rate_ratio_unadjusted",
+      "negbin_rate_ratio_adjusted"]
+COUNT = [t for t in M2 if "rate" in t and "risk" not in t]
 
 DRIVER = r"""
 args <- commandArgs(trailingOnly = TRUE)
@@ -62,8 +66,21 @@ SEPARATED = ("data.frame(y = c(rep(0:1, 20), rep(0, 20)), x = factor(rep(c('a', 
              "z = c(seq_len(40) %% 7, seq_len(20) %% 5))")
 ADJ = {"outcome": "low", "exposure": "smoke", "covariate": ["age", "lwt", "race"]}
 
+QUINE = "MASS::quine"
+INSURANCE = "MASS::Insurance"
+INS_ADJ = {"outcome": "Claims", "exposure": "District", "covariate": ["Group", "Age"], "person_time": "Holders"}
+
 RD = {"outcome": "resp", "group": "arm"}
 CASES = [
+    {"name": "pois_quine", "data": QUINE, "req": req("poisson_rate_ratio_unadjusted", {"outcome": "Days", "exposure": "Eth"})},
+    {"name": "nb_quine", "data": QUINE, "req": req("negbin_rate_ratio_unadjusted", {"outcome": "Days", "exposure": "Eth"})},
+    {"name": "pois_ins", "data": INSURANCE, "req": req("poisson_rate_ratio_adjusted", INS_ADJ)},
+    {"name": "pois_ins_robust", "data": INSURANCE, "req": req("poisson_rate_ratio_adjusted", INS_ADJ, {"robust_se": True})},
+    {"name": "rate_per100", "data": INSURANCE,
+     "req": req("rate_ci", {"outcome": "Claims", "person_time": "Holders"}, {"per": 100})},
+    {"name": "rate_per1", "data": INSURANCE, "req": req("rate_ci", {"outcome": "Claims", "person_time": "Holders"})},
+    {"name": "rate_zero_pt", "data": "data.frame(n = c(1, 2, 3), pt = c(1, 0, 2))",
+     "req": req("rate_ci", {"outcome": "n", "person_time": "pt"})},
     {"name": "logit_no_covariate", "data": BIRTHWT,
      "req": req("logistic_or_adjusted", {"outcome": "low", "exposure": "smoke"})},
     {"name": "logit_ml", "data": BIRTHWT, "req": req("logistic_or_adjusted", ADJ)},
@@ -138,12 +155,12 @@ def test_m2_cards_ship(cards):
 @pytest.mark.parametrize("tool", M2)
 def test_card_types_its_outcome_and_has_an_independent_golden(cards, tool):
     card = cards[f"categorical.{tool}"]
-    assert card["data_roles"]["types"]["outcome"] in ("binary", "factor")
+    assert card["data_roles"]["types"]["outcome"] in ("binary", "factor", "count", "ordinal")
     sources = {t.get("source") for t in card["golden_tests"]}
     assert sources & {"published", "textbook", "cross_package", "sas"}, sources
 
 
-@pytest.mark.parametrize("tool", [t for t in M2 if t != "association_test"])
+@pytest.mark.parametrize("tool", [t for t in M2 if t != "association_test" and t not in COUNT])
 def test_binary_cards_take_outcome_level(cards, tool):
     card = cards[f"categorical.{tool}"]
     assert card["data_roles"]["types"]["outcome"] == "binary"
@@ -341,3 +358,64 @@ def test_marginal_multilevel_exposure_gives_one_row_per_level(r_results):
     resp = r_results["mrd_race"]
     assert resp["status"] == "ok", resp
     assert [(o["comparison"], o["reference"]) for o in resp["outputs"]] == [("black", "white"), ("other", "white")]
+
+
+# ------------------------------------------------------------ count tools
+
+def test_card_count_outcomes(cards):
+    for t in COUNT:
+        assert cards[f"categorical.{t}"]["data_roles"]["types"]["outcome"] == "count"
+
+
+def test_poisson_on_quine_is_overdispersed_and_redirects_to_negbin(r_results):
+    resp = r_results["pois_quine"]
+    assert resp["status"] == "ok", resp
+    c = check(resp, "overdispersion")
+    assert c["status"] == "failed" and c["redirect"] == "categorical.negbin_rate_ratio_unadjusted"
+    assert ok(resp)["dispersion"] > 10
+
+
+def test_negbin_has_same_estimate_wider_interval(r_results):
+    p, nb = ok(r_results["pois_quine"]), ok(r_results["nb_quine"])
+    assert r_results["nb_quine"]["implementation"]["calls"] == ["MASS::glm.nb"]
+    assert nb["rate_ratio"] == pytest.approx(p["rate_ratio"], rel=1e-4)
+    assert nb["se"] > 3 * p["se"] and nb["theta"] > 0 and nb["family"] == "negbin"
+
+
+def test_robust_se_traces_sandwich_and_uses_wald(r_results):
+    plain, robust = r_results["pois_ins"], r_results["pois_ins_robust"]
+    assert plain["implementation"]["calls"] == ["stats::glm"]
+    assert plain["implementation"]["not_applicable"] == ["sandwich::vcovHC"]
+    assert robust["implementation"]["calls"] == ["stats::glm", "sandwich::vcovHC"]
+    r = next(o for o in robust["outputs"] if o["term"] == "District4")
+    assert (r["vcov"], r["ci"]) == ("HC3", "wald")
+    assert check(robust, "overdispersion")["status"] == "skipped"
+    p = next(o for o in plain["outputs"] if o["term"] == "District4")
+    assert r["coef"] == pytest.approx(p["coef"]) and r["se"] != pytest.approx(p["se"])
+
+
+def test_rate_ci_per_multiplier_scales(r_results):
+    a, b = ok(r_results["rate_per1"]), ok(r_results["rate_per100"])
+    assert (b["rate"], b["lcl"], b["ucl"]) == pytest.approx((100 * a["rate"], 100 * a["lcl"], 100 * a["ucl"]))
+    assert a["rate"] == pytest.approx(3151 / 23359)
+
+
+def test_rate_ci_refuses_zero_person_time(r_results):
+    resp = r_results["rate_zero_pt"]
+    assert resp["status"] == "refused" and check(resp, "positive")["status"] == "failed", resp
+
+
+COUNT_META = {"id": "counts", "columns": [
+    {"name": "n", "type": "numeric", "integer_valued": True, "min": 0, "max": 12},
+    {"name": "arm", "type": "factor", "n_levels": 2, "levels": ["A", "B"]},
+    {"name": "site", "type": "factor", "n_levels": 3, "levels": ["s1", "s2", "s3"]},
+    {"name": "pt", "type": "numeric", "integer_valued": False, "min": 0.1, "max": 3},
+]}
+
+
+def test_unadjusted_rate_ratio_rejects_strata_on_the_server(cards):
+    card = cards["categorical.poisson_rate_ratio_unadjusted"]
+    with pytest.raises(ValidationError) as e:
+        validate_run(card, COUNT_META, {"outcome": "n", "exposure": "arm", "strata": "site"}, None, "refuse")
+    assert e.value.reason == "invalid_roles"
+    assert validate_run(card, COUNT_META, {"outcome": "n", "exposure": "arm", "person_time": "pt"}, None, "refuse")
