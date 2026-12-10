@@ -1072,6 +1072,17 @@ run_check <- function(pc, roles, data, args) {
       list(ok = (is.null(p$min) || k >= p$min) && (is.null(p$max) || k <= p$max),
            detail = sprintf("%s has %d column(s)", p$role, k))
     },
+    role_requires = {
+      # TK5: when params$role is bound, params$requires must be bound too.
+      ok <- is.null(roles[[p$role]]) || !is.null(roles[[p$requires]])
+      list(ok = ok, detail = sprintf("%s %s, %s %s", p$role, if (is.null(roles[[p$role]])) "unbound" else "bound",
+                                     p$requires, if (is.null(roles[[p$requires]])) "unbound" else "bound"))
+    },
+    any_missing = {
+      # TK5: some value of the role's column(s) is missing.
+      k <- sum(is.na(data[roles[[p$role]]]))
+      list(ok = k > 0, detail = sprintf("%s has %d missing value(s)", p$role, k))
+    },
     n_levels = {
       x <- data[[roles[[p$role]]]]
       k <- length(unique(x))

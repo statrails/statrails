@@ -1,0 +1,111 @@
+id: missing_data.missingness_summary
+version: 0.1.0
+status: draft
+title: How much data is missing, its patterns, and dropout by visit
+toolkit: missing_data
+estimand:
+  concept: missingness_summary
+  stato: null  # TODO: map
+  summary: >
+    For each variable (per group and per visit, when bound): the number of
+    rows, the number and percent missing. The missing-data patterns (which
+    variables are missing together) with their row counts. With a subject ID
+    and a visit, also the subject x visit rows absent from the data, and each
+    subject's dropout type over the visits: complete, monotone (dropout),
+    intermittent, or all missing.
+method:
+  concept: descriptive_statistics
+  stato: null  # TODO: map
+  name: Counts of missing values; missing-data patterns (mice::md.pattern)
+  package: mice
+  function: md.pattern
+description: >
+  Describe missing data before choosing how to handle it: how many values
+  are missing in each variable, overall, by group (e.g. study arm) and by
+  visit; which variables are missing together (missing-data patterns); and,
+  for repeated measurements, how many subjects dropped out (monotone
+  missingness) versus missed a visit and came back (intermittent). Call it
+  with na_action = available_case, so the missing values are kept and
+  counted. Describes; it does not test or impute.
+aliases: [missing data, missing values, missingness, how much data is missing, percent missing, number missing, missing data pattern, missingness pattern, md.pattern, dropout, dropout by visit, withdrawal by visit, monotone missingness, intermittent missingness, completers, attrition]
+when_to_use:
+  - Before any analysis with missing values, to see how much is missing and where
+  - Comparing the amount of missing data between study arms
+  - Describing dropout over the visits of a longitudinal study (bind subject_id and visit)
+when_not_to_use:
+  - situation: Testing whether the data are missing completely at random (MCAR)
+    redirect: missing_data.mcar_test
+  - situation: Counts and percentages of the levels of a categorical variable
+    redirect: descriptive.summary_categorical
+  - situation: Imputing missing values under missing at random for a single-visit analysis (use na_action multiple_imputation on the analysis tool)
+    redirect: continuous.ancova_adjusted_mean_difference
+  - situation: A treatment comparison at the last visit under a reference-based assumption after dropout
+    redirect: missing_data.reference_based_mi  # planned (TK5 M4)
+data_roles:
+  required: [variable]
+  optional: [group, subject_id, visit]
+  types:
+    variable: [numeric, factor, binary]
+arguments:
+  - name: overall
+    type: boolean
+    default: true
+    allowed: [true, false]
+    doc: With a group, also give "Overall" rows (all groups pooled). Ignored without a group.
+na_policy:
+  variable: [available_case]
+  group: [refuse]
+  subject_id: [refuse]
+  visit: [refuse]
+preconditions:
+  - check: role_requires
+    params: {role: subject_id, requires: visit}
+    on_fail: refuse
+    message: >
+      subject_id is used with visit (to count absent subject x visit rows and
+      dropout types); bind visit too, or leave subject_id unbound.
+assumptions: []
+call: |
+  missingness_summary_table(data, {variable}, group = {group}, subject_id = {subject_id}, visit = {visit}, overall = {overall})
+outputs:
+  - {name: type, type: string, doc: '"variable" (counts per variable), "pattern" (missing-data patterns) or "dropout" (subjects by dropout type; with subject_id and visit).'}
+  - {name: variable, type: string, doc: The variable (variable and dropout rows).}
+  - {name: visit, type: string, doc: The visit (variable rows); present only when visit is bound.}
+  - {name: group, type: string, doc: 'The group level, or "Overall" (pattern rows are always Overall).'}
+  - {name: pattern, type: string, doc: 'Pattern rows: the variables missing together, or "complete". Dropout rows: complete, monotone, intermittent or all_missing.'}
+  - {name: "n", type: integer, doc: 'Variable rows: rows in the cell. Pattern rows: rows with the pattern. Dropout rows: subjects.'}
+  - {name: n_missing, type: integer, doc: 'Variable rows: missing values. Pattern rows: number of variables missing.'}
+  - {name: n_absent, type: integer, doc: Variable rows with subject_id and visit bound - subjects (of the group) with no row at this visit.}
+  - {name: pct_missing, type: numeric, doc: 'Variable rows: 100 * (n_missing + n_absent) / (n + n_absent). Pattern rows: percent of all rows.'}
+interpretation:
+  guide: >
+    Report the percent missing per variable and per arm, e.g. "Cholesterol
+    was missing for 10 of 25 participants (40%)". With repeated measures,
+    give missingness by visit and arm and the number of subjects who dropped
+    out (monotone) vs. missed visits intermittently. Differences in
+    missingness between arms are a warning sign for bias.
+  pitfalls:
+    - The amount of missing data says nothing about why it is missing; a small amount can still bias results if it is related to the outcome.
+    - Absent rows (a subject with no record at a visit) are missing data too; bind subject_id and visit so they are counted.
+    - A monotone pattern is consistent with dropout but doesn't show its reason (lack of efficacy, adverse event, or administrative).
+follow_ups:
+  - tool: missing_data.mcar_test
+    reason: Little's test of whether the numeric variables are missing completely at random.
+golden_tests:
+  - name: nhanes2 missing values per variable and patterns vs base R
+    dataset: mice::nhanes2
+    roles: {variable: [age, hyp, bmi, chl]}
+    na_action: available_case
+    expected:
+      - {type: variable, variable: age, group: Overall, "n": 25, n_missing: 0, pct_missing: 0}
+      - {type: variable, variable: hyp, group: Overall, "n": 25, n_missing: 8, pct_missing: 32}
+      - {type: variable, variable: bmi, group: Overall, "n": 25, n_missing: 9, pct_missing: 36}
+      - {type: variable, variable: chl, group: Overall, "n": 25, n_missing: 10, pct_missing: 40}
+      - {type: pattern, pattern: complete, "n": 13, n_missing: 0}
+      - {type: pattern, pattern: chl, "n": 3, n_missing: 1}
+      - {type: pattern, pattern: bmi, "n": 1, n_missing: 1}
+      - {type: pattern, pattern: "hyp, bmi", "n": 1, n_missing: 2}
+      - {type: pattern, pattern: "hyp, bmi, chl", "n": 7, n_missing: 3}
+    tolerance: 1.0e-12
+    source: cross_package
+    cross_check: "colSums(is.na(mice::nhanes2)); table(apply(is.na(nhanes2), 1, paste, collapse = '')) for the patterns"

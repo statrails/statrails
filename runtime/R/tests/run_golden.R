@@ -23,7 +23,8 @@ local({
 })
 source(file.path(STATRAILS_RUNTIME_DIR, "run_tool.R"))
 
-KEY_FIELDS <- c("group", "term", "measure", "cause", "visit", "variable", "level", "variable1", "variable2", "first", "second", "stat")
+KEY_FIELDS <- c("group", "term", "measure", "cause", "visit", "variable", "level", "variable1", "variable2", "first", "second", "stat",
+                "type", "pattern")
 RESPONSE_FIELDS <- c("status", "reason", "check", "n_missing", "n_used", "n_dropped")
 
 parse_cli <- function(args) {
