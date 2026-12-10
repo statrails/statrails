@@ -7,6 +7,7 @@ worker.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import os
 import secrets
@@ -14,7 +15,10 @@ import time
 from pathlib import Path
 from typing import Any
 
+from mcp.server.auth.middleware.auth_context import get_access_token
+from mcp.server.auth.settings import AuthSettings, ClientRegistrationOptions, RevocationOptions
 from mcp.server.mcpserver import MCPServer
+from mcp.server.transport_security import TransportSecuritySettings
 from starlette.applications import Starlette
 from starlette.routing import WebSocketRoute
 from starlette.websockets import WebSocket, WebSocketDisconnect
@@ -23,9 +27,11 @@ from statrails import __version__
 from statrails.paths import TOOLKITS_DIR, card_sha256s, load_cards
 from statrails.roletypes import card_roles
 from statrails.search import BM25, BM25Search, filter_reasons, signature_from_metadata, tokenize
+from statrails.server.accounts import RETENTIONS, Accounts
 from statrails.server.eventlog import EventLog
-from statrails.server.registry import JOB_TIMEOUT, Registry, WorkerConn
-from statrails.server.runs import RunStore, build_audit_card
+from statrails.server.oauth import CALLBACK_PATH, GoogleProxyProvider, PublicConfig
+from statrails.server.registry import JOB_TIMEOUT, LOCAL_OWNER, PUBLIC_LIMITS, HelloRefused, Limits, Registry, WorkerConn
+from statrails.server.runs import RunStore, build_audit_card, purge_user
 from statrails.server.validation import ValidationError, eligible_columns, validate_run
 
 log = logging.getLogger("statrails.server")
@@ -33,11 +39,42 @@ log = logging.getLogger("statrails.server")
 SEARCH_FIELDS = ["title", "aliases", "description"]
 DEFAULT_TOKEN = "statrails-dev"
 WORKER_PROTOCOL = 2  # oldest worker protocol this server accepts
+WS_MAX_SIZE = 16 * 1024 * 1024  # worker WebSocket messages are capped at 16 MiB (uvicorn ws_max_size)
+SWEEP_INTERVAL = 3600.0  # public mode: retention sweep at startup and hourly
 
 WORKER_HINT = (
     "Start a worker in another terminal: "
     "`statrails worker connect --server ws://127.0.0.1:8000/worker --token <STATRAILS_TOKEN> --name laptop`."
 )
+PUBLIC_WORKER_HINT = (
+    "Start a worker on the machine with your data: "
+    "`statrails worker connect --server wss://{host}/worker --token <your worker token> --name laptop`."
+)
+
+
+class ConfigError(Exception):
+    """Invalid server configuration; the server refuses to start."""
+
+
+def auth_mode() -> str:
+    """"local" (STATRAILS_AUTH unset) or "google" (public mode)."""
+    mode = (os.environ.get("STATRAILS_AUTH") or "").strip().lower()
+    if mode in ("", "local"):
+        return "local"
+    if mode == "google":
+        return "google"
+    raise ConfigError(f"STATRAILS_AUTH must be unset or 'google', not {mode!r}.")
+
+
+def public_config_from_env() -> PublicConfig:
+    """Public mode settings; ConfigError names every missing variable."""
+    names = ("STATRAILS_PUBLIC_URL", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET")
+    missing = [n for n in names if not os.environ.get(n)]
+    if missing:
+        raise ConfigError(f"STATRAILS_AUTH=google needs {', '.join(missing)}.")
+    extra = {"data_notice_url": os.environ["STATRAILS_DATA_NOTICE_URL"]} if os.environ.get("STATRAILS_DATA_NOTICE_URL") else {}
+    return PublicConfig(os.environ["STATRAILS_PUBLIC_URL"], os.environ["GOOGLE_CLIENT_ID"],
+                        os.environ["GOOGLE_CLIENT_SECRET"], **extra)
 
 INSTRUCTIONS = """\
 StatRails runs validated statistical tools on datasets that stay on the user's machine.
@@ -159,17 +196,66 @@ class StatRailsServer:
         trace_path: Path | None = None,
         job_timeout: float = JOB_TIMEOUT,
         runs_dir: Path | None = None,
+        public: PublicConfig | None = None,
+        accounts: Accounts | None = None,
+        google_transport=None,
+        limits: Limits | None = None,
     ):
+        """Local mode when `public` is None (shared worker `token`, every
+        caller is owner "local"). Public mode with a PublicConfig: Google
+        OAuth on /mcp, per-user worker tokens from `accounts`, per-owner
+        isolation and limits. `google_transport` is an httpx transport for
+        tests (a fake Google)."""
+        if public is not None and trace_path is not None:
+            raise ConfigError("WebSocket tracing (STATRAILS_WS_TRACE) is not allowed in public mode.")
         self.token = token
+        self.public = public
         self.cards = load_cards(cards_dir)
         self.card_sha256 = card_sha256s(cards_dir)
         self.runs = RunStore(runs_dir)
         self.search_index = BM25Search(self.cards, SEARCH_FIELDS)
-        self.registry = Registry(trace_path=trace_path)
+        self.registry = Registry(trace_path=trace_path, limits=limits or (PUBLIC_LIMITS if public else Limits()))
         self.events = EventLog(log_path)
         self.job_timeout = job_timeout
-        self.mcp = MCPServer(name="statrails", instructions=INSTRUCTIONS, version=__version__)
+        self.sweep_interval = SWEEP_INTERVAL
+        self.sweep_runs = 0  # retention sweeps done (public mode)
+        if public is None:
+            self.accounts = None
+            self.oauth = None
+            self.worker_hint = WORKER_HINT
+            self.mcp = MCPServer(name="statrails", instructions=INSTRUCTIONS, version=__version__)
+        else:
+            self.accounts = accounts or Accounts()
+            self.oauth = GoogleProxyProvider(self.accounts, public, transport=google_transport)
+            self.worker_hint = PUBLIC_WORKER_HINT.format(host=public.host)
+            auth = AuthSettings(
+                issuer_url=public.public_url,
+                resource_server_url=public.resource_url,
+                client_registration_options=ClientRegistrationOptions(enabled=True),
+                revocation_options=RevocationOptions(enabled=True),
+                validate_token_resource=True,
+            )
+            self.mcp = MCPServer(name="statrails", instructions=INSTRUCTIONS, version=__version__,
+                                 auth=auth, auth_server_provider=self.oauth)
+            self.mcp.custom_route(CALLBACK_PATH, methods=["GET"])(self.oauth.google_callback)
         self._register_tools()
+
+    # -------------------------------------------------------- caller / log
+
+    def _caller(self) -> str:
+        """The owner of the current MCP call: the signed-in email in public mode, "local" otherwise."""
+        if self.public is None:
+            return LOCAL_OWNER
+        token = get_access_token()
+        if token is None or not token.subject:
+            raise PermissionError("No signed-in user on this request.")
+        return token.subject
+
+    def _retention(self, owner: str) -> str:
+        return self.accounts.retention(owner) if self.accounts is not None else "full"
+
+    def _log(self, event: dict, owner: str) -> dict:
+        return self.events.append(event, owner, self._retention(owner))
 
     # ------------------------------------------------------------- MCP tools
 
@@ -181,7 +267,7 @@ class StatRailsServer:
             """Show connected workers and the catalog of datasets they serve (description, rows,
             number of columns, hash, and the role-marked columns). Call this first; use
             describe_dataset for a dataset's columns."""
-            return self.check_status()
+            return self.check_status(self._caller())
 
         @mcp.tool()
         async def describe_dataset(dataset_id: str, query: str | None = None, columns: list[str] | None = None,
@@ -191,7 +277,7 @@ class StatRailsServer:
             (only the role columns for larger ones). `query` searches column names and labels
             (e.g. "hemoglobin", "time to progression") and returns the best k; `columns` looks
             up exact column names."""
-            return self.describe_dataset(dataset_id, query, columns, k)
+            return self.describe_dataset(dataset_id, query, columns, k, owner=self._caller())
 
         @mcp.tool()
         async def search_tools(query: str, dataset_id: str, k: int = 5, user_question: str | None = None,
@@ -205,7 +291,7 @@ class StatRailsServer:
             the column(s) the question measures, e.g. ["AGE"] for "compare age by sex", or the time
             and event columns for a survival question. Tools that can't take them as their outcome
             are filtered out. Pass them when you can identify them; omit them when unsure."""
-            return self.search_tools(query, dataset_id, k, user_question, endpoint_columns)
+            return self.search_tools(query, dataset_id, k, user_question, endpoint_columns, owner=self._caller())
 
         @mcp.tool()
         async def run_tool(
@@ -220,7 +306,7 @@ class StatRailsServer:
             `args` are the tool's arguments (see search_tools). `na_action` is "refuse" (default)
             or "complete_case"; only use "complete_case" after the user agreed to drop rows with
             missing values."""
-            return await self.run_tool(tool_id, dataset_id, roles, args, na_action)
+            return await self.run_tool(tool_id, dataset_id, roles, args, na_action, owner=self._caller())
 
         @mcp.tool()
         async def export_run(run_id: str, include_script: bool = True) -> dict:
@@ -228,16 +314,43 @@ class StatRailsServer:
             script that recomputes its result from the source data (no StatRails needed). Use it
             when the user asks how a result was computed or wants to rerun it. `run_id` is the
             run_id returned by run_tool."""
-            return self.export_run(run_id, include_script)
+            return self.export_run(run_id, include_script, owner=self._caller())
 
-    def export_run(self, run_id: str, include_script: bool = True) -> dict:
+        if self.public is not None:
+            @mcp.tool()
+            async def set_data_retention(mode: str) -> dict:
+                """Choose what the StatRails server keeps about your use. "full" (default while
+                StatRails is in development): the event log of your calls, and audit cards and
+                scripts of your runs. "minimal": only tool ids, statuses and timings in the event
+                log, and audit cards deleted after 24 h. Switching to "minimal" also deletes your
+                earlier event-log lines and runs. Only call this when the user asks."""
+                return self.set_data_retention(mode, owner=self._caller())
+
+    def set_data_retention(self, mode: str, owner: str) -> dict:
+        if self.accounts is None:
+            return {"status": "error", "reason": "not_public",
+                    "message": "Data retention settings exist only on the hosted server."}
+        if mode not in RETENTIONS:
+            self._log({"mcp_tool": "set_data_retention", "status": "error", "reason": "bad_mode"}, owner)
+            return {"status": "error", "reason": "bad_mode", "message": f"mode must be one of {list(RETENTIONS)}."}
+        self.accounts.set_retention(owner, mode)
+        out = {"status": "ok", "retention": mode}
+        if mode == "minimal":
+            # Same routine as `statrails admin purge`; the change event is written after it.
+            out["purged"] = purge_user(owner, self.events, self.runs)
+        self._log({"mcp_tool": "set_data_retention", "status": "ok", "reason": f"set_{mode}"}, owner)
+        return out
+
+    def export_run(self, run_id: str, include_script: bool = True, owner: str = LOCAL_OWNER) -> dict:
         event = {"mcp_tool": "export_run", "run_id": run_id, "include_script": include_script}
-        run = self.runs.load(run_id)
+        run = self.runs.load(run_id, owner)
         if run is None:
-            self.events.append({**event, "status": "error", "reason": "unknown_run"})
+            self._log({**event, "status": "error", "reason": "unknown_run"}, owner)
             return {"status": "error", "reason": "unknown_run",
                     "message": f"No run '{run_id}'. Use the run_id returned by run_tool."}
-        out = {"status": "ok", "run_id": run_id, "audit": run["audit"], "paths": run["paths"]}
+        out = {"status": "ok", "run_id": run_id, "audit": run["audit"]}
+        if self.public is None:
+            out["paths"] = run["paths"]  # server-absolute paths only make sense locally
         if include_script:
             out["script"] = run["script"]
             if run["script"] is None:
@@ -245,30 +358,34 @@ class StatRailsServer:
             else:
                 out["script_usage"] = ("Save as script.R and run it from the StatRails repo root with "
                                        "`pixi run Rscript script.R`; it needs only the pinned R packages.")
-        self.events.append({**event, "status": "ok", "has_script": run["script"] is not None})
+        self._log({**event, "status": "ok", "has_script": run["script"] is not None}, owner)
         return out
 
-    def check_status(self) -> dict:
+    def check_status(self, owner: str = LOCAL_OWNER) -> dict:
         workers = [
             {"name": w.name, "connected_at": w.connected_at, "datasets": sorted(w.datasets)}
-            for w in self.registry.workers.values()
+            for w in self.registry.workers_of(owner)
         ]
-        datasets = [_dataset_summary(worker, meta) for worker, meta in self.registry.all_datasets()]
+        datasets = [_dataset_summary(worker, meta) for worker, meta in self.registry.all_datasets(owner)]
         if not workers:
-            next_steps = f"No worker is connected, so no datasets are available. {WORKER_HINT}"
+            next_steps = f"No worker is connected, so no datasets are available. {self.worker_hint}"
         else:
             next_steps = ("Call search_tools(query, dataset_id) with the analysis question, then run_tool. "
                           "Use describe_dataset(dataset_id, query=...) to find columns.")
-        self.events.append({"mcp_tool": "check_status", "status": "ok", "n_workers": len(workers),
-                            "datasets": [d["id"] for d in datasets]})
-        return {"workers": workers, "datasets": datasets, "n_tools": len(self.cards), "next_steps": next_steps}
+        self._log({"mcp_tool": "check_status", "status": "ok", "n_workers": len(workers),
+                   "datasets": [d["id"] for d in datasets]}, owner)
+        out = {"workers": workers, "datasets": datasets, "n_tools": len(self.cards), "next_steps": next_steps}
+        if self.public is not None:
+            out["account"] = {"email": owner, "retention": self._retention(owner),
+                              "data_notice_url": self.public.data_notice_url}
+        return out
 
     def describe_dataset(self, dataset_id: str, query: str | None = None, columns: list[str] | None = None,
-                         k: int = 20) -> dict:
+                         k: int = 20, owner: str = LOCAL_OWNER) -> dict:
         event = {"mcp_tool": "describe_dataset", "dataset_id": dataset_id, "query": query, "columns": columns, "k": k}
-        found = self._dataset_or_error(dataset_id)
+        found = self._dataset_or_error(dataset_id, owner)
         if isinstance(found, dict):
-            self.events.append({**event, "status": "error", "reason": found["reason"]})
+            self._log({**event, "status": "error", "reason": found["reason"]}, owner)
             return found
         _, meta = found
         cols = meta["columns"]
@@ -293,21 +410,23 @@ class StatRailsServer:
                 f"{dataset_id} has {len(cols)} columns; only the role columns are listed. Pass `query` "
                 "(words from a column name or label) or `columns` (exact names) to see others."
             )
-        self.events.append({**event, "status": "ok", "returned": [c["name"] for c in out["columns"]]})
+        self._log({**event, "status": "ok", "returned": [c["name"] for c in out["columns"]]}, owner)
         return out
 
-    def _dataset_or_error(self, dataset_id: str) -> tuple[WorkerConn, dict] | dict:
-        found = self.registry.dataset(dataset_id)
+    def _dataset_or_error(self, dataset_id: str, owner: str = LOCAL_OWNER) -> tuple[WorkerConn, dict] | dict:
+        """The caller's dataset, or the error to return. Another owner's
+        dataset gets exactly the same error as one that does not exist."""
+        found = self.registry.dataset(dataset_id, owner)
         if found is not None:
             return found
-        if not self.registry.workers:
+        if not self.registry.workers_of(owner):
             return {
                 "status": "error",
                 "reason": "no_worker",
                 "message": f"No worker is connected, so dataset '{dataset_id}' is not available. "
-                f"Call check_status to see connected workers and datasets. {WORKER_HINT}",
+                f"Call check_status to see connected workers and datasets. {self.worker_hint}",
             }
-        available = sorted(self.registry.dataset_owner)
+        available = self.registry.dataset_ids(owner)
         return {
             "status": "error",
             "reason": "unknown_dataset",
@@ -323,19 +442,19 @@ class StatRailsServer:
         return out
 
     def search_tools(self, query: str, dataset_id: str, k: int = 5, user_question: str | None = None,
-                     endpoint_columns: list[str] | None = None) -> dict:
+                     endpoint_columns: list[str] | None = None, owner: str = LOCAL_OWNER) -> dict:
         event = {"mcp_tool": "search_tools", "query": query, "dataset_id": dataset_id, "k": k,
                  "user_question": user_question}
         if endpoint_columns is not None:
             event["endpoint_columns"] = endpoint_columns
-        found = self._dataset_or_error(dataset_id)
+        found = self._dataset_or_error(dataset_id, owner)
         if isinstance(found, dict):
-            self.events.append({**event, "status": "error", "reason": found["reason"]})
+            self._log({**event, "status": "error", "reason": found["reason"]}, owner)
             return found
         _, meta = found
         problem = _endpoint_problem(endpoint_columns, meta)
         if problem:
-            self.events.append({**event, "status": "error", "reason": "invalid_arguments"})
+            self._log({**event, "status": "error", "reason": "invalid_arguments"}, owner)
             return {"status": "error", "reason": "invalid_arguments", "message": problem}
         endpoint = list(endpoint_columns) if endpoint_columns else None
         signature = signature_from_metadata(meta)
@@ -356,12 +475,13 @@ class StatRailsServer:
                     f"No tool can take {', '.join(endpoint)} as its endpoint on this dataset. Check the endpoint "
                     "column(s) with describe_dataset, or search again without endpoint_columns."
                 )
-        self.events.append({**event, "status": "ok", "results": [r["id"] for r in result["results"]],
-                            "scores": [r["score"] for r in result["results"]],
-                            "filtered_out": [f["id"] for f in result["filtered_out"]]})
+        self._log({**event, "status": "ok", "results": [r["id"] for r in result["results"]],
+                   "scores": [r["score"] for r in result["results"]],
+                   "filtered_out": [f["id"] for f in result["filtered_out"]]}, owner)
         return result
 
-    async def run_tool(self, tool_id: str, dataset_id: str, roles: dict | None, args: dict | None, na_action: str | None) -> dict:
+    async def run_tool(self, tool_id: str, dataset_id: str, roles: dict | None, args: dict | None, na_action: str | None,
+                       owner: str = LOCAL_OWNER) -> dict:
         started = time.perf_counter()
         event: dict[str, Any] = {
             "event_id": self.events.new_id(),
@@ -374,19 +494,25 @@ class StatRailsServer:
             "dispatched": False,
         }
         response: dict[str, Any] = {"status": "error", "reason": "internal_error", "message": "Unexpected server error."}
+        refused = self.registry.start_run(owner)
         try:
-            response = await self._run_tool(event, tool_id, dataset_id, roles, args, na_action)
+            if refused:
+                response = {"status": "error", "reason": "rate_limited", "message": refused}
+            else:
+                response = await self._run_tool(event, tool_id, dataset_id, roles, args, na_action, owner)
         except Exception as e:  # logged below; the event is still written
             log.exception("run_tool failed")
             response = {"status": "error", "reason": "internal_error", "message": f"{type(e).__name__}: {e}"}
         finally:
+            if not refused:
+                self.registry.finish_run(owner)
             event["status"] = response.get("status")
             if response.get("reason"):
                 event["reason"] = response["reason"]
             if response.get("message"):
                 event["message"] = response["message"]
             event.setdefault("timings", {})["server_seconds"] = round(time.perf_counter() - started, 3)
-            self.events.append(event)
+            self._log(event, owner)
         if event["dispatched"]:
             response["run_id"] = event["event_id"]  # export_run(run_id) returns its audit card
         response["provenance_id"] = event["event_id"]  # deprecated alias of run_id
@@ -399,12 +525,12 @@ class StatRailsServer:
         same = [t for t in visit if t.split(".")[0] == card["id"].split(".")[0]]
         return sorted(same or visit)
 
-    async def _run_tool(self, event: dict, tool_id: str, dataset_id: str, roles, args, na_action) -> dict:
+    async def _run_tool(self, event: dict, tool_id: str, dataset_id: str, roles, args, na_action, owner: str) -> dict:
         card = self.cards.get(tool_id)
         if card is None:
             return {"status": "error", "reason": "unknown_tool",
                     "message": f"No tool '{tool_id}'. Use search_tools to find tool ids."}
-        found = self._dataset_or_error(dataset_id)
+        found = self._dataset_or_error(dataset_id, owner)
         if isinstance(found, dict):
             return found
         conn, meta = found
@@ -424,6 +550,10 @@ class StatRailsServer:
             "na_action": na_action or "refuse",
             "run_id": event["event_id"],
         }
+        if not await self._worker_still_authorized(conn):
+            return {"status": "error", "reason": "worker_revoked",
+                    "message": f"Worker '{conn.name}' is no longer authorized (its token was revoked or the "
+                    "account disabled), so it was disconnected. Connect a worker with a valid token."}
         event.update({"dispatched": True, "worker": conn.name, "card_version": card["version"],
                       "dataset_hash": meta.get("hash")})
         started = time.perf_counter()
@@ -444,7 +574,7 @@ class StatRailsServer:
         audit = build_audit_card(
             run_id=event["event_id"], card=card, card_sha256=self.card_sha256.get(tool_id), dataset_meta=meta,
             job=job, worker=conn.name, runtime=conn.runtimes.get(card.get("runtime", "r")) or {},
-            response=r, timings=event["timings"],
+            response=r, timings=event["timings"], owner=owner, retention=self._retention(owner),
         )
         script = r.get("script") if r.get("status") == "ok" else None
         event["run_files"] = self.runs.write(audit, script)
@@ -485,9 +615,13 @@ class StatRailsServer:
         except (asyncio.TimeoutError, WebSocketDisconnect, ValueError):
             await ws.close(code=1008)
             return
+        if not isinstance(hello, dict):
+            await ws.close(code=1008)
+            return
         name = str(hello.get("worker") or "worker")
         self.registry.trace("from_worker", name, {**hello, "token": "***"})
-        if hello.get("type") != "hello" or not secrets.compare_digest(str(hello.get("token", "")), self.token):
+        owner, token_sha256 = self._worker_identity(hello)
+        if hello.get("type") != "hello" or owner is None:
             msg = {"type": "error", "message": "Invalid hello or token."}
             self.registry.trace("to_worker", name, msg)
             await ws.send_json(msg)
@@ -508,14 +642,28 @@ class StatRailsServer:
         async def send(message: dict) -> None:
             await ws.send_json(message)
 
+        async def close(code: int) -> None:
+            with contextlib.suppress(Exception):
+                await ws.close(code=code)
+
         conn = WorkerConn(
             name=name,
             send=send,
             datasets={d["id"]: d for d in hello.get("datasets") or []},
             cards=hello.get("cards") or {},
             runtimes=hello.get("runtimes") or {},
+            owner=owner,
+            token_sha256=token_sha256,
+            close=close,
         )
-        self.registry.add_worker(conn)
+        try:
+            self.registry.add_worker(conn)
+        except HelloRefused as e:
+            msg = {"type": "error", "message": str(e)}
+            self.registry.trace("to_worker", name, msg)
+            await ws.send_json(msg)
+            await ws.close(code=1008)
+            return
         welcome = {"type": "welcome"}
         self.registry.trace("to_worker", name, welcome)
         await ws.send_json(welcome)
@@ -526,15 +674,81 @@ class StatRailsServer:
                 self.registry.trace("from_worker", name, message)
                 if message.get("type") == "result":
                     self.registry.resolve(conn, message)
-        except WebSocketDisconnect:
+        except (WebSocketDisconnect, RuntimeError):  # RuntimeError: we closed it (token revoked)
             pass
         finally:
             self.registry.remove_worker(conn)
             log.info("worker %s disconnected", name)
 
+    def _worker_identity(self, hello: dict) -> tuple[str | None, str | None]:
+        """(owner, token sha256) for the hello's token, or (None, None) if refused.
+        Local mode: the shared token, owner "local". Public mode: a live
+        per-user worker token of an enabled account."""
+        token = str(hello.get("token", ""))
+        if self.accounts is None:
+            return (LOCAL_OWNER, None) if secrets.compare_digest(token, self.token) else (None, None)
+        found = self.accounts.worker_token_owner(token)
+        return found if found else (None, None)
+
+    async def _worker_still_authorized(self, conn: WorkerConn) -> bool:
+        """Public mode, before each dispatch: the worker's token must still be
+        live and its account enabled. If not, close the WebSocket (1008)."""
+        if self.accounts is None:
+            return True
+        if conn.token_sha256 and self.accounts.worker_token_active(conn.token_sha256):
+            return True
+        log.info("worker %s of %s is no longer authorized; closing", conn.name, conn.owner)
+        self.registry.remove_worker(conn)
+        if conn.close is not None:
+            await conn.close(1008)
+        return False
+
+    # ------------------------------------------------------------ retention
+
+    def sweep(self) -> int:
+        """Delete minimal-retention runs older than 24 h and expired OAuth rows."""
+        n = self.runs.sweep_minimal()
+        if self.accounts is not None:
+            self.accounts.sweep_expired()
+        self.sweep_runs += 1
+        return n
+
+    async def _sweep_loop(self) -> None:
+        while True:
+            try:
+                n = await asyncio.to_thread(self.sweep)
+                if n:
+                    log.info("retention sweep deleted %d run(s)", n)
+            except Exception:
+                log.exception("retention sweep failed")
+            await asyncio.sleep(self.sweep_interval)
+
     def asgi_app(self) -> Starlette:
-        app = self.mcp.streamable_http_app()
+        security = None
+        if self.public is not None:
+            # Caddy forwards api.statrails.com to 127.0.0.1; let the SDK's DNS-rebinding check accept it.
+            security = TransportSecuritySettings(
+                enable_dns_rebinding_protection=True,
+                allowed_hosts=["127.0.0.1:*", "localhost:*", "[::1]:*", self.public.host],
+                allowed_origins=["http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*", self.public.public_url],
+            )
+        app = self.mcp.streamable_http_app(transport_security=security)
         app.router.routes.append(WebSocketRoute("/worker", self.worker_endpoint))
+        if self.public is not None:
+            sdk_lifespan = app.router.lifespan_context  # starts the SDK session manager; must still run
+
+            @contextlib.asynccontextmanager
+            async def lifespan(a):
+                async with sdk_lifespan(a):
+                    task = asyncio.create_task(self._sweep_loop())
+                    try:
+                        yield
+                    finally:
+                        task.cancel()
+                        with contextlib.suppress(asyncio.CancelledError):
+                            await task
+
+            app.router.lifespan_context = lifespan
         return app
 
 
@@ -547,7 +761,16 @@ def server_token() -> str:
 
 
 def create_server(**kwargs) -> StatRailsServer:
+    """The server for the environment. Raises ConfigError (the CLI exits
+    non-zero) for STATRAILS_AUTH=google without its settings, or with
+    STATRAILS_WS_TRACE set."""
     trace = os.environ.get("STATRAILS_WS_TRACE")
+    if auth_mode() == "google":
+        if trace:
+            raise ConfigError("STATRAILS_WS_TRACE is not allowed with STATRAILS_AUTH=google (it would log worker traffic).")
+        kwargs.setdefault("public", public_config_from_env())
+        kwargs.setdefault("token", "")  # no shared worker token in public mode
+        return StatRailsServer(**kwargs)
     kwargs.setdefault("token", server_token())
     if trace:
         kwargs.setdefault("trace_path", Path(trace))

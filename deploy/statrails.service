@@ -1,0 +1,28 @@
+# systemd unit for the public StatRails server.
+# Install: sudo cp deploy/statrails.service /etc/systemd/system/ && sudo systemctl daemon-reload
+# Settings (STATRAILS_AUTH=google, STATRAILS_PUBLIC_URL, GOOGLE_CLIENT_ID,
+# GOOGLE_CLIENT_SECRET, STATRAILS_HOME) live in /etc/statrails/env, mode 600,
+# owned by root: systemd reads it before dropping to the statrails user.
+
+[Unit]
+Description=StatRails MCP server (public mode)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=statrails
+Group=statrails
+EnvironmentFile=/etc/statrails/env
+WorkingDirectory=/opt/statrails/statrails
+ExecStart=/opt/statrails/venv/bin/statrails server --port 8000
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/statrails/home
+
+[Install]
+WantedBy=multi-user.target

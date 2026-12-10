@@ -115,3 +115,24 @@ def test_websocket_round_trip(prepared):
     assert r["name"] == "r" and r["r_version"] == "4.5.1"
     assert set(r["isolation"]) >= {"collate", "tz", "threads", "profiles_skipped"}
     assert r["tools"]["survival.km_median"]["calls"] == ["survival::survfit"]
+
+
+def test_wss_uses_certifi_not_os_store(monkeypatch, tmp_path):
+    """A wss:// worker verifies against certifi (or $SSL_CERT_FILE), not the OS store."""
+    import ssl
+
+    import certifi
+
+    from statrails.worker.client import tls_context
+
+    seen = []
+    real = ssl.create_default_context
+    monkeypatch.setattr(ssl, "create_default_context", lambda **kw: seen.append(kw) or real(**kw))
+    monkeypatch.delenv("SSL_CERT_FILE", raising=False)
+    assert tls_context("ws://127.0.0.1:8000/worker") is None
+    assert isinstance(tls_context("wss://api.statrails.com/worker"), ssl.SSLContext)
+    own = tmp_path / "company-ca.pem"
+    own.write_bytes(open(certifi.where(), "rb").read())
+    monkeypatch.setenv("SSL_CERT_FILE", str(own))
+    tls_context("wss://api.statrails.com/worker")
+    assert seen == [{"cafile": certifi.where()}, {"cafile": str(own)}]

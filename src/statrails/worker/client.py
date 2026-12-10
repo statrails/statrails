@@ -16,6 +16,8 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
+import ssl
 import time
 from pathlib import Path
 
@@ -27,6 +29,21 @@ from statrails.worker.runtimes import Runtime, default_runtimes
 from statrails.worker.runtimes.r import error_response as _error
 
 log = logging.getLogger("statrails.worker")
+
+
+def tls_context(server_url: str) -> ssl.SSLContext | None:
+    """Certificate verification for wss:// servers: the file in $SSL_CERT_FILE
+    if set (e.g. a company proxy CA), else certifi's Mozilla bundle. Not the OS
+    store: on Windows, Python 3.11 (OpenSSL 1.1.1) rejects the valid Let's
+    Encrypt chain of api.statrails.com as "certificate has expired" through it."""
+    if not server_url.startswith("wss://"):
+        return None
+    cafile = os.environ.get("SSL_CERT_FILE")
+    if not cafile:
+        import certifi
+
+        cafile = certifi.where()
+    return ssl.create_default_context(cafile=cafile)
 
 PROTOCOL_VERSION = 2
 
@@ -117,7 +134,7 @@ class Worker:
 
     async def serve_once(self) -> None:
         """Connect, say hello, then handle jobs until the connection closes."""
-        async with websockets.connect(self.server_url, max_size=2**24) as ws:
+        async with websockets.connect(self.server_url, max_size=2**24, ssl=tls_context(self.server_url)) as ws:
             await ws.send(json.dumps(self.hello()))
             reply = json.loads(await ws.recv())
             if reply.get("type") != "welcome":
