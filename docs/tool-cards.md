@@ -383,10 +383,13 @@ preconditions, its declared calls traced and the required-calls check, and
 the `n_model` check. `id` must be a declared subtool of the running tool.
 
 **`na_action` rule.** The composing tool chooses each subtool's
-`na_action`: a summarizing subtool gets the parent's `na_action`; an
-inferential subtool (a test, an SMD) gets `complete_case` on the rows it is
-passed, so it uses that variable's complete rows and reports its own n
-(`record$n_used`, `record$n_dropped`).
+`na_action`. In summary-style composition (the baseline table), a
+summarizing subtool gets the parent's `na_action` and an inferential subtool
+(a test, an SMD) gets `complete_case` on the rows it is passed, so it uses
+that variable's complete rows and reports its own n (`record$n_used`,
+`record$n_dropped`). A composing tool that guarantees complete data (for
+example, one passing imputed data sets) passes `"refuse"`, so a leftover
+missing value surfaces as an error instead of being dropped.
 
 **Tracing.** Subtool calls are traced inside the parent's trace window
 (nested tracing). The parent's and the subtool's declared calls must be

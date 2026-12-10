@@ -1,0 +1,237 @@
+id: descriptive.summary_continuous
+version: 0.1.0
+status: draft
+title: Summary statistics of numeric variables (mean, SD, median, quartiles)
+toolkit: descriptive
+
+estimand:
+  concept: descriptive_summary_continuous
+  stato: null  # TODO: map
+  summary: >
+    For each numeric variable (per group and per visit, when bound): the
+    number of non-missing values, the number missing, mean, standard
+    deviation, median, first and third quartiles, minimum and maximum, and
+    optionally a confidence interval for the mean or the median.
+
+method:
+  concept: descriptive_statistics
+  stato: null  # TODO: map
+  name: Sample mean, SD and quantiles (with optional t or exact order-statistic CI)
+  package: stats
+  function: quantile
+
+description: >
+  Describe numeric variables such as age, BMI or a lab value: n, number
+  missing, mean and standard deviation (SD), median with the interquartile
+  range (Q1, Q3), minimum and maximum, overall or by group (e.g. study arm), and by
+  visit for repeated measurements. Optionally gives a confidence interval
+  (CI) for a single mean or median. Describes; it does not compare groups.
+
+aliases: [descriptive statistics, summary statistics, summarize, describe, mean and SD, mean (SD), median and IQR, interquartile range, IQR, five-number summary, quartiles, min max, range, confidence interval for the mean, CI for the mean, confidence interval for the median, CI for the median, by visit]
+
+when_to_use:
+  - Summarizing one or more numeric variables, overall or by group
+  - Describing a continuous endpoint at each visit (bind the visit role)
+  - A confidence interval for one mean (ci = mean) or one median (ci = median)
+
+when_not_to_use:
+  - situation: Comparing the mean of a numeric variable between two groups (a test or difference)
+    redirect: continuous.mean_difference
+  - situation: Comparing distributions between two groups with a rank test
+    redirect: continuous.wilcoxon_rank_sum_hl
+  - situation: A table of all baseline characteristics (numeric and categorical) by arm
+    redirect: descriptive.baseline_characteristics
+  - situation: Counts and percentages of a categorical variable
+    redirect: descriptive.summary_categorical
+  - situation: Median survival or follow-up time with censoring
+    redirect: survival.km_median
+  - situation: How much data is missing, or the pattern of missing values
+    redirect: missing_data.missingness_summary  # planned (TK5)
+
+data_roles:
+  required: [variable]
+  optional: [group, visit]
+  types:
+    variable: numeric
+
+arguments:
+  - name: ci
+    type: string
+    default: none
+    allowed: [none, mean, median]
+    doc: >
+      none (default): no confidence interval. mean: the t-based CI for the
+      mean (stats::t.test, as SAS PROC MEANS CLM). median: the exact
+      distribution-free CI from binomial order statistics
+      (DescTools::MedianCI, method "exact"; its actual coverage is at least
+      conf_level, e.g. 97.9% for n = 10 at 95%).
+  - name: conf_level
+    type: numeric
+    default: 0.95
+    allowed: "(0, 1)"
+  - name: quantile_type
+    type: numeric
+    default: 7
+    allowed: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+    doc: >
+      Quantile definition (Hyndman and Fan 1996) for the median, Q1 and Q3.
+      7 (default) is R's default. SAS's default (PROC UNIVARIATE / MEANS
+      PCTLDEF=5) is type 2; set 2 to match SAS. Type 6 is SPSS / Minitab.
+  - name: overall
+    type: boolean
+    default: true
+    allowed: [true, false]
+    doc: With a group, also give an "Overall" row (all groups pooled, per visit). Ignored without a group.
+
+na_policy:
+  variable: [refuse, complete_case, available_case]
+  group: [refuse, complete_case]
+  visit: [refuse]
+
+preconditions: []
+
+assumptions: []
+
+call: |
+  summary_continuous_table(data, {variable}, group = {group}, visit = {visit}, ci = "{ci}",
+                           conf_level = {conf_level}, quantile_type = {quantile_type}, overall = {overall})
+
+outputs:
+  - {name: variable, type: string}
+  - {name: visit, type: string, doc: The visit level; present only when visit is bound.}
+  - {name: group, type: string, doc: 'The group level, or "Overall".'}
+  - {name: "n", type: integer, doc: Non-missing values.}
+  - {name: n_missing, type: integer, doc: Missing values (kept under na_action = available_case; 0 otherwise).}
+  - {name: mean, type: numeric}
+  - {name: sd, type: numeric, doc: Sample SD (n - 1 denominator); NA when n < 2.}
+  - {name: median, type: numeric}
+  - {name: q1, type: numeric}
+  - {name: q3, type: numeric}
+  - {name: min, type: numeric}
+  - {name: max, type: numeric}
+  - {name: lcl, type: numeric, doc: Lower CI limit (ci = mean or median only).}
+  - {name: ucl, type: numeric, doc: Upper CI limit (ci = mean or median only).}
+
+interpretation:
+  guide: >
+    Report mean (SD) for roughly symmetric variables and median [Q1, Q3]
+    for skewed ones, with n per group, e.g. "Age was 23.2 (5.3) years in
+    non-smokers (n = 115)." Give n_missing when it is not 0. With a CI,
+    say which one: "mean 23.2 (95% CI 22.5 to 24.0)".
+  pitfalls:
+    - A summary is not a comparison; differences between groups need a test or an effect estimate with its CI.
+    - The mean or median of follow-up or survival time ignores censoring; use Kaplan-Meier (survival.km_median).
+    - Quartiles depend on the quantile definition; R's default (type 7) differs from SAS's (type 2) in small samples.
+    - Under available_case each variable has its own n; say so when the ns differ.
+    - The exact median CI is conservative (its coverage is at least the nominal level).
+
+follow_ups:
+  - tool: continuous.mean_difference
+    reason: Compare the mean between two groups with a CI and test.
+  - tool: descriptive.baseline_characteristics
+    reason: A combined table of numeric and categorical characteristics by arm.
+
+golden_tests:
+  - name: NIST StRD Michelso, certified mean and SD
+    dataset: datasets::morley
+    derive: {speed: "Speed / 1000 + 299"}
+    roles: {variable: speed}
+    expected:
+      - {variable: speed, group: Overall, "n": 100, n_missing: 0, mean: 299.8524, sd: 0.0790105478190518}
+    tolerance: 1.0e-10
+    source: published
+    reference_note: >
+      NIST Statistical Reference Datasets, univariate summary statistics,
+      "Michelso" (Michelson's 1879 speed-of-light measurements, 100 values in
+      km/s): certified mean 299.852400000000, certified SD
+      0.0790105478190518. datasets::morley$Speed holds the same values as
+      km/s minus 299000, so Speed / 1000 + 299 is the NIST data (order aside,
+      which neither statistic depends on).
+  - name: quantile type 7 (R default) on 1..10
+    dataset: "data.frame(x = c(1, 2, 3, 4, 5, 6, 7, 8, 9, 10))"
+    roles: {variable: x}
+    expected:
+      - {variable: x, group: Overall, q1: 3.25, median: 5.5, q3: 7.75, min: 1, max: 10, mean: 5.5}
+    tolerance: 1.0e-12
+    source: textbook
+    reference_note: >
+      Hyndman and Fan (1996) type 7: Q(p) = x[j] + g (x[j+1] - x[j]) with
+      j = floor((n - 1) p) + 1, g = frac((n - 1) p). n = 10, p = 0.25:
+      (n - 1) p = 2.25, so Q1 = 3 + 0.25 = 3.25; p = 0.75: 6.75, Q3 = 7.75.
+  - name: quantile type 2 (SAS PCTLDEF=5) on 1..10
+    dataset: "data.frame(x = c(1, 2, 3, 4, 5, 6, 7, 8, 9, 10))"
+    roles: {variable: x}
+    args: {quantile_type: 2}
+    expected:
+      - {variable: x, group: Overall, q1: 3, median: 5.5, q3: 8}
+    tolerance: 1.0e-12
+    source: textbook
+    reference_note: >
+      Hyndman and Fan (1996) type 2 (inverse of the empirical CDF, averaging
+      at discontinuities): np = 2.5 is not whole, so Q1 = x[3] = 3; np = 7.5
+      gives Q3 = x[8] = 8; np = 5 is whole, so the median is (x[5] + x[6]) / 2 = 5.5.
+  - name: exact CI for the median, n = 10 (binomial order statistics)
+    dataset: "data.frame(x = c(1, 2, 3, 4, 5, 6, 7, 8, 9, 10))"
+    roles: {variable: x}
+    args: {ci: median}
+    expected:
+      - {variable: x, group: Overall, median: 5.5, lcl: 2, ucl: 9}
+    tolerance: 1.0e-12
+    source: textbook
+    reference_note: >
+      Distribution-free CI for the median from order statistics (Conover,
+      Practical Nonparametric Statistics; Campbell and Gardner 1988): the
+      ranks r and n - r + 1 with r the largest whole number such that
+      P(Bin(n, 1/2) <= r - 1) <= 0.025. For n = 10, P(X <= 1) = 0.0107 and
+      P(X <= 2) = 0.0547, so r = 2: the CI is (x[2], x[9]) = (2, 9), with
+      coverage 1 - 2 x 0.0107 = 97.9%.
+  - name: birthwt age, t CI for the mean vs DescTools::MeanCI
+    dataset: MASS::birthwt
+    roles: {variable: age}
+    args: {ci: mean}
+    expected:
+      - {variable: age, group: Overall, "n": 189, mean: 23.2380952380952, lcl: 22.4777874276735, ucl: 23.9984030485169}
+    tolerance: 1.0e-10
+    source: cross_package
+    cross_check: "DescTools::MeanCI(MASS::birthwt$age) (DescTools 0.99.60, classic t interval)"
+  - name: fev FEV1 by visit x arm (available_case) vs Hmisc::summarize
+    dataset: mmrm::fev_data
+    roles: {variable: FEV1, group: ARMCD, visit: AVISIT}
+    args: {overall: false}
+    na_action: available_case
+    expected:
+      - {variable: FEV1, visit: VIS1, group: PBO, "n": 68, mean: 32.4965058971068, sd: 6.08798846134206}
+      - {variable: FEV1, visit: VIS1, group: TRT, "n": 66, mean: 36.7787004287705, sd: 7.25905979026777}
+      - {variable: FEV1, visit: VIS2, group: PBO, "n": 69, mean: 37.5404154441292, sd: 5.25902262039209}
+      - {variable: FEV1, visit: VIS2, group: TRT, "n": 71, mean: 41.9274181465042, sd: 5.74515381727946}
+      - {variable: FEV1, visit: VIS3, group: PBO, "n": 71, mean: 43.1933092258246, sd: 4.44608432517171}
+      - {variable: FEV1, visit: VIS3, group: TRT, "n": 58, mean: 46.8624422019345, sd: 4.61280479500360}
+      - {variable: FEV1, visit: VIS4, group: PBO, "n": 67, mean: 47.7633865463302, sd: 9.43179613835752}
+      - {variable: FEV1, visit: VIS4, group: TRT, "n": 67, mean: 52.5927980795981, sd: 10.67937406855881}
+    tolerance: 1.0e-8
+    source: cross_package
+    cross_check: "Hmisc::summarize(FEV1, list(AVISIT, ARMCD), Hmisc::smean.sd) and non-missing counts (Hmisc 5.2.5)"
+  - name: lung weight loss and calories by sex, available_case vs Hmisc::summarize
+    dataset: survival::lung
+    derive: {sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {variable: [wt.loss, meal.cal], group: sex}
+    na_action: available_case
+    expected:
+      - {variable: wt.loss, group: Male, mean: 11.21875, sd: 12.9778354357892}
+      - {variable: wt.loss, group: Female, mean: 7.76744186046512, sd: 13.1834784471765}
+      - {variable: wt.loss, group: Overall, n_missing: 14}
+      - {variable: meal.cal, group: Male, mean: 980.543859649123, sd: 413.258519880713}
+      - {variable: meal.cal, group: Female, mean: 840.701492537313, sd: 369.076201991576}
+      - {variable: meal.cal, group: Overall, n_missing: 47}
+    tolerance: 1.0e-10
+    source: cross_package
+    cross_check: "Hmisc::summarize(x, sex, Hmisc::smean.sd) on the non-missing values (Hmisc 5.2.5)"
+  - name: lung weight loss, missing values under refuse
+    dataset: survival::lung
+    roles: {variable: wt.loss}
+    expected: {status: needs_decision, reason: missing_values, n_missing: {wt.loss: 14}}
+    source: self
+
+environment:
+  R: 4.5.1
+  DescTools: 0.99.60

@@ -1,0 +1,176 @@
+id: descriptive.correlation
+version: 0.1.0
+status: draft
+title: Correlation between numeric variables (Pearson, Spearman or Kendall)
+toolkit: descriptive
+
+estimand:
+  concept: correlation_coefficient
+  stato: null  # TODO: map
+  summary: >
+    For each pair of numeric variables (per group, when bound): the Pearson
+    product-moment, Spearman rank or Kendall tau correlation coefficient,
+    with a test of zero correlation and, for Pearson, a confidence interval.
+
+method:
+  concept: correlation_test
+  stato: null  # TODO: map
+  name: Correlation test (Pearson t-test with Fisher-z CI; Spearman; Kendall)
+  package: stats
+  function: cor.test
+
+description: >
+  Measure how strongly two numeric variables move together, such as age and
+  weight or two lab values: Pearson's r for a linear association, or a rank
+  correlation (Spearman's rho, Kendall's tau) for a monotone one, with a
+  p-value and, for Pearson, a 95% confidence interval. Bind two or more
+  variables to get every pair (a correlation matrix in long form),
+  optionally within each group.
+
+aliases: [correlation, correlation coefficient, Pearson correlation, Pearson r, Pearson's r, Spearman correlation, Spearman rho, Spearman's rank correlation, Kendall tau, Kendall's tau, rank correlation, correlation matrix, association between two continuous variables, relationship between two measurements, scatter association]
+
+when_to_use:
+  - The strength of a linear (Pearson) or monotone (Spearman, Kendall) association between numeric variables
+  - A correlation matrix of several numeric variables
+
+when_not_to_use:
+  - situation: Agreement between two methods or raters measuring the same thing (ICC, Bland-Altman)
+    redirect: null  # wish list (docs/descriptive-coverage.md)
+  - situation: Association between two categorical variables
+    redirect: categorical.association_test
+  - situation: How much data is missing, or the pattern of missing values
+    redirect: missing_data.missingness_summary  # planned (TK5)
+
+data_roles:
+  required: [variable]
+  optional: [group]
+  types:
+    variable: numeric
+
+arguments:
+  - name: method
+    type: string
+    default: pearson
+    allowed: [pearson, spearman, kendall]
+    doc: >
+      pearson (default): Pearson's r with a t-test and a Fisher-z CI.
+      spearman: Spearman's rho. kendall: Kendall's tau-b. Rank methods give
+      no CI (as stats::cor.test and SAS PROC CORR without FISHER).
+  - name: conf_level
+    type: numeric
+    default: 0.95
+    allowed: "(0, 1)"
+    doc: CI level (Pearson only).
+  - name: exact
+    type: boolean
+    default: null
+    allowed: [true, false]
+    doc: >
+      Spearman / Kendall: exact p-value or not. null (default) is the
+      stats::cor.test default: exact for n < 50 (Kendall) or n < 1290
+      (Spearman) without ties; with ties the asymptotic approximation is
+      used (with an R warning).
+
+na_policy:
+  variable: [refuse, complete_case]
+  group: [refuse, complete_case]
+
+preconditions:
+  - check: n_columns
+    params: {role: variable, min: 2}
+    on_fail: refuse
+    message: A correlation needs at least two numeric variables; bind two or more columns to variable.
+  - check: min_n
+    params: {min: 3, per: group}
+    on_fail: refuse
+    message: Each group needs at least 3 rows for a correlation test.
+
+assumptions:
+  - concept: independent_observations
+    checked_by: null
+  - concept: linear_relationship
+    checked_by: null  # Pearson only
+
+call: |
+  correlation_table(data, {variable}, group = {group}, method = "{method}", conf_level = {conf_level}, exact = {exact})
+
+outputs:
+  - {name: variable1, type: string}
+  - {name: variable2, type: string}
+  - {name: group, type: string, doc: 'The group level, or "Overall" when ungrouped.'}
+  - {name: method, type: string, doc: pearson, spearman or kendall.}
+  - {name: estimate, type: numeric, doc: r, rho or tau.}
+  - {name: lcl, type: numeric, doc: Lower CI limit (Pearson only).}
+  - {name: ucl, type: numeric, doc: Upper CI limit (Pearson only).}
+  - {name: statistic, type: numeric, doc: t (Pearson), S (Spearman) or T / z (Kendall).}
+  - {name: p_value, type: numeric}
+  - {name: "n", type: integer, doc: Rows used for the pair in this group.}
+  - {name: test, type: string, doc: The R test's own description.}
+
+interpretation:
+  guide: >
+    Report the coefficient with its CI (Pearson) and p-value, e.g. "Age and
+    weight were weakly correlated (r = 0.18, 95% CI 0.04 to 0.32,
+    p = 0.013, n = 189)." Say which coefficient was used.
+  pitfalls:
+    - Correlation is association, not causation, and not agreement; two methods can correlate highly and still disagree.
+    - Pearson's r measures linear association only and is sensitive to outliers; check a scatter plot (Anscombe's quartet).
+    - Rank correlations (Spearman, Kendall) are not on the same scale as Pearson's r.
+    - Many pairs mean many p-values; mind multiplicity.
+
+follow_ups: []
+
+golden_tests:
+  - name: Anscombe set 1, Pearson r = 0.816
+    dataset: datasets::anscombe
+    roles: {variable: [x1, y1]}
+    expected:
+      - {variable1: x1, variable2: y1, group: Overall, estimate: 0.816, "n": 11}
+    tolerance: 5.0e-4
+    source: published
+    reference_note: Anscombe (1973), Graphs in statistical analysis, Am Stat 27:17-21. All four data sets have correlation 0.816.
+  - name: Anscombe set 1, Fisher-z CI (textbook formula)
+    dataset: datasets::anscombe
+    roles: {variable: [x1, y1]}
+    expected:
+      - {variable1: x1, variable2: y1, group: Overall, lcl: 0.424391213393217, ucl: 0.950693253786561}
+    tolerance: 1.0e-10
+    source: textbook
+    reference_note: "Fisher (1921) z: tanh(atanh(r) -/+ qnorm(0.975) / sqrt(n - 3)), r = cor(x1, y1), n = 11."
+  - name: Hollander and Wolfe Kendall example
+    dataset: "data.frame(x = c(44.4, 45.9, 41.9, 53.3, 44.7, 44.1, 50.7, 45.2, 60.1), y = c(2.6, 3.1, 2.5, 5.0, 3.6, 4.0, 5.2, 2.8, 3.8))"
+    roles: {variable: [x, "y"]}
+    args: {method: kendall}
+    expected:
+      - {variable1: x, variable2: "y", group: Overall, estimate: 0.4444, p_value: 0.1194}
+    tolerance: 1.0e-4
+    source: textbook
+    reference_note: >
+      Hollander and Wolfe (1973), Nonparametric Statistical Methods, p. 187
+      (the ?cor.test example): tau = 0.444 (T = 26 of 36 pairs concordant),
+      exact one-sided p = 0.0597, two-sided 0.1194.
+  - name: birthwt age and weight, Spearman vs Hmisc::rcorr
+    dataset: MASS::birthwt
+    roles: {variable: [age, lwt]}
+    args: {method: spearman, exact: false}
+    expected:
+      - {variable1: age, variable2: lwt, group: Overall, estimate: 0.186061402217306, p_value: 0.0103659812575019, "n": 189}
+    tolerance: 1.0e-10
+    source: cross_package
+    cross_check: "Hmisc::rcorr(age, lwt, type = 'spearman') r and P (Hmisc 5.2.5); DescTools::SpearmanRho gives the same rho"
+  - name: birthwt age and weight, Pearson vs Hmisc::rcorr
+    dataset: MASS::birthwt
+    roles: {variable: [age, lwt]}
+    expected:
+      - {variable1: age, variable2: lwt, group: Overall, estimate: 0.180073153878091}
+    tolerance: 1.0e-10
+    source: cross_package
+    cross_check: "Hmisc::rcorr(age, lwt, type = 'pearson') (Hmisc 5.2.5)"
+  - name: one variable refused
+    dataset: MASS::birthwt
+    roles: {variable: age}
+    expected: {status: refused, reason: precondition_failed, check: n_columns}
+    source: self
+
+environment:
+  R: 4.5.1
