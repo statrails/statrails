@@ -5,7 +5,9 @@ run_eval.py also reports the file's own toolkit alone. Gates:
 - survival recall@1 on its own cards stays exactly 0.64 (survival cards and
   the search method are unchanged);
 - for every eval file, no answerable item ranks another toolkit's tool first
-  (cross-toolkit confusion, e.g. a t-test for a survival question).
+  (cross-toolkit confusion, e.g. a t-test for a survival question), except
+  user-approved entries in KNOWN_CROSS_TOOLKIT, each naming the fix that
+  removes it.
 The all-cards recall is reported, not gated: other toolkits' cards shift
 BM25 term weights, which reorders a toolkit's own tools (user decision
 2026-12-09, replacing the all-cards >= 0.64 floor).
@@ -50,13 +52,36 @@ def test_eval_file_runs_against_all_cards(stem):
     assert float(all_cards) >= 0 and float(own) >= 0
 
 
-def cross_toolkit(out: str) -> str:
-    return re.search(r"^cross-toolkit rank-1 \(bm25 [^)]*\): (.*)$", out, flags=re.M).group(1)
+# Known cross-toolkit flips, allowed until the fix named in the reason lands.
+# Each entry needs the user's approval; remove it when the fix merges.
+KNOWN_CROSS_TOOLKIT = {
+    ("continuous", "c005"): (
+        "BM25 near-tie (rmst_difference 6.11 vs mean_difference 5.99) tipped by adding TK3's count cards, "
+        "which share no words with the question; to be fixed by the endpoint filter in search_tools "
+        "(platform PR planned 2026-12-09). User-approved exception, 2026-12-09."
+    ),
+}
+
+
+def cross_toolkit_ids(out: str) -> set[str]:
+    """Item ids whose rank-1 tool is from another toolkit, from run_eval.py's report line."""
+    m = re.search(r"^cross-toolkit rank-1 \(bm25 [^)]*\): (\d+)(.*)$", out, flags=re.M)
+    ids = set(re.findall(r"'(\w+): ", m.group(2)))
+    assert len(ids) == int(m.group(1)), m.group(0)
+    return ids
 
 
 @pytest.mark.parametrize("stem", EVAL_FILES)
 def test_no_cross_toolkit_rank_1(stem):
-    assert cross_toolkit(run_eval(stem)) == "0"
+    flipped = cross_toolkit_ids(run_eval(stem))
+    known = {i for (s, i) in KNOWN_CROSS_TOOLKIT if s == stem}
+    assert not flipped - known, f"new cross-toolkit rank-1 items: {sorted(flipped - known)}"
+
+
+def test_known_cross_toolkit_entries_exist():
+    for stem, item in KNOWN_CROSS_TOOLKIT:
+        text = (EVAL_DIR / f"{stem}.yaml").read_text(encoding="utf-8")
+        assert f"id: {item}\n" in text, (stem, item)
 
 
 def test_survival_recall_at_1_on_own_cards():
