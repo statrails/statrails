@@ -43,7 +43,7 @@ def write_datasets_config(path: Path) -> Path:
     config["datasets"]["lung_na_time"] = {
         **lung,
         "description": "lung with one time value set to NA (test fixture).",
-        "derive": {**lung["derive"], "time": "replace(time, 1, NA)"},
+        "derive": {"time": "replace(time, 1, NA)"},  # R, applied to the R source before the SQL steps
     }
     path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
     return path

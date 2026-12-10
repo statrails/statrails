@@ -50,7 +50,11 @@ req <- jsonlite::fromJSON(args[3], simplifyVector = FALSE)
 data <- if (length(args) >= 5) {
   read_contract(file.path(args[5], "data.parquet"), file.path(args[5], "contract.json"))
 } else {
-  as.data.frame(datasets::sleep)
+  d <- as.data.frame(datasets::sleep)
+  for (name in names(req$dataset$derive)) {
+    d[[name]] <- eval(parse(text = req$dataset$derive[[name]]), envir = d, enclos = baseenv())
+  }
+  d
 }
 scenario <- args[4]
 if (scenario == "drop_row") data <- data[!(data$ID == "3" & data$group == "2"), ]

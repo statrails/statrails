@@ -35,7 +35,10 @@
     "at": "2026-12-10T00:00:00+00:00"
   },
   "wine": {
-    "recipe_hash": "sha256:bd79b6baa950de52ee7b2491eaa5c79fe6613c8284c928c58616b04f89c44985",
+    "recipe_hash": [
+      "sha256:ba0aa752b1361dfc53e6f150543190e93bba3346753da2eb3e4d47534906a0d4",
+      "sha256:bd79b6baa950de52ee7b2491eaa5c79fe6613c8284c928c58616b04f89c44985"
+    ],
     "by": "StatRails maintainers (shipped)",
     "at": "2026-12-10T00:00:00+00:00"
   }

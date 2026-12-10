@@ -6,6 +6,10 @@
 A dataset is `confirmed` iff its stored recipe_hash equals the current one;
 otherwise it is `draft`, and a stored entry with another hash means it
 "changed since confirmed".
+
+`recipe_hash` may also be a list of hashes, any of which confirms. The
+shipped file uses this where pixi.lock pins a different version of a
+`pkg::name` source's package per platform (the version is in the recipe).
 """
 
 from __future__ import annotations
@@ -33,14 +37,18 @@ def save(path: Path, confirmations: dict[str, dict]) -> None:
     Path(path).write_text(text, encoding="utf-8", newline="\n")
 
 
+def _hashes(confirmations: dict[str, dict], ds_id: str) -> list[str]:
+    stored = (confirmations.get(ds_id) or {}).get("recipe_hash")
+    return [stored] if isinstance(stored, str) else list(stored or [])
+
+
 def status(confirmations: dict[str, dict], ds_id: str, recipe_hash: str) -> str:
-    entry = confirmations.get(ds_id) or {}
-    return "confirmed" if entry.get("recipe_hash") == recipe_hash else "draft"
+    return "confirmed" if recipe_hash in _hashes(confirmations, ds_id) else "draft"
 
 
 def changed_since_confirmed(confirmations: dict[str, dict], ds_id: str, recipe_hash: str) -> bool:
-    entry = confirmations.get(ds_id) or {}
-    return bool(entry.get("recipe_hash")) and entry["recipe_hash"] != recipe_hash
+    hashes = _hashes(confirmations, ds_id)
+    return bool(hashes) and recipe_hash not in hashes
 
 
 def confirm(path: Path, ds_id: str, recipe_hash: str, by: str) -> dict:

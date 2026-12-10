@@ -130,3 +130,12 @@ def test_no_warning_when_confirmed(tmp_path):
     sidecar = confirm.load(confirm.confirmations_path(cfg))
     assert audit["dataset"]["status"] == "confirmed"
     assert audit["dataset"]["recipe_hash"] == sidecar["surv"]["recipe_hash"]
+
+
+def test_confirmation_may_list_several_hashes():
+    """Shipped confirmations list one hash per platform where pixi.lock pins different package versions."""
+    c = {"wine": {"recipe_hash": ["sha256:a", "sha256:b"]}, "lung": {"recipe_hash": "sha256:c"}}
+    assert confirm.status(c, "wine", "sha256:b") == "confirmed"
+    assert confirm.status(c, "wine", "sha256:z") == "draft" and confirm.changed_since_confirmed(c, "wine", "sha256:z")
+    assert confirm.status(c, "lung", "sha256:c") == "confirmed"
+    assert not confirm.changed_since_confirmed(c, "new", "sha256:c")

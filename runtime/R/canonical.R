@@ -28,6 +28,10 @@ column_type <- function(x) {
 # does not allow (integer64, a type mismatch, a value outside the levels)
 # stops with a message naming the column.
 read_contract <- function(parquet, contract) {
+  for (f in c(parquet, if (is.character(contract)) contract)) {
+    if (!file.exists(f)) stop(sprintf("%s not found in %s; run prep.py first (or `statrails data export`)",
+                                      basename(f), normalizePath(dirname(f), mustWork = FALSE)))
+  }
   if (is.character(contract)) contract <- jsonlite::fromJSON(contract, simplifyVector = FALSE)
   if (!identical(as.integer(contract$contract_version), 1L)) {
     stop(sprintf("unsupported contract_version %s (this loader reads version 1)", format(contract$contract_version)))
