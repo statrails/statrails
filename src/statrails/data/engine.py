@@ -69,7 +69,19 @@ def _read_json(path: Path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _from_cache(spec: DatasetSpec, out_dir: Path, rh: str, status: str) -> PreparedDataset | None:
+def _set_status(metadata: dict, status: str, status_note: str | None) -> bool:
+    """Put status (and its note) into metadata; True if anything changed."""
+    before = (metadata.get("status"), metadata.get("status_note"))
+    metadata["status"] = status
+    if status_note:
+        metadata["status_note"] = status_note
+    else:
+        metadata.pop("status_note", None)
+    return before != (metadata.get("status"), metadata.get("status_note"))
+
+
+def _from_cache(spec: DatasetSpec, out_dir: Path, rh: str, status: str,
+                status_note: str | None = None) -> PreparedDataset | None:
     files = [out_dir / n for n in ("recipe.json", "data.parquet", "contract.json", "metadata.json", "prep.py")]
     if not all(f.is_file() for f in files):
         return None
@@ -77,8 +89,7 @@ def _from_cache(spec: DatasetSpec, out_dir: Path, rh: str, status: str) -> Prepa
     if recipe.get("recipe_hash") != rh:
         return None
     metadata = _read_json(files[3])
-    if metadata.get("status") != status:  # confirmation changed, data did not
-        metadata["status"] = status
+    if _set_status(metadata, status, status_note):  # confirmation changed, data did not
         _write_json(files[3], metadata)
     return PreparedDataset(spec.id, out_dir, metadata, _read_json(files[2]), rh, spec,
                            list(recipe.get("warnings") or []), list(recipe.get("stages") or []))
@@ -96,7 +107,9 @@ def _view_input(parent: PreparedDataset) -> tuple[pl.DataFrame, dict, dict, dict
 
 
 def build(spec: DatasetSpec, out_dir: Path, rh: str, *, parent: PreparedDataset | None = None,
-          status: str = "draft") -> PreparedDataset:
+          status: str = "draft", status_note: str | None = None, on_derive=None) -> PreparedDataset:
+    """Prepare from scratch. on_derive(ds_id, col, expr, inputs, result) is
+    called for each derived column (statrails data check)."""
     warnings: list[str] = []
     if spec.view_of is not None:
         if parent is None:
@@ -112,7 +125,8 @@ def build(spec: DatasetSpec, out_dir: Path, rh: str, *, parent: PreparedDataset 
         source_sha = sha256_file(spec.source_path) if spec.source_path is not None else None
 
     df = apply_na_values(df, spec.na_values, spec.id)
-    df, state = apply_steps(spec.id, df, spec.steps, StepState())
+    hook = (lambda col, expr, inputs, result: on_derive(spec.id, col, expr, inputs, result)) if on_derive else None
+    df, state = apply_steps(spec.id, df, spec.steps, StepState(on_derive=hook))
 
     # Levels: declared (a levels step) > carried by the source > inferred.
     levels: dict[str, list] = {}
@@ -148,6 +162,7 @@ def build(spec: DatasetSpec, out_dir: Path, rh: str, *, parent: PreparedDataset 
         spec, df, contract, roles=spec.column_roles, labels=labels, levels_source=levels_source,
         recipe_hash=rh, status=status, source=source, source_sha256=source_sha,
         prepared_with={"engine": ENGINE_VERSION, "polars": pl.__version__})
+    _set_status(metadata, status, status_note)
     _write_json(out_dir / "metadata.json", metadata)
     stage = {"id": spec.id, "na_values": spec.na_values, "steps": spec.steps, "columns": contract["columns"]}
     if parent is not None:
@@ -168,23 +183,25 @@ def build(spec: DatasetSpec, out_dir: Path, rh: str, *, parent: PreparedDataset 
 
 
 def prepare(spec: DatasetSpec, cache_dir: Path, *, parent: PreparedDataset | None = None, refresh: bool = False,
-            status: str = "draft", r_versions: dict[str, str] | None = None) -> PreparedDataset:
+            status: str = "draft", r_versions: dict[str, str] | None = None,
+            status_note: str | None = None, on_derive=None) -> PreparedDataset:
     """Prepare one dataset (a view needs its prepared parent), reusing the
     cache when the recipe hash is unchanged."""
     rh = recipe_hash(spec, parent.recipe_hash if parent else None, r_versions)
     out_dir = Path(cache_dir) / spec.id
     if not refresh:
-        hit = _from_cache(spec, out_dir, rh, status)
+        hit = _from_cache(spec, out_dir, rh, status, status_note)
         if hit is not None:
             return hit
-    return build(spec, out_dir, rh, parent=parent, status=status)
+    return build(spec, out_dir, rh, parent=parent, status=status, status_note=status_note, on_derive=on_derive)
 
 
 def prepare_all(specs: dict[str, DatasetSpec], cache_dir: Path, *, refresh: bool = False,
                 status_of=None, only: set[str] | None = None) -> dict[str, PreparedDataset]:
     """Prepare datasets in `from:` order (load_specs gives that order).
-    `status_of(spec, recipe_hash) -> str` decides draft/confirmed (default
-    draft). `only` limits the run to these ids and their ancestors."""
+    `status_of(spec, recipe_hash)` decides draft/confirmed (default draft):
+    a status, or (status, note). `only` limits the run to these ids and
+    their ancestors."""
     wanted = set(specs) if only is None else _with_ancestors(specs, only)
     r_versions = r_package_versions({s.r_package for s in specs.values() if s.r_package and s.id in wanted})
     out: dict[str, PreparedDataset] = {}
@@ -193,8 +210,11 @@ def prepare_all(specs: dict[str, DatasetSpec], cache_dir: Path, *, refresh: bool
             continue
         parent = out.get(spec.view_of) if spec.view_of else None
         rh = recipe_hash(spec, parent.recipe_hash if parent else None, r_versions)
-        status = status_of(spec, rh) if status_of else "draft"
-        out[ds_id] = prepare(spec, cache_dir, parent=parent, refresh=refresh, status=status, r_versions=r_versions)
+        status, note = (status_of(spec, rh) if status_of else "draft"), None
+        if isinstance(status, tuple):
+            status, note = status
+        out[ds_id] = prepare(spec, cache_dir, parent=parent, refresh=refresh, status=status, r_versions=r_versions,
+                             status_note=note)
     return out
 
 

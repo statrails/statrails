@@ -4,6 +4,7 @@ the file format and docs/data-contract.md for what preparation produces."""
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from statrails.data import confirm
@@ -11,9 +12,29 @@ from statrails.data.engine import PreparedDataset, prepare, prepare_all as engin
 from statrails.data.spec import load_specs, parse_entry
 from statrails.paths import statrails_home
 
-__all__ = ["DEFAULT_CONFIG", "PreparedDataset", "load_config", "prepare_dataset", "prepare_all"]
+__all__ = ["DEFAULT_CONFIG", "PreparedDataset", "datasets_path", "load_config", "prepare_dataset", "prepare_all"]
 
 DEFAULT_CONFIG = Path(__file__).with_name("datasets.yaml")
+
+
+def user_datasets_path() -> Path:
+    return statrails_home() / "datasets.yaml"
+
+
+def datasets_path(cli_value: str | os.PathLike | None = None) -> Path:
+    """The datasets file: --datasets, then $STATRAILS_DATASETS, then
+    ~/.statrails/datasets.yaml if it exists, then the shipped demo file."""
+    value = cli_value or os.environ.get("STATRAILS_DATASETS")
+    if value:
+        return Path(value)
+    user = user_datasets_path()
+    return user if user.is_file() else DEFAULT_CONFIG
+
+
+def status_of(confirmations: dict, ds_id: str, rh: str) -> tuple[str, str | None]:
+    """(status, note): draft with a note when the stored confirmation is for another recipe."""
+    note = "changed since confirmed" if confirm.changed_since_confirmed(confirmations, ds_id, rh) else None
+    return confirm.status(confirmations, ds_id, rh), note
 
 
 def _cache(cache_dir: Path | None) -> Path:
@@ -48,5 +69,5 @@ def prepare_all(config_path: Path | None = None, cache_dir: Path | None = None, 
     specs = load_specs(path)
     confirmations = confirm.load(confirm.confirmations_path(path))
     prepared = engine_prepare_all(specs, _cache(cache_dir), refresh=refresh,
-                                  status_of=lambda spec, rh: confirm.status(confirmations, spec.id, rh))
+                                  status_of=lambda spec, rh: status_of(confirmations, spec.id, rh))
     return {k: v for k, v in prepared.items() if include_unserved or specs[k].serve}

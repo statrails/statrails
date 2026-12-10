@@ -103,7 +103,8 @@ def build_audit_card(
         "created_at": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
         "statrails": {"version": __version__, "git_commit": git_commit()},
         "tool": {"id": card["id"], "card_version": card["version"], "card_sha256": card_sha256},
-        "dataset": {"id": dataset_meta.get("id"), "hash": dataset_meta.get("hash"), "source": dataset_meta.get("source")},
+        "dataset": {"id": dataset_meta.get("id"), "hash": dataset_meta.get("hash"), "source": dataset_meta.get("source"),
+                    "status": dataset_meta.get("status"), "recipe_hash": dataset_meta.get("recipe_hash")},
         "request": {"roles": job.get("roles"), "args": job.get("args"), "na_action": job.get("na_action")},
         "result": {
             "status": response.get("status"),

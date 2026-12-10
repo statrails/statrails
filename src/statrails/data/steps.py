@@ -30,6 +30,9 @@ class StepState:
     declared_levels: dict[str, list] = field(default_factory=dict)
     derived: dict[str, str] = field(default_factory=dict)  # column -> SQL, for `data check` cross-tabs
     touched: set[str] = field(default_factory=set)  # columns written by derive or pivot (source levels no longer apply)
+    # Optional on_derive(col, expr, inputs, result): `data check` uses it to
+    # show each derived column against the columns it reads.
+    on_derive: object = None
 
 
 def _where(ds_id: str, i: int, kind: str, detail: str = "") -> str:
@@ -141,6 +144,9 @@ def apply_steps(ds_id: str, df: pl.DataFrame, steps: list[dict], state: StepStat
             for col, expr in arg.items():
                 where = _where(ds_id, i, kind, col)
                 e = _sql(expr, where)
+                inputs = None
+                if state.on_derive is not None:
+                    inputs = df.select([c for c in dict.fromkeys(e.meta.root_names()) if c in df.columns])
                 try:
                     df = df.with_columns(e.alias(col))
                 except Exception as err:
@@ -148,6 +154,8 @@ def apply_steps(ds_id: str, df: pl.DataFrame, steps: list[dict], state: StepStat
                 if isinstance(df.schema[col], pl.Duration):
                     raise StepError(f"{where}: {expr!r} gives a duration; store a number instead, "
                                     "e.g. DATEDIFF('day', start, end)")
+                if state.on_derive is not None:
+                    state.on_derive(col, expr, inputs, df.get_column(col))
                 state.derived[col] = expr
                 state.touched.add(col)
                 state.declared_levels.pop(col, None)
