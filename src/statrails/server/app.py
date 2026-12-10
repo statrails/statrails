@@ -122,6 +122,9 @@ Results:
 Always report n_used / n_dropped alongside results.
 If a result has dataset_status "draft", say so when reporting it: the dataset's
 registration (roles, labels, levels) was not confirmed by a person.
+To help finish a draft, call profile_dataset(dataset_id): it lists what to review,
+with suggested edits. Propose them; nothing is applied by you or the tool. The person
+edits their datasets file, runs `statrails data check` / `confirm` and restarts the worker.
 """
 
 
@@ -195,6 +198,12 @@ DESCRIBE_ALL_MAX = 50  # describe_dataset lists every column up to this many
 
 def _column_summary(col: dict) -> dict:
     return {k: col.get(k) for k in COLUMN_FIELDS if col.get(k) is not None}
+
+
+def _revoked(conn: WorkerConn) -> dict:
+    return {"status": "error", "reason": "worker_revoked",
+            "message": f"Worker '{conn.name}' is no longer authorized (its token was revoked or the "
+            "account disabled), so it was disconnected. Connect a worker with a valid token."}
 
 
 class StatRailsServer:
@@ -288,6 +297,16 @@ class StatRailsServer:
             (e.g. "hemoglobin", "time to progression") and returns the best k; `columns` looks
             up exact column names."""
             return self.describe_dataset(dataset_id, query, columns, k, owner=self._caller())
+
+        @mcp.tool()
+        async def profile_dataset(dataset_id: str, columns: list[str] | None = None) -> dict:
+            """What a person should still review in a dataset, computed on their machine: column
+            summaries (missing and distinct counts, category counts with small ones hidden,
+            5-number summaries; no values of identifiers or free text), findings such as an
+            inverted censoring flag, repeated subjects, -99 placeholders or text dates, each with
+            a suggested edit of the datasets file, and checks of derived columns. Read-only: it
+            changes nothing. `columns` (exact names) limits it to those columns."""
+            return await self.profile_dataset(dataset_id, columns, owner=self._caller())
 
         @mcp.tool()
         async def search_tools(query: str, dataset_id: str, k: int = 5, user_question: str | None = None,
@@ -433,6 +452,54 @@ class StatRailsServer:
         self._log({**event, "status": "ok", "returned": [c["name"] for c in out["columns"]]}, owner)
         return out
 
+    async def profile_dataset(self, dataset_id: str, columns: list[str] | None = None,
+                              owner: str = LOCAL_OWNER) -> dict:
+        response: dict[str, Any] = {"status": "error", "reason": "internal_error", "message": "Unexpected server error."}
+        refused = self.registry.start_run(owner)
+        try:
+            if refused:
+                response = {"status": "error", "reason": "rate_limited", "message": refused}
+            else:
+                response = await self._profile_dataset(dataset_id, columns, owner)
+        except Exception as e:
+            log.exception("profile_dataset failed")
+            response = {"status": "error", "reason": "internal_error", "message": f"{type(e).__name__}: {e}"}
+        finally:
+            if not refused:
+                self.registry.finish_run(owner)
+            # Never the profile itself: only that it was asked for and how it went.
+            event = {"mcp_tool": "profile_dataset", "dataset_id": dataset_id, "status": response.get("status")}
+            if response.get("reason"):
+                event["reason"] = response["reason"]
+            if "findings" in response:
+                event["n_findings"] = len(response["findings"])
+            self._log(event, owner)
+        return response
+
+    async def _profile_dataset(self, dataset_id: str, columns: list[str] | None, owner: str) -> dict:
+        found = self._dataset_or_error(dataset_id, owner)
+        if isinstance(found, dict):
+            return found
+        conn, _ = found
+        if "profile" not in conn.features:
+            return {"status": "error", "reason": "worker_outdated",
+                    "message": f"Worker '{conn.name}' is too old to profile datasets. Update StatRails on that "
+                    "machine and restart the worker."}
+        if not await self._worker_still_authorized(conn):
+            return _revoked(conn)
+        job = {"type": "profile", "dataset_id": dataset_id}
+        if columns:
+            job["columns"] = list(columns)
+        try:
+            result, _ = await self.registry.dispatch(conn, job, self.job_timeout)
+        except asyncio.TimeoutError:
+            return {"status": "error", "reason": "timeout",
+                    "message": f"The worker did not answer within {self.job_timeout:.0f} s."}
+        except ConnectionError as e:
+            return {"status": "error", "reason": "worker_disconnected", "message": str(e)}
+        return result.get("response") or {"status": "error", "reason": "internal_error",
+                                          "message": "The worker sent an empty answer."}
+
     def _dataset_or_error(self, dataset_id: str, owner: str = LOCAL_OWNER) -> tuple[WorkerConn, dict] | dict:
         """The caller's dataset, or the error to return. Another owner's
         dataset gets exactly the same error as one that does not exist."""
@@ -571,9 +638,7 @@ class StatRailsServer:
             "run_id": event["event_id"],
         }
         if not await self._worker_still_authorized(conn):
-            return {"status": "error", "reason": "worker_revoked",
-                    "message": f"Worker '{conn.name}' is no longer authorized (its token was revoked or the "
-                    "account disabled), so it was disconnected. Connect a worker with a valid token."}
+            return _revoked(conn)
         event.update({"dispatched": True, "worker": conn.name, "card_version": card["version"],
                       "dataset_hash": meta.get("hash")})
         started = time.perf_counter()
@@ -678,6 +743,7 @@ class StatRailsServer:
             owner=owner,
             token_sha256=token_sha256,
             close=close,
+            features=frozenset(str(f) for f in hello.get("features") or []),
         )
         try:
             self.registry.add_worker(conn)

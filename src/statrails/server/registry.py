@@ -42,6 +42,7 @@ class WorkerConn:
     owner: str = LOCAL_OWNER
     token_sha256: str | None = None  # public mode: rechecked before each dispatch
     close: Callable[[int], Awaitable[None]] | None = None  # closes the WebSocket with a code
+    features: frozenset[str] = frozenset()  # optional messages the worker answers (hello "features")
 
 
 @dataclass
@@ -138,16 +139,16 @@ class Registry:
     # ------------------------------------------------------------- limits
 
     def start_run(self, owner: str) -> str | None:
-        """Count a run_tool call against the owner's caps. Returns a refusal
+        """Count a run_tool or profile_dataset call against the owner's caps. Returns a refusal
         message, or None (then call finish_run when the call ends)."""
         lim, now = self.limits, time.monotonic()
         recent = self._recent.setdefault(owner, deque())
         while recent and now - recent[0] >= 60:
             recent.popleft()
         if lim.max_runs_per_minute is not None and len(recent) >= lim.max_runs_per_minute:
-            return f"At most {lim.max_runs_per_minute} run_tool calls per minute; wait and retry."
+            return f"At most {lim.max_runs_per_minute} run_tool/profile_dataset calls per minute; wait and retry."
         if lim.max_concurrent_runs is not None and self._running.get(owner, 0) >= lim.max_concurrent_runs:
-            return f"At most {lim.max_concurrent_runs} run_tool calls at a time; wait for one to finish."
+            return f"At most {lim.max_concurrent_runs} run_tool/profile_dataset calls at a time; wait for one to finish."
         recent.append(now)
         self._running[owner] = self._running.get(owner, 0) + 1
         return None
