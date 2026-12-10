@@ -19,6 +19,7 @@ dependencies = [
     "polars>=1.30",
     "pyreadstat>=1.2",  # SAS, XPT, SPSS and Stata sources
     "fastexcel>=0.12",  # Excel sources (polars.read_excel)
+    "pyarrow>=15",  # factor/categorical level lists stored in parquet sources
 ]
 
 [project.optional-dependencies]
