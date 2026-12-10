@@ -1,0 +1,149 @@
+id: missing_data.tipping_point
+version: 0.1.0
+status: draft
+title: Tipping point (delta-adjusted) sensitivity analysis for missing data after dropout
+toolkit: missing_data
+estimand:
+  concept: tipping_point_analysis
+  stato: null  # TODO: map
+  summary: >
+    The treatment difference at a target visit, with its CI and p-value,
+    when every imputed outcome in one arm is shifted by delta, over a grid of
+    deltas; and the tipping point, the smallest shift at which the
+    difference is no longer statistically significant.
+method:
+  concept: delta_adjusted_multiple_imputation
+  stato: null  # TODO: map
+  name: Delta-adjusted multiple imputation (rbmi, MAR or reference-based) with ANCOVA, over a grid of deltas
+  package: rbmi
+  function: delta_template
+description: >
+  Tipping point analysis: how far the missing outcomes in one arm would
+  have to be from what missing at random (MAR) predicts to overturn a
+  significant treatment effect. Imputes the outcomes after dropout once
+  (rbmi, MAR by default, or J2R / CR / CIR), adds delta to every imputed
+  value in one arm (by default the non-reference arm), analyses each
+  dataset by ANCOVA at the target visit and pools, for each delta in the
+  grid. Reports one row per delta and the tipping point. Visits absent from
+  the data count as missing.
+aliases: [tipping point, tipping point analysis, delta adjustment, delta-adjusted imputation, delta method sensitivity, pattern mixture sensitivity analysis, MNAR sensitivity analysis, missing not at random, how robust is the result to missing data, stress test missing data, shift imputed values]
+when_to_use:
+  - Showing how robust a significant treatment effect is to departures from MAR in the missing outcomes
+  - A regulatory sensitivity analysis for a continuous endpoint with dropout
+when_not_to_use:
+  - situation: A single reference-based assumption (J2R, CR, CIR) without a delta grid
+    redirect: missing_data.reference_based_mi
+  - situation: The primary MAR analysis of a longitudinal continuous endpoint by visit
+    redirect: continuous.mmrm_visit_difference
+  - situation: Imputing missing values under MAR for a single-visit analysis (use na_action multiple_imputation on the analysis tool)
+    redirect: continuous.ancova_adjusted_mean_difference
+data_roles:
+  required: [outcome, group, subject_id, visit, covariate]
+  optional: []
+  types:
+    outcome: numeric
+  complete_visit_grid: true
+subtools: [continuous.ancova_adjusted_mean_difference]
+arguments:
+  - name: delta_grid
+    type: numeric vector
+    default: null
+    required: true
+    doc: >
+      The shifts to add to the imputed outcomes of delta_arm, in outcome
+      units, e.g. [0, 1, 2, 3, 4]. Include 0 (the unshifted analysis). The
+      direction that works against the treatment effect depends on whether
+      lower or higher outcomes are better.
+  - name: delta_arm
+    type: string
+    default: null
+    doc: The arm whose imputed outcomes are shifted, a level of group; default the non-reference arm.
+  - name: strategy
+    type: string
+    default: MAR
+    allowed: [MAR, JR, CR, CIR]
+    doc: The imputation before the shift; MAR (default) or a reference-based assumption.
+  - name: reference
+    type: string
+    default: null
+    doc: The reference (control) arm, a level of group; default the first level.
+  - name: target_visit
+    type: string
+    default: null
+    doc: The visit of the treatment comparison, a level of visit; default the last level.
+  - name: method
+    type: string
+    default: condmean_jackknife
+    allowed: [condmean_jackknife, approxbayes]
+    doc: >
+      condmean_jackknife (default): conditional mean imputation with
+      jackknife standard errors (Wolbers et al. 2022), deterministic; the
+      ANCOVA runs once per subject plus once. approxbayes: approximate
+      Bayesian multiple imputation with n_samples imputations, pooled by
+      Rubin's rules.
+  - name: n_samples
+    type: numeric
+    default: 20
+    doc: Imputations for method approxbayes (ignored otherwise).
+  - name: seed
+    type: numeric
+    default: 20261210
+    doc: Random seed for approxbayes (set before rbmi::draws).
+  - name: covariance
+    type: string
+    default: us
+    allowed: [us, cs, ar1, toep]
+    doc: Covariance structure of the imputation MMRM; us (unstructured) by default.
+  - name: conf_level
+    type: numeric
+    default: 0.95
+    allowed: "(0, 1)"
+na_policy:
+  outcome: [available_case]
+  group: [refuse, complete_case]
+  subject_id: [refuse]
+  visit: [refuse]
+  covariate: [refuse, complete_case]
+preconditions:
+  - check: n_levels
+    params: {role: group, min: 2, max: 2}
+    on_fail: refuse
+    message: tipping_point compares two arms; group must have exactly 2 levels.
+assumptions:
+  - concept: multivariate_normal_outcome
+    checked_by: null
+timeout_s: 1800
+call: |
+  rbmi_impute(...); for each delta: rbmi::analyse(imputations, fun = <ANCOVA at target_visit>, delta = <delta on delta_arm>); rbmi::pool(...)
+outputs:
+  - {name: type, type: string, doc: '"contrast" (one row per delta) or "tipping".'}
+  - {name: term, type: string, doc: '"<other> - <reference>".'}
+  - {name: visit, type: string, doc: The target visit.}
+  - {name: delta, type: numeric, doc: 'The shift; on the tipping row, the tipping point (NA if significance is never lost in the grid, or the smallest |delta| is not significant).'}
+  - {name: estimate, type: numeric}
+  - {name: se, type: numeric}
+  - {name: lcl, type: numeric}
+  - {name: ucl, type: numeric}
+  - {name: p_value, type: numeric}
+  - {name: delta_arm, type: string}
+  - {name: strategy, type: string}
+  - {name: method, type: string}
+interpretation:
+  guide: >
+    Report the tipping point in outcome units and judge whether a shift
+    that large is clinically plausible: "The treatment effect stayed
+    significant unless the missing outcomes in the drug arm were on average
+    3 points worse than predicted under MAR." Show the per-delta estimates
+    (a table or plot).
+  pitfalls:
+    - The tipping point is only as fine as the grid; refine the grid around it.
+    - A shift applied to every imputed value in one arm is one simple departure from MAR; it is not the only plausible one.
+    - Whether a tipping point is plausible is a clinical judgement, not a statistical one.
+follow_ups:
+  - tool: missing_data.reference_based_mi
+    reason: A single reference-based scenario (J2R, CR, CIR).
+golden_tests: []
+
+environment:
+  R: 4.5.1
+  rbmi: 1.7.1
