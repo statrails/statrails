@@ -61,6 +61,7 @@ def test_foreign_dataset_gets_same_error_as_nonexistent(tmp_path):
                 await call(ca, "describe_dataset", dataset_id=ds),
                 await call(ca, "search_tools", query="median survival", dataset_id=ds),
                 await call(ca, "run_tool", dataset_id=ds, **KM),
+                await call(ca, "search_tools", query="median survival", dataset_id=ds, endpoint_columns=["t", "e"]),
             ]
         return out
 
