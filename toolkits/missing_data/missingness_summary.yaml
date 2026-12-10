@@ -1,7 +1,7 @@
 id: missing_data.missingness_summary
 version: 0.1.0
 status: draft
-title: How much data is missing, its patterns, and dropout by visit
+title: Missing data summary, with missingness counts, patterns and dropout types
 toolkit: missing_data
 estimand:
   concept: missingness_summary
@@ -20,14 +20,13 @@ method:
   package: mice
   function: md.pattern
 description: >
-  Describe missing data before choosing how to handle it: how many values
-  are missing in each variable, overall, by group (e.g. study arm) and by
-  visit; which variables are missing together (missing-data patterns); and,
-  for repeated measurements, how many subjects dropped out (monotone
-  missingness) versus missed a visit and came back (intermittent). Call it
-  with na_action = available_case, so the missing values are kept and
-  counted. Describes; it does not test or impute.
-aliases: [missing data, missing values, missingness, how much data is missing, percent missing, number missing, missing data pattern, missingness pattern, md.pattern, dropout, dropout by visit, withdrawal by visit, monotone missingness, intermittent missingness, completers, attrition]
+  Describe missing data before choosing a handling method: counts of
+  missingness in each variable, optionally split by study group and visit;
+  missing-data patterns (variables missing together); and, for repeated
+  measurements, monotone versus intermittent missingness. Use
+  na_action = available_case so that missingness is kept and counted.
+  Descriptive only; no testing or imputation.
+aliases: [missing data, missing values, missingness, amount of missing data, percent missing, number missing, missing data pattern, missingness pattern, md.pattern, dropout, dropout by visit, withdrawal by visit, monotone missingness, intermittent missingness, completers, attrition]
 when_to_use:
   - Before any analysis with missing values, to see how much is missing and where
   - Comparing the amount of missing data between study arms

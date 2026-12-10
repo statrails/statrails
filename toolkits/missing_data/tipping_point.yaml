@@ -142,7 +142,20 @@ interpretation:
 follow_ups:
   - tool: missing_data.reference_based_mi
     reason: A single reference-based scenario (J2R, CR, CIR).
-golden_tests: []
+golden_tests:
+  - name: antidepressant_data, JR at week 7, delta 0 equals the unshifted rbmi::ancova pipeline
+    dataset: rbmi::antidepressant_data
+    derive: {THERAPY: "factor(THERAPY, c('PLACEBO', 'DRUG'))"}
+    roles: {outcome: CHANGE, group: THERAPY, subject_id: PATIENT, visit: VISIT, covariate: [BASVAL]}
+    args: {strategy: JR, delta_grid: [0]}
+    expected:
+      - {type: contrast, term: DRUG - PLACEBO, delta: 0, estimate: -2.12553385231893, se: 0.858139358169943}
+    tolerance: 1.0e-6
+    source: cross_package
+    cross_check: >
+      A zero shift must reproduce the reference_based_mi JR reference
+      (rbmi::analyse with rbmi::ancova, then rbmi::pool: trt_7). Nonzero
+      deltas have no independent reference yet.
 
 environment:
   R: 4.5.1
