@@ -1,0 +1,132 @@
+id: categorical.negbin_rate_ratio_unadjusted
+version: 0.1.0
+status: draft
+title: Rate ratio from negative binomial regression (unadjusted)
+toolkit: categorical
+
+estimand:
+  concept: rate_ratio
+  stato: null  # TODO: map
+  summary: >
+    The ratio of event rates between exposure levels from a negative
+    binomial (NB2) regression with the exposure alone and person-time as an
+    offset, allowing extra-Poisson variation.
+
+method:
+  concept: negative_binomial_regression
+  stato: null  # TODO: map
+  name: Negative binomial (NB2) regression with a log person-time offset
+  package: MASS
+  function: glm.nb
+
+description: >
+  Estimate an incidence rate ratio for overdispersed counts (asthma or
+  COPD exacerbations, relapses, days absent) with negative binomial
+  regression, person-time as an offset. The standard analysis of
+  recurrent-event rates in trials. Reports the dispersion parameter theta.
+
+aliases: [negative binomial regression, NB regression, overdispersed counts, exacerbation rate ratio, glm.nb, NB2]
+
+when_to_use:
+  - Overdispersed counts per subject (variance above the mean)
+  - Annualized event rates in trials (exacerbations, relapses)
+
+when_not_to_use:
+  - situation: Adjustment for covariates or strata
+    redirect: categorical.negbin_rate_ratio_adjusted
+  - situation: Counts close to Poisson (dispersion near 1)
+    redirect: categorical.poisson_rate_ratio_unadjusted
+
+data_roles:
+  required: [outcome, exposure]
+  optional: [person_time]
+  types:
+    outcome: count
+
+arguments:
+  - name: reference
+    type: string
+    default: null
+    doc: Reference level when exposure is a factor. Defaults to the first level.
+  - name: ci
+    type: string
+    default: profile
+    allowed: [profile, wald]
+    doc: profile likelihood with theta fixed (R default) or Wald (SAS PROC GENMOD DIST=NB default).
+  - name: conf_level
+    type: numeric
+    default: 0.95
+    allowed: "(0, 1)"
+
+na_policy:
+  outcome: [refuse, complete_case]
+  exposure: [refuse, complete_case]
+  person_time: [refuse, complete_case]
+
+preconditions:
+  - check: n_levels
+    params: {role: exposure, min: 2}
+    applies_when: "is.factor(exposure)"
+    on_fail: refuse
+    message: A factor exposure needs at least 2 levels.
+  - check: positive
+    params: {role: person_time}
+    applies_when: "!is.null(person_time)"
+    on_fail: refuse
+    message: Person-time must be > 0 for every row.
+
+assumptions:
+  - concept: negative_binomial_variance
+    checked_by: null  # dispersion reported, not tested
+  - concept: independent_subjects
+    checked_by: null
+
+call: |
+  MASS::glm.nb({outcome} ~ {exposure} + offset(log({person_time})), data = data)
+
+outputs:
+  - {name: term, type: string}
+  - {name: is_exposure, type: logical}
+  - {name: rate_ratio, type: numeric}
+  - {name: lcl, type: numeric}
+  - {name: ucl, type: numeric}
+  - {name: coef, type: numeric}
+  - {name: se, type: numeric}
+  - {name: p_value, type: numeric}
+  - {name: n_total, type: integer}
+  - {name: events, type: numeric}
+  - {name: person_time, type: numeric}
+  - {name: dispersion, type: numeric, doc: Pearson chi-square / df of the NB fit (near 1 if NB2 fits).}
+  - {name: theta, type: numeric, doc: NB2 size parameter (variance = mu + mu^2 / theta). SAS reports 1 / theta.}
+  - {name: theta_se, type: numeric}
+  - {name: family, type: string}
+  - {name: ci, type: string}
+  - {name: vcov, type: string}
+
+interpretation:
+  guide: >
+    Report the rate ratio and interval with the reference level and offset,
+    e.g. "Aboriginal pupils were absent 1.8 times as often (RR 1.74, 95% CI
+    1.27 to 2.38)." Report theta (or SAS's dispersion 1 / theta).
+  pitfalls:
+    - SAS and R parametrize the dispersion differently (1 / theta).
+    - Without person_time the ratio compares mean counts.
+
+follow_ups:
+  - tool: categorical.negbin_rate_ratio_adjusted
+    reason: Adjust for baseline covariates.
+
+golden_tests:
+  - name: quine days absent, N vs A
+    dataset: MASS::quine
+    roles: {outcome: Days, exposure: Eth}
+    args: {ci: wald}
+    expected:
+      - {term: EthN, coef: -0.5555588997, se: 0.1596751190, theta: 1.1571664384}
+    tolerance: 1.0e-4
+    source: cross_package
+    cross_check: "glmmTMB 1.1.14 glmmTMB(Days ~ Eth, family = nbinom2): coef, se, sigma (= theta). With one binary predictor the expected (glm.nb, theta fixed) and observed joint (glmmTMB) SEs agree to 1e-4; with covariates they need not"
+
+environment:
+  R: 4.5.1
+  MASS: 7.3-66

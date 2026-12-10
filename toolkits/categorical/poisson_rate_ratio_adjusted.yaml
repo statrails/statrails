@@ -1,0 +1,166 @@
+id: categorical.poisson_rate_ratio_adjusted
+version: 0.1.0
+status: draft
+title: Covariate-adjusted rate ratio from Poisson regression
+toolkit: categorical
+
+estimand:
+  concept: rate_ratio_conditional
+  stato: null  # TODO: map
+  summary: >
+    The rate ratio for the exposure, holding covariates fixed, from a
+    Poisson regression with a log person-time offset; optionally with
+    robust (sandwich) standard errors.
+
+method:
+  concept: poisson_regression
+  stato: null  # TODO: map
+  name: Multivariable Poisson regression with offset, optional sandwich SEs
+  package: stats
+  function: glm
+
+description: >
+  Estimate an adjusted incidence rate ratio for a count outcome with
+  multivariable Poisson regression on the exposure plus covariates (strata
+  enter as covariates), using person-time as an offset. Robust sandwich
+  standard errors (quasi-Poisson-free "modified Poisson") guard against
+  overdispersion.
+
+aliases: [adjusted incidence rate ratio, adjusted IRR, multivariable Poisson regression, robust Poisson, modified Poisson, sandwich standard errors]
+
+when_to_use:
+  - An adjusted rate ratio when counts are close to Poisson, or with robust SEs
+  - Stratified or covariate-adjusted rates (strata as covariates)
+
+when_not_to_use:
+  - situation: No covariates
+    redirect: categorical.poisson_rate_ratio_unadjusted
+  - situation: Overdispersed counts where a model-based variance is wanted
+    redirect: categorical.negbin_rate_ratio_adjusted
+
+data_roles:
+  required: [outcome, exposure, covariate]
+  optional: [person_time]
+  types:
+    outcome: count
+
+arguments:
+  - name: reference
+    type: string
+    default: null
+    doc: Reference level when exposure is a factor. Defaults to the first level.
+  - name: robust_se
+    type: boolean
+    default: false
+    allowed: [true, false]
+    doc: Sandwich standard errors (sandwich::vcovHC; SAS GENMOD REPEATED); the interval is then Wald.
+  - name: robust_type
+    type: string
+    default: HC3
+    allowed: [HC0, HC3]
+    doc: Sandwich type when robust_se = true (HC3 is the sandwich default; HC0 matches SAS GENMOD's empirical SEs).
+  - name: ci
+    type: string
+    default: profile
+    allowed: [profile, wald]
+    doc: profile likelihood (R default) or Wald (SAS default). Robust SEs always use Wald.
+  - name: conf_level
+    type: numeric
+    default: 0.95
+    allowed: "(0, 1)"
+
+na_policy:
+  outcome: [refuse, complete_case]
+  exposure: [refuse, complete_case]
+  covariate: [refuse, complete_case]
+  person_time: [refuse, complete_case]
+
+preconditions:
+  - check: n_levels
+    params: {role: exposure, min: 2}
+    applies_when: "is.factor(exposure)"
+    on_fail: refuse
+    message: A factor exposure needs at least 2 levels.
+  - check: positive
+    params: {role: person_time}
+    applies_when: "!is.null(person_time)"
+    on_fail: refuse
+    message: Person-time must be > 0 for every row.
+  - check: overdispersion
+    params: {max_ratio: 1.5}
+    applies_when: "!isTRUE(robust_se)"
+    on_fail: warn
+    redirect: categorical.negbin_rate_ratio_adjusted
+    message: >
+      The counts are overdispersed (Pearson chi-square / df above 1.5), so
+      model-based Poisson SEs are too small. Use robust_se = true or
+      negative binomial regression.
+
+assumptions:
+  - concept: poisson_variance
+    checked_by: overdispersion
+  - concept: independent_events
+    checked_by: null
+
+call: |
+  fit <- stats::glm({outcome} ~ {exposure} + {covariate...} + offset(log({person_time})), family = poisson, data = data)
+  sandwich::vcovHC(fit, type = "{robust_type}")      # robust_se = true
+
+outputs:
+  - {name: term, type: string}
+  - {name: is_exposure, type: logical}
+  - {name: rate_ratio, type: numeric}
+  - {name: lcl, type: numeric}
+  - {name: ucl, type: numeric}
+  - {name: coef, type: numeric}
+  - {name: se, type: numeric}
+  - {name: p_value, type: numeric}
+  - {name: n_total, type: integer}
+  - {name: events, type: numeric}
+  - {name: person_time, type: numeric}
+  - {name: dispersion, type: numeric}
+  - {name: theta, type: numeric}
+  - {name: theta_se, type: numeric}
+  - {name: family, type: string}
+  - {name: ci, type: string}
+  - {name: vcov, type: string, doc: model, HC0 or HC3.}
+
+interpretation:
+  guide: >
+    Report the exposure rate ratio with its interval, naming the covariates
+    and the offset, and the SE type.
+  pitfalls:
+    - Rate ratios from Poisson models are collapsible, so adjusted and unadjusted ratios differ only through confounding (unlike ORs).
+    - Model-based SEs are too small under overdispersion; use robust_se or the negative binomial tool.
+
+follow_ups:
+  - tool: categorical.negbin_rate_ratio_adjusted
+    reason: The usual model for overdispersed counts.
+
+golden_tests:
+  - name: Insurance claims, district adjusted for group and age (MASS book model)
+    dataset: MASS::Insurance
+    roles: {outcome: Claims, exposure: District, covariate: [Group, Age], person_time: Holders}
+    expected:
+      - {term: District2, coef: 0.0258675709140, se: 0.04301579230}
+      - {term: District4, coef: 0.2342054741682, se: 0.06167325882}
+      - {term: Group.L, coef: 0.4297079088807, se: 0.04945942233}
+      - {term: Age.L, coef: -0.3944327919422, se: 0.04940369842}
+    tolerance: 1.0e-5
+    source: cross_package
+    cross_check: "glmmTMB 1.1.14 glmmTMB(Claims ~ District + Group + Age + offset(log(Holders)), family = poisson); the model of Venables & Ripley (2002) MASS, Section 7.3"
+  - name: Insurance claims, HC0 sandwich
+    dataset: MASS::Insurance
+    roles: {outcome: Claims, exposure: District, covariate: [Group, Age], person_time: Holders}
+    args: {robust_se: true, robust_type: HC0}
+    expected:
+      - {term: District2, se: 0.03496129796, vcov: HC0, ci: wald}
+      - {term: District4, se: 0.04094768440}
+      - {term: Age.C, se: 0.04373862578}
+    tolerance: 1.0e-8
+    source: cross_package
+    cross_check: "HC0 sandwich (bread %*% meat %*% bread) by hand in the references script"
+
+environment:
+  R: 4.5.1
+  sandwich: 3.1

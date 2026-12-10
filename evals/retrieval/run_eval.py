@@ -212,7 +212,7 @@ def run_methods(items, sigs, cards) -> dict:
 
 
 def cross_toolkit_top1(items, sigs, cards, toolkit: str, use_endpoint: bool = False) -> list[tuple[str, str]]:
-    """Answerable items whose rank-1 tool (server method, all cards) is from another toolkit.
+    """Answerable items whose rank-1 tool (server method, all cards) is from a toolkit with no grade-2 tool for the item.
 
     With use_endpoint, each item's `endpoint:` columns go to the search
     (the gated path); without, the no-endpoint fallback (reported only).
@@ -227,8 +227,13 @@ def cross_toolkit_top1(items, sigs, cards, toolkit: str, use_endpoint: bool = Fa
     for it in items:
         if not is_answerable(it):
             continue
+        # The item's own toolkit(s): those of its grade-2 tools. A file's
+        # cross-toolkit items (e.g. "proportion alive at 12 months" in the
+        # categorical file, whose right answer is a survival tool) are
+        # judged against their target toolkit, not the file's.
+        expected = {r["tool"].split(".")[0] for r in it["relevant"] if r["grade"] == 2} or {toolkit}
         ranked = search(it["question"], sigs[it["data"]], it.get("endpoint") if use_endpoint else None)
-        if ranked and ranked[0][0].split(".")[0] != toolkit:
+        if ranked and ranked[0][0].split(".")[0] not in expected:
             out.append((it["id"], ranked[0][0]))
     return out
 

@@ -28,7 +28,7 @@ from statrails.worker.runtimes import r_runtime
 CARDS = load_cards(TOOLKITS_DIR)
 EVAL_DIR = REPO_ROOT / "evals" / "retrieval"
 EVALS = {stem: yaml.safe_load((EVAL_DIR / f"{stem}.yaml").read_text(encoding="utf-8"))
-         for stem in ("survival", "continuous")}
+         for stem in ("survival", "continuous", "categorical")}
 LUNG_LIKE = EVALS["continuous"]["signatures"]["lung_like"]  # TIME/STATUS marked; AGE, SEX, WT_LOSS, ECOG
 TRIAL_OS = EVALS["survival"]["signatures"]["trial_os"]      # OS_MONTHS/OS_EVENT marked; ARM, AGE, SEX, ...
 FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "search_noendpoint_dev.json").read_text(encoding="utf-8"))
@@ -62,8 +62,12 @@ def test_no_endpoint_search_matches_dev_fixture(sig, question, want):
     assert filter_reasons(cards, sig) == want["filter_reasons"]
 
 
+FIXTURE_STEMS = ("survival", "continuous")  # the eval files that existed when the fixture was recorded
+
+
 def test_fixture_covers_every_eval_item():
-    keys = {f"{stem}/{it['id']}" for stem, ev in EVALS.items() for it in ev["items"]}
+    """Every item of the fixture's eval files is in it (later files, e.g. categorical, postdate it)."""
+    keys = {f"{stem}/{it['id']}" for stem in FIXTURE_STEMS for it in EVALS[stem]["items"]}
     assert set(FIXTURE["items"]) == keys
 
 
@@ -202,7 +206,7 @@ def r_verdicts(stem: str, tmp_path) -> set[tuple[str, str, str]]:
     return {tuple(line.split()) for line in proc.stdout.splitlines() if line.strip()}
 
 
-@pytest.mark.parametrize("stem", ["survival", "continuous"])
+@pytest.mark.parametrize("stem", ["survival", "continuous", "categorical"])
 def test_r_verdicts_match_python(stem, tmp_path):
     ev = EVALS[stem]
     want = {

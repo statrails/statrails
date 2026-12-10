@@ -1,0 +1,154 @@
+id: categorical.paired_proportions
+version: 0.1.0
+status: draft
+title: Paired proportions (McNemar)
+toolkit: categorical
+
+estimand:
+  concept: paired_risk_difference
+  stato: null  # TODO: map
+  summary: >
+    For a binary outcome measured on the same subjects at two visits (or
+    under two conditions), p(second) - p(first) with a confidence interval,
+    and McNemar's test of marginal homogeneity.
+
+method:
+  concept: mcnemar
+  stato: null  # TODO: map
+  name: Paired score interval (Tango / SCAS) and McNemar's test
+  package: ratesci
+  function: scorepairci
+
+description: >
+  Estimate the change in a proportion when the same subjects are measured
+  twice (before/after, two raters, two diagnostic tests on each patient):
+  the paired difference with a score interval, McNemar's chi-square test,
+  and optionally the exact McNemar test. Data is long, one row per subject
+  and visit.
+
+aliases: [McNemar test, paired proportions, matched pairs binary, before after proportion, exact McNemar, Tango interval, discordant pairs]
+
+when_to_use:
+  - A binary outcome measured twice on the same subjects
+  - Matched-pair designs (each pair one row per member, linked by subject_id)
+
+when_not_to_use:
+  - situation: Independent groups
+    redirect: categorical.risk_difference
+  - situation: More than two visits
+    redirect: categorical.gee_binary  # planned (M5)
+  - situation: Continuous paired outcome
+    redirect: continuous.paired_mean_difference  # TK2
+
+data_roles:
+  required: [subject_id, visit, outcome]
+  paired: true
+  types:
+    outcome: binary
+
+arguments:
+  - name: levels
+    type: string
+    default: null
+    doc: >
+      The two visit levels to pair, earlier first. Defaults to both levels
+      when visit has exactly two. The difference is levels[2] - levels[1].
+  - name: outcome_level
+    type: string
+    default: null
+    doc: The outcome level counted as the event. Defaults to the second level of a factor outcome, or 1 for a 0/1 outcome.
+  - name: method
+    type: string
+    default: scas
+    allowed: [scas, tango]
+    doc: "scas: skewness-corrected paired score interval (ratesci default). tango: Tango's score interval (no skewness correction)."
+  - name: correct
+    type: boolean
+    default: true
+    allowed: [true, false]
+    doc: Continuity correction for McNemar's chi-square (R default). SAS PROC FREQ AGREE reports the uncorrected statistic; set false to match it.
+  - name: exact
+    type: boolean
+    default: false
+    allowed: [true, false]
+    doc: Also report the exact McNemar p-value (exact2x2::exact2x2 with paired = TRUE, as mcnemar.exact).
+  - name: conf_level
+    type: numeric
+    default: 0.95
+    allowed: "(0, 1)"
+
+na_policy:
+  outcome: [refuse, complete_case]
+
+preconditions:
+  - check: min_n
+    params: {min: 1}
+    on_fail: refuse
+    message: No complete pairs.
+
+assumptions:
+  - concept: independent_pairs
+    checked_by: null  # design property; must be argued
+
+call: |
+  ratesci::scorepairci(c(both, second_only, first_only, neither), contrast = "RD",
+                       level = {conf_level}, skew = {method == "scas"})
+  stats::mcnemar.test(table(first, second), correct = {correct})
+  exact2x2::exact2x2(table(first, second), paired = TRUE, tsmethod = "central")   # exact = true (= mcnemar.exact)
+
+outputs:
+  - {name: first, type: string, doc: "levels[1]."}
+  - {name: second, type: string, doc: "levels[2]."}
+  - {name: n_pairs, type: integer}
+  - {name: both, type: integer, doc: Pairs with the event at both visits.}
+  - {name: first_only, type: integer, doc: Event at the first visit only (discordant).}
+  - {name: second_only, type: integer, doc: Event at the second visit only (discordant).}
+  - {name: neither, type: integer}
+  - {name: p_first, type: numeric}
+  - {name: p_second, type: numeric}
+  - {name: estimate, type: numeric, doc: "p(second) - p(first) (SCAS: bias-corrected point estimate)."}
+  - {name: lcl, type: numeric}
+  - {name: ucl, type: numeric}
+  - {name: mcnemar_statistic, type: numeric}
+  - {name: p_value, type: numeric, doc: McNemar chi-square p-value.}
+  - {name: p_exact, type: numeric, doc: Exact McNemar p-value (exact = true); NA otherwise.}
+  - {name: method, type: string}
+
+interpretation:
+  guide: >
+    Report both proportions, the paired difference with its interval, and
+    the McNemar test, e.g. "Approval fell from 59.0% to 55.0% (difference
+    -4.0 points, 95% CI -5.9 to -2.1; McNemar chi-square 17.36, P < 0.001)."
+  pitfalls:
+    - Only discordant pairs inform the test; concordant pairs only affect the estimate's denominator.
+    - Do not analyse paired data with an unpaired chi-square; it ignores the correlation.
+    - The sign is second minus first; check the visit order in levels.
+
+follow_ups:
+  - tool: categorical.proportion_ci
+    reason: Per-visit proportions with intervals.
+
+golden_tests:
+  - name: presidential approval, uncorrected McNemar
+    dataset: "local({k <- c(794, 150, 86, 570); first <- rep(c('approve', 'approve', 'disapprove', 'disapprove'), k); second <- rep(c('approve', 'disapprove', 'approve', 'disapprove'), k); data.frame(id = rep(seq_len(1600), 2), survey = factor(rep(c('first', 'second'), each = 1600), c('first', 'second')), approval = factor(c(first, second), c('disapprove', 'approve')))})"
+    roles: {subject_id: id, visit: survey, outcome: approval}
+    args: {correct: false}
+    expected:
+      - {n_pairs: 1600, both: 794, first_only: 150, second_only: 86, p_first: 0.59, p_second: 0.55, mcnemar_statistic: 17.36}
+    tolerance: 0.0005
+    source: textbook
+    cross_check: "Agresti (2002) Categorical Data Analysis 2nd ed., Table 10.1 (presidential approval, 1600 people): z^2 = 17.36; difference second - first = 0.55 - 0.59 = -0.04"
+  - name: presidential approval, Tango interval and exact test
+    dataset: "local({k <- c(794, 150, 86, 570); first <- rep(c('approve', 'approve', 'disapprove', 'disapprove'), k); second <- rep(c('approve', 'disapprove', 'approve', 'disapprove'), k); data.frame(id = rep(seq_len(1600), 2), survey = factor(rep(c('first', 'second'), each = 1600), c('first', 'second')), approval = factor(c(first, second), c('disapprove', 'approve')))})"
+    roles: {subject_id: id, visit: survey, outcome: approval}
+    args: {method: tango, exact: true}
+    expected:
+      - {estimate: -0.04, lcl: -0.059004, ucl: -0.021356, mcnemar_statistic: 16.81779661, p_exact: 3.71593614e-05}
+    tolerance: 1.0e-6
+    source: self
+    cross_check: "exact2x2 1.7.0 mcnemar.exact(matrix(c(794, 86, 150, 570), 2))$p.value = 3.71593614e-05; ratesci::scorepairci(c(794, 86, 150, 570), skew = FALSE)"
+
+environment:
+  R: 4.5.1
+  ratesci: 1.1.1
+  exact2x2: 1.7.0

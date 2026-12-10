@@ -1,0 +1,153 @@
+id: categorical.association_test
+version: 0.1.0
+status: draft
+title: Test of association in a contingency table
+toolkit: categorical
+
+estimand:
+  concept: independence_test
+  stato: null  # TODO: map
+  summary: >
+    A p-value for the null hypothesis that a categorical outcome is
+    independent of a grouping factor (any number of levels of each);
+    with strata, the Cochran-Mantel-Haenszel general association test.
+
+method:
+  concept: pearson_chi_square_or_fisher_exact
+  stato: null  # TODO: map
+  name: Pearson chi-square test or Fisher's exact test; CMH general association with strata
+  package: stats
+  function: chisq.test
+
+description: >
+  Test whether a categorical outcome (response category, adverse event
+  yes/no, disease subtype) is associated with another factor, in an R x C
+  contingency table (crosstab). Pearson chi-square, or Fisher's exact test
+  when expected counts are small (test = auto picks by Cochran's rule).
+  With strata, the Cochran-Mantel-Haenszel test. A test of independence
+  only.
+
+aliases: [chi-square test, chi-squared test of independence, Pearson chi-square, Fisher's exact test, contingency table test, CMH test, crosstab test, R x C table]
+
+when_to_use:
+  - Testing independence of two categorical variables
+  - Small 2x2 or R x C tables (Fisher's exact test)
+
+when_not_to_use:
+  - situation: The size of a two-group effect on a binary outcome is wanted
+    redirect: categorical.risk_difference
+  - situation: The groups are ordered and a trend is the question
+    redirect: categorical.trend_test
+  - situation: The same subjects measured twice (paired)
+    redirect: categorical.paired_proportions
+
+data_roles:
+  required: [outcome, group]
+  optional: [strata]
+  types:
+    outcome: factor
+    group: factor
+
+arguments:
+  - name: test
+    type: string
+    default: auto
+    allowed: [auto, chisq, fisher]
+    doc: >
+      chisq: Pearson chi-square (stats::chisq.test). fisher: Fisher's exact
+      (stats::fisher.test; R x C uses the network algorithm). auto: chisq if
+      every expected count is >= 1 and at most 20% are below 5, else fisher.
+      Ignored with strata (CMH).
+  - name: correct
+    type: boolean
+    default: true
+    allowed: [true, false]
+    doc: >
+      Yates continuity correction for a 2x2 chi-square, and for a 2x2xK CMH
+      test (R default). SAS PROC FREQ reports the uncorrected Pearson
+      chi-square; set false to match it.
+
+na_policy:
+  outcome: [refuse, complete_case]
+  group: [refuse, complete_case]
+  strata: [refuse, complete_case]
+
+preconditions:
+  - check: n_levels
+    params: {role: group, min: 2}
+    on_fail: refuse
+    message: The group needs at least two levels.
+  - check: n_levels
+    params: {role: outcome, min: 2}
+    on_fail: refuse
+    message: The outcome needs at least two levels.
+  - check: expected_counts
+    params: {min: 5, max_share: 0.2}
+    applies_when: "is.null(strata) && test == 'chisq'"
+    on_fail: warn
+    message: >
+      Expected counts are small (Cochran's rule fails), so the chi-square
+      p-value is unreliable. Use Fisher's exact test (test = fisher).
+
+assumptions:
+  - concept: independent_observations
+    checked_by: null  # design property; must be argued
+
+call: |
+  stats::chisq.test(table(group, outcome), correct = {correct})     # chisq
+  stats::fisher.test(table(group, outcome))                         # fisher
+  stats::mantelhaen.test(table(group, outcome, strata), correct = {correct})
+
+outputs:
+  - {name: test, type: string, doc: "chisq, fisher or cmh (the test that ran)."}
+  - {name: statistic, type: numeric, doc: Chi-square statistic; NA for Fisher.}
+  - {name: df, type: numeric, doc: Degrees of freedom; NA for Fisher.}
+  - {name: p_value, type: numeric}
+  - {name: n_total, type: integer}
+  - {name: n_outcome_levels, type: integer}
+  - {name: n_groups, type: integer}
+  - {name: method, type: string, doc: The R test's own description.}
+
+interpretation:
+  guide: >
+    Report the test, statistic, df and p-value, e.g. "chi-square = 30.07,
+    df = 2, p < 0.001." A small p says the distributions differ, not how;
+    follow with proportions per group or an effect estimate.
+  pitfalls:
+    - The chi-square p-value is unreliable when expected counts are small; use Fisher.
+    - A large n makes trivial associations significant; report effect sizes.
+    - The test ignores any ordering of the levels; a trend test has more power for ordered groups.
+
+follow_ups:
+  - tool: categorical.proportion_ci
+    reason: Per-group proportions show where the association lies.
+
+golden_tests:
+  - name: Fisher's tea tasting
+    dataset: "data.frame(truth = factor(rep(c('milk', 'milk', 'tea', 'tea'), c(3, 1, 1, 3))), guess = factor(rep(c('milk', 'tea', 'milk', 'tea'), c(3, 1, 1, 3))))"
+    roles: {outcome: guess, group: truth}
+    expected:
+      - {test: fisher, p_value: 0.4857}
+    tolerance: 0.0001
+    source: textbook
+    cross_check: "Fisher (1935) The Design of Experiments; Agresti (2002) Categorical Data Analysis, Section 3.5.2: two-sided P = 0.486"
+  - name: party identification by gender
+    dataset: "data.frame(gender = factor(rep(c('female', 'male', 'female', 'male', 'female', 'male'), c(762, 484, 327, 239, 468, 477))), party = factor(rep(c('democrat', 'democrat', 'independent', 'independent', 'republican', 'republican'), c(762, 484, 327, 239, 468, 477))))"
+    roles: {outcome: party, group: gender}
+    expected:
+      - {test: chisq, statistic: 30.07, df: 2, n_total: 2757}
+    tolerance: 0.0005
+    source: textbook
+    cross_check: "Agresti (2007) An Introduction to Categorical Data Analysis, Table 2.5 (party ID by gender): X2 = 30.07, df = 2"
+  - name: tea tasting with chisq forced warns
+    dataset: "data.frame(truth = factor(rep(c('milk', 'milk', 'tea', 'tea'), c(3, 1, 1, 3))), guess = factor(rep(c('milk', 'tea', 'milk', 'tea'), c(3, 1, 1, 3))))"
+    roles: {outcome: guess, group: truth}
+    args: {test: chisq, correct: false}
+    expected:
+      - {test: chisq, statistic: 2, df: 1}
+    tolerance: 1.0e-10
+    source: textbook
+    cross_check: "Pearson X2 for the 2x2 table (3, 1; 1, 3) = 8 * (9 - 1)^2 / (4 * 4 * 4 * 4) = 2"
+
+environment:
+  R: 4.5.1

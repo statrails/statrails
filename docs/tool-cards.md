@@ -54,7 +54,7 @@ guide, they are one tool.
 | `data_roles` | yes | `required` and `optional` role lists, from the shared role vocabulary; optional `types` (role → type or list of types, see [Role types](#role-types)) and `paired: true` (see [Paired data](#paired-data)) |
 | `arguments` | yes | Non-role parameters: `name`, `type`, `default`, `allowed`, `doc` |
 | `na_policy` | yes | For each role the card uses, the allowed `na_action` values (see Decisions). `na_action` itself is a `run_tool` argument common to every tool, not a card argument |
-| `preconditions` | yes | Named checks from the check library (below) with `params`, `on_fail` (`refuse` or `warn`), optional `applies_when`, and `message` |
+| `preconditions` | yes | Named checks from the check library (below) with `params`, `on_fail` (`refuse` or `warn`), optional `applies_when`, optional `redirect` (a tool ID to use instead when the check fails), and `message` |
 | `assumptions` | yes | Concept IDs (e.g. `non_informative_censoring`), each with `checked_by` (tool ID or `null` if not testable) |
 | `call` | yes | R (or Python) template. `{role}` and `{arg}` placeholders. This is also what the exported script contains |
 | `outputs` | yes | Output columns: `name`, `type`, `doc` |
@@ -90,6 +90,7 @@ The roles below are a first proposal:
 | `exposure` | analysis | Predictor of interest in a regression model | `factor` or `numeric` |
 | `strata` | analysis | Stratification factor(s) | `factor` or `integer_valued` |
 | `covariate` | analysis | Adjustment variable(s) | `factor` or `numeric` |
+| `person_time` | analysis | Exposure time for event rates (offset in rate models) | `numeric`; cards check `> 0` with the `positive` check |
 
 Column roles are marked on the dataset (`column_roles:` in the worker's
 `datasets.yaml`) and their contracts are checked when it is prepared
@@ -116,6 +117,14 @@ shared fixture table):
 | `numeric` | its metadata type is `numeric` or `integer` |
 | `integer_valued` | it is numeric and every non-missing value is a whole number (metadata `integer_valued: true`). This is **not** the metadata type `integer`, which means R integer storage: `c(1, 2)` is `integer_valued` but stored as `numeric` |
 | `factor` | it is a factor |
+| `binary` | it is a factor with exactly 2 levels, a logical, or a numeric column whose values are all 0 or 1 (metadata `integer_valued`, `min >= 0`, `max <= 1`). Logical outcomes become 0/1 before the tool runs |
+| `count` | it is integer-valued with `min >= 0` |
+| `ordinal` | it is a factor with 3 or more levels; the declared level order is the order. The type cannot tell whether that order is meaningful (a nominal factor passes), so ordinal cards say so in their pitfalls |
+
+Numeric `binary` and `count` need the metadata's `min`/`max`, which are left
+out for an all-missing column or one with an infinite value; such a column
+has neither type. Level counts come from `n_levels` or `levels` (a list in
+metadata, a number in search signatures).
 
 Defaults are in the table above. A card overrides a role's types, or declares
 them for a role with no default, in `data_roles.types`:
@@ -128,6 +137,15 @@ data_roles:
     outcome: numeric
     covariate: [factor, numeric]
 ```
+
+**Binary outcomes and `outcome_level`.** Cards with a `binary` outcome take an
+`outcome_level` argument: the level counted as the event or response. Its
+default is the second level of a factor, or `1` for a 0/1 column. It is
+unrelated to the survival `event` role. `run_request` refuses an
+`outcome_level` that isn't a level of the outcome (`invalid_arguments`)
+before any check runs; `outcome_event()` in `common.R` computes the indicator
+for tools and checks (and is inlined into exported scripts by
+`script_outcome_event()`).
 
 Loading a card fails if a role it uses has neither a default nor a declared
 type, if a type name is unknown, or if `types` names a role the card doesn't
@@ -228,6 +246,7 @@ and `integer_valued`:
 | `n_levels` | every factor | The number of levels. |
 | `levels` | factors with `n_levels <= 50` | The levels, in order. |
 | `levels_truncated` | factors with `n_levels > 50` | `true`; `levels` is left out. |
+| `min`, `max` | numeric columns with at least one non-missing value, all finite | The smallest and largest non-missing value. Read by the `binary` and `count` role types; search signatures carry them too. **Added for TK3; pending Tucker's sign-off.** |
 
 The 50-level cap only limits what metadata lists. No check refuses a
 binding because of its level count; cards that need a level limit keep
@@ -262,11 +281,22 @@ search filter. They are never free-form code.
 | `time_nonnegative` | — | `time >= 0` |
 | `within_followup` | `arg`, `per` | The time-point argument (`times`, `tau`) is no later than the last observed time in every group |
 | `min_at_risk` | `arg`, `min` | At least `min` subjects still at risk at the time-point argument in every group |
-| `events_per_parameter` | `min` | Events per estimated model coefficient is at least `min` |
+| `events_per_parameter` | `min` | Events per estimated model coefficient is at least `min`. For a binary `outcome` the count is the rarer outcome level, min(events, non-events) |
 | `cause_has_events` | — | The `cause` argument is a non-censoring level of `event_type` with at least one event |
 | `min_n` | `role` (optional), `min`, `per` (`overall` or a role) | At least `min` non-missing values of `role` (rows, without a role) overall or in every level of `per` |
 | `nonzero_variance` | `role`, `per` | The numeric `role` has a standard deviation > 0 (and n ≥ 2) overall or in every level of `per` |
 | `n_per_parameter` | `min` | Rows per estimated model coefficient (from `exposure`, `group` and `covariate`, as `events_per_parameter`) is at least `min` |
+| `expected_counts` | `min`, `max_share`, `per` (default `group`) | Cochran's rule for the chi-square test on the `outcome` x `per` table: every expected count is at least 1 and at most `max_share` of them are below `min` |
+| `outcome_both_levels` | `per` | Every level of `per` has at least one row at each binary outcome level (otherwise an OR or RR is infinite or zero) |
+| `positive` | `role` | Every non-missing value of `role` is > 0 (e.g. `person_time`) |
+| `overdispersion` | `max_ratio` | Pearson chi-square / residual df of a Poisson fit of `outcome` on the bound `exposure`, `group`, `strata` and `covariate` (log `person_time` as offset) is at most `max_ratio` |
+| `sparse_strata` | `min_per_stratum`, `per` (optional) | Every stratum (combination of `strata` columns) has at least `min_per_stratum` rows and, with `per`, at least 2 levels of that role |
+
+`applies_when` is an R expression over the roles (the bound column's values,
+or `NULL` for a role the card uses but the call doesn't bind) and the
+arguments, e.g. `!is.null(person_time)`. A check may name a `redirect`: when
+it fails, its `checks[]` entry carries `redirect` (and a refusal's response
+does too), so the agent can switch tools without parsing the message.
 
 On paired data (see [Paired data](#paired-data)) a check's `outcome` role
 means the paired difference `levels[2] - levels[1]`.
@@ -274,6 +304,26 @@ means the paired difference `levels[2] - levels[1]`.
 Missing values are not a precondition check. `run_tool` handles them for
 every tool from the card's `na_policy` and the call's `na_action` (see
 Decisions).
+
+## Declared package functions (`calls`)
+
+Each `runtime/R/tools/<tool>.R` registers its function with
+`register_tool(id, fn, calls = ..., script = ...)`. `calls` names the package
+functions (`pkg::fn`) that compute the reported estimate; `run_request`
+traces them while the tool runs and refuses the result
+(`implementation_mismatch`) if a required one was not called.
+
+- A character vector: every call is required on every run (all survival
+  tools).
+- A named list `pkg::fn -> condition`: `NULL` means always required; a string
+  is an R expression over the card's roles (`NULL` when unbound) and the
+  resolved arguments, e.g. `"method %in% c('scas', 'mn')"` or
+  `"!is.null(strata)"`. The call is required exactly when it is `TRUE`.
+
+The response's `implementation.calls` lists the calls that applied to the run
+(the exported script loads only their packages); a tool with conditional calls
+also reports `implementation.not_applicable`. `run_tool.R --describe` lists
+each tool's `calls` and, for conditional ones, `conditions`.
 
 ## YAML gotcha
 
@@ -284,7 +334,12 @@ Never use them as keys or bare values: use `n_subjects`, `min`, etc.
 ## Golden tests
 
 Each test names a public dataset, how roles map to columns (including any
-derivation), the arguments, the expected values and a tolerance. `source`
+derivation), the arguments, the expected values and a tolerance. The
+dataset is a package dataset (`MASS::birthwt`) or an inline R expression
+that builds it, e.g. a published table expanded to one row per subject with
+`rep()` (`data.frame(resp = rep(c(1, 0), c(15, 133)))`). Worker datasets
+accept the same two forms of `source` (inline sources: pending Tucker's
+sign-off); exported scripts repeat it verbatim. `source`
 says where the expected values come from:
 
 - `self`: produced by the same package. This catches regressions only; it is

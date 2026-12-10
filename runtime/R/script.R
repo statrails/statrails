@@ -54,13 +54,24 @@ script_relevel <- function(ctx, col, reference) {
     })
 }
 
+# Lines that compute the binary outcome indicator (TRUE = the outcome_level the
+# run used) the way the tool does: the outcome_event() helper, inlined, then
+# `<var> <- outcome_event(data[[col]], outcome_level)`. `col` may be a paired
+# visit column. Each tool calls this once per indicator it needs.
+script_outcome_event <- function(ctx, col, var = "event", helper = TRUE) {
+  c(if (helper) script_helpers("outcome_event"),
+    sprintf("%s <- outcome_event(data[[%s]], %s)", var, script_lit(col), script_lit(ctx$args$outcome_level)))
+}
+
 script_section <- function(title) {
   paste0("\n# ---- ", title, " ", strrep("-", max(3, 72 - nchar(title))))
 }
 
 render_script <- function(entry, ctx) {
   tool <- entry$script(ctx)
-  pkgs <- unique(c("survival", vapply(entry$calls, function(call) split_call(call)$pkg, character(1)), "digest"))
+  # Packages of the calls that applied to the run (all declared calls if not given).
+  calls <- ctx$calls %||% entry$calls
+  pkgs <- unique(c("survival", vapply(calls, function(call) split_call(call)$pkg, character(1)), "digest"))
   pins <- c(R = paste(R.version$major, R.version$minor, sep = "."),
             vapply(pkgs, function(p) as.character(utils::packageVersion(p)), character(1)))
   ds <- ctx$dataset
