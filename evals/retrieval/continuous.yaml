@@ -202,7 +202,7 @@ items:
     endpoint: [WK12]
     relevant: [{tool: continuous.ancova_adjusted_mean_difference, grade: 2}]
     must_not: [continuous.mean_difference]
-    tags: [technical]
+    tags: [direct]
 
   - id: c020
     question: Adjusted difference in means between the arms, controlling for the baseline value and region.
@@ -275,16 +275,13 @@ items:
   - id: c029
     question: One-way ANOVA comparing the mean score of the three dose groups.
     data: trial_3arm
-    relevant: []
-    answerable: false
-    tags: [unanswerable, wish_list]
+    endpoint: [SCORE]
+    relevant: [{tool: continuous.oneway_anova, grade: 2}, {tool: continuous.kruskal_wallis, grade: 1}]
+    must_not: [continuous.mean_difference]
+    tags: [direct]
 
-  - id: c030
-    question: Correlation between age and weight loss.
-    data: lung_like
-    relevant: []
-    answerable: false
-    tags: [unanswerable]
+  # c030 ("Correlation between age and weight loss") moved to descriptive.yaml
+  # as d012 when descriptive.correlation was added (TK4).
 
   - id: c031
     question: Equivalence test (TOST) of the two arms' means with a 2-point margin.
@@ -292,3 +289,26 @@ items:
     relevant: []
     answerable: false
     tags: [unanswerable]
+
+  - id: c032
+    question: Is the average score different between the placebo, low-dose and high-dose groups?
+    data: trial_3arm
+    endpoint: [SCORE]
+    relevant: [{tool: continuous.oneway_anova, grade: 2}, {tool: continuous.kruskal_wallis, grade: 1}]
+    must_not: [continuous.mean_difference]
+    tags: [lay]
+
+  - id: c033
+    question: Does weight loss differ across the four ECOG performance status groups? It is quite skewed.
+    data: lung_like
+    endpoint: [WT_LOSS]
+    relevant: [{tool: continuous.kruskal_wallis, grade: 2}, {tool: continuous.oneway_anova, grade: 1}]
+    must_not: [continuous.wilcoxon_rank_sum_hl]
+    tags: [indirect, confusable:mean-vs-rank]
+
+  - id: c034
+    question: Kruskal-Wallis test of the score across dose groups.
+    data: trial_3arm
+    endpoint: [SCORE]
+    relevant: [{tool: continuous.kruskal_wallis, grade: 2}]
+    tags: [direct]

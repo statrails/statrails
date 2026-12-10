@@ -1,0 +1,249 @@
+id: descriptive.baseline_characteristics
+version: 0.1.0
+status: draft
+title: Baseline characteristics table ("Table 1") by group
+toolkit: descriptive
+
+estimand:
+  concept: baseline_characteristics_table
+  stato: null  # TODO: map
+  summary: >
+    A summary of numeric and categorical variables by group (n, mean and SD
+    and/or median and quartiles; counts and percentages), optionally with a
+    p-value per variable and standardized differences, every number computed
+    by the descriptive and testing tools it composes.
+
+method:
+  concept: descriptive_statistics
+  stato: null  # TODO: map
+  name: Composed summaries, tests and standardized differences (no calls of its own)
+  package: base
+  function: null
+
+description: >
+  Build the "Table 1" of a study: baseline characteristics (demographics,
+  medical history, laboratory values) summarized by study arm or cohort,
+  with an overall column. Numeric variables get mean (SD) and/or median [Q1,
+  Q3]; categorical and 0/1 variables get n (%). Optionally adds a p-value
+  per variable (parametric or nonparametric) and standardized mean
+  differences for balance. Each number is exactly what the single-purpose
+  tool gives.
+
+aliases: [Table 1, table one, baseline table, demographics table, baseline characteristics, patient characteristics, demographic and baseline characteristics, descriptive table by arm, characteristics by group, summary table by treatment]
+
+when_to_use:
+  - Describing a study population at baseline, overall and by arm or cohort
+  - A mixed set of numeric and categorical variables in one table
+
+when_not_to_use:
+  - situation: One numeric variable's summaries only
+    redirect: descriptive.summary_continuous
+  - situation: One categorical variable's counts only
+    redirect: descriptive.summary_categorical
+  - situation: Estimating a treatment effect on an outcome
+    redirect: continuous.mean_difference
+  - situation: Summaries at each visit of a repeated measurement
+    redirect: descriptive.summary_continuous
+  - situation: How much data is missing, or the pattern of missing values
+    redirect: missing_data.missingness_summary  # planned (TK5)
+
+data_roles:
+  required: [variable]
+  optional: [group]
+  types:
+    variable: [numeric, factor, binary]
+    group: factor
+
+subtools:
+  - descriptive.summary_continuous
+  - descriptive.summary_categorical
+  - continuous.mean_difference
+  - continuous.wilcoxon_rank_sum_hl
+  - continuous.oneway_anova
+  - continuous.kruskal_wallis
+  - categorical.association_test
+  - descriptive.standardized_mean_difference
+
+arguments:
+  - name: continuous_stats
+    type: string
+    default: both
+    allowed: [both, mean_sd, median_iqr]
+    doc: >
+      Which summaries numeric variables show: both (default; two rows,
+      stat = "mean (SD)" and "median [Q1, Q3]"), mean_sd or median_iqr.
+  - name: p_values
+    type: string
+    default: none
+    allowed: [none, parametric, nonparametric]
+    doc: >
+      none (default): no tests. parametric: Welch t-test (2 groups) or
+      Welch ANOVA (3+) for numeric variables. nonparametric: Wilcoxon
+      rank-sum (2 groups; wilcox.test defaults: exact when both groups have
+      fewer than 50 values and no ties, else the normal approximation with
+      continuity correction) or Kruskal-Wallis (3+). Categorical variables
+      either way: categorical.association_test with test = auto, correct =
+      true (Yates on a 2 x 2 chi-square; Fisher's exact test when an expected
+      count is below 5). Needs a group.
+  - name: smd
+    type: boolean
+    default: false
+    allowed: [true, false]
+    doc: Add standardized mean differences (descriptive.standardized_mean_difference) against the first group level. Needs a group.
+  - name: overall
+    type: boolean
+    default: true
+    allowed: [true, false]
+    doc: With a group, also give "Overall" rows (all groups pooled).
+  - name: quantile_type
+    type: integer
+    default: 7
+    allowed: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+    doc: Quantile algorithm for the median and quartiles (as summary_continuous; 2 matches SAS's default).
+
+na_policy:
+  variable: [refuse, complete_case, available_case]
+  group: [refuse, complete_case]
+
+preconditions: []
+
+assumptions: []
+
+call: |
+  # per variable (numeric 0/1 and logical variables become factors first):
+  run_subtool("descriptive.summary_continuous" or "descriptive.summary_categorical", ..., na_action = <the run's>)
+  run_subtool(<p-value owner>, ..., na_action = "complete_case")           # p_values != none
+  run_subtool("descriptive.standardized_mean_difference", ..., na_action = "complete_case")   # smd = true
+
+outputs:
+  - {name: variable, type: string}
+  - {name: stat, type: string, doc: 'Numeric variables: "mean (SD)" or "median [Q1, Q3]" (the row''s display); NA for categorical rows.'}
+  - {name: level, type: string, doc: The category (categorical variables); NA for numeric ones.}
+  - {name: group, type: string, doc: 'The group level, or "Overall".'}
+  - {name: "n", type: integer, doc: Non-missing values of the variable in the group.}
+  - {name: n_missing, type: integer}
+  - {name: mean, type: numeric}
+  - {name: sd, type: numeric}
+  - {name: median, type: numeric}
+  - {name: q1, type: numeric}
+  - {name: q3, type: numeric}
+  - {name: min, type: numeric}
+  - {name: max, type: numeric}
+  - {name: count, type: integer}
+  - {name: percent, type: numeric}
+  - name: display
+    type: string
+    doc: >
+      The formatted cell: "54.3 (8.1)", "23.0 [20.0, 26.0]" or "12 (24.0%)".
+      Numeric summaries show one decimal more than the data (the data's
+      decimals capped at 3); percentages one decimal. Only this column is
+      rounded.
+  - {name: p_value, type: numeric, doc: The variable's p-value (same on all its rows); NA when not requested.}
+  - {name: p_method, type: string, doc: The test that ran (its own description).}
+  - {name: p_n_used, type: integer, doc: Rows the test used (complete cases of the variable and the group).}
+  - {name: p_n_dropped, type: integer, doc: Rows dropped by the test for a missing value of the variable.}
+  - {name: smd, type: numeric, doc: "Standardized difference against the first group level: on all the variable's rows with 2 groups; on each other group's rows with 3+."}
+
+interpretation:
+  guide: >
+    Present one column per group plus Overall, a row per numeric summary and
+    per category, e.g. "Age, mean (SD): 23.4 (5.5) vs 22.9 (5.0)". Say what
+    the percentages are of and how many values are missing.
+  pitfalls:
+    - In a randomized trial, baseline p-values test randomization, not balance; prefer SMDs or describe the groups (CONSORT).
+    - Numeric 0/1 and logical variables are summarized and tested as categorical (levels "0"/"1" or "FALSE"/"TRUE").
+    - Each test uses the complete cases of its variable, so its n can differ between variables (p_n_used).
+    - Summaries do not test; a p-value per variable is not a multiplicity-adjusted analysis.
+
+follow_ups:
+  - tool: descriptive.standardized_mean_difference
+    reason: Balance diagnostics on their own.
+  - tool: continuous.mean_difference
+    reason: An effect estimate with a confidence interval for one variable.
+
+golden_tests:
+  - name: birthwt by smoking vs tableone, parametric p-values
+    dataset: MASS::birthwt
+    derive:
+      smoke: "factor(smoke, 0:1, c('no', 'yes'))"
+      race: "factor(race, 1:3, c('white', 'black', 'other'))"
+    roles: {variable: [age, lwt, race, ht, low], group: smoke}
+    args: {p_values: parametric}
+    expected:
+      - {variable: age, stat: "mean (SD)", group: "no", "n": 115, mean: 23.4260869565217, sd: 5.46770561837544, p_value: 0.537638921712162}
+      - {variable: age, stat: "mean (SD)", group: "yes", "n": 74, mean: 22.9459459459459, sd: 5.04742411422093}
+      - {variable: lwt, stat: "mean (SD)", group: "no", mean: 130.895652173913, sd: 28.4269991236536, p_value: 0.56114062998458}
+      - {variable: lwt, stat: "mean (SD)", group: "yes", mean: 128.135135135135, sd: 33.786730119579}
+      - {variable: race, level: white, group: "no", count: 44}
+      - {variable: race, level: other, group: "yes", count: 12, p_value: 1.86528867155838e-05}
+      - {variable: ht, level: "1", group: "no", count: 7, p_value: 1}
+      - {variable: low, level: "1", group: "yes", count: 30, p_value: 0.0395769693252324}
+    tolerance: 1.0e-10
+    source: cross_package
+    cross_check: >
+      tableone::CreateTableOne(vars = c('age', 'lwt', 'race', 'ht', 'low'), strata = 'smoke',
+      factorVars = c('race', 'ht', 'low'), test = TRUE, argsNormal = list(var.equal = FALSE),
+      argsApprox = list(correct = TRUE)) (tableone 0.13.2): means, SDs, counts, pNormal and pApprox.
+      ht has an expected count of 4.70 (< 5), so association_test's auto rule runs Fisher's exact test:
+      tableone's pExact for ht is also 1.
+  - name: birthwt by smoking, median and quartiles, nonparametric p-values
+    dataset: MASS::birthwt
+    derive: {smoke: "factor(smoke, 0:1, c('no', 'yes'))"}
+    roles: {variable: [age, lwt], group: smoke}
+    args: {p_values: nonparametric, continuous_stats: median_iqr}
+    expected:
+      - {variable: age, group: "no", median: 23, q1: 20, q3: 26, display: "23.0 [20.0, 26.0]", p_value: 0.514143272469843}
+      - {variable: lwt, group: "yes", median: 120, q1: 107.25, q3: 137.25, p_value: 0.242717107696635}
+    tolerance: 1.0e-10
+    source: textbook
+    reference_note: >
+      Mann-Whitney normal approximation by formula: z = (W - n1 n2 / 2 - 0.5
+      sign) / sqrt(n1 n2 / 12 ((n + 1) - sum(t^3 - t) / (n (n - 1)))) with the
+      tie correction, two-sided p (as gtsummary's default wilcox.test for two
+      groups); quartiles by Hyndman-Fan type 7.
+  - name: birthwt by race (3 groups), Welch ANOVA and chi-square
+    dataset: MASS::birthwt
+    derive:
+      race: "factor(race, 1:3, c('white', 'black', 'other'))"
+      smoke: "factor(smoke, 0:1, c('no', 'yes'))"
+    roles: {variable: [age, lwt, smoke], group: race}
+    args: {p_values: parametric, continuous_stats: mean_sd}
+    expected:
+      - {variable: age, group: white, p_value: 0.0202176912891582}
+      - {variable: lwt, group: white, p_value: 0.00158040637234944}
+      - {variable: smoke, level: "yes", group: black, count: 10, p_value: 1.86528867155838e-05}
+    tolerance: 1.0e-10
+    source: cross_package
+    cross_check: "tableone::CreateTableOne(vars = c('age', 'lwt', 'smoke'), strata = 'race', factorVars = 'smoke', argsNormal = list(var.equal = FALSE)) (tableone 0.13.2): pNormal (Welch oneway.test) and pApprox"
+  - name: birthwt by race (3 groups), Kruskal-Wallis
+    dataset: MASS::birthwt
+    derive: {race: "factor(race, 1:3, c('white', 'black', 'other'))"}
+    roles: {variable: [age, lwt], group: race}
+    args: {p_values: nonparametric, continuous_stats: median_iqr}
+    expected:
+      - {variable: age, group: other, p_value: 0.026629704084574}
+      - {variable: lwt, group: other, p_value: 0.000930088254096279}
+    tolerance: 1.0e-10
+    source: cross_package
+    cross_check: "tableone CreateTableOne(..., strata = 'race') pNonNormal (kruskal.test) (tableone 0.13.2)"
+  - name: lung with missing values (available_case), p-values on complete cases
+    dataset: survival::lung
+    derive: {sex: "factor(sex, 1:2, c('Male', 'Female'))"}
+    roles: {variable: [wt.loss, age], group: sex}
+    args: {p_values: parametric, continuous_stats: mean_sd, overall: false}
+    na_action: available_case
+    expected:
+      - {variable: wt.loss, group: Male, mean: 11.21875, sd: 12.9778354357892, p_n_used: 214, p_n_dropped: 14}
+      - {variable: age, group: Female, p_n_used: 228, p_n_dropped: 0}
+    tolerance: 1.0e-10
+    source: cross_package
+    cross_check: "Hmisc::summarize(wt.loss, sex, Hmisc::smean.sd) on the non-missing values (Hmisc 5.2.5); 228 - 14 missing wt.loss = 214"
+  - name: p-values without a group are invalid
+    dataset: MASS::birthwt
+    roles: {variable: age}
+    args: {p_values: parametric}
+    expected: {status: error, reason: invalid_arguments}
+    source: self
+
+environment:
+  R: 4.5.1

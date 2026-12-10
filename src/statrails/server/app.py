@@ -25,7 +25,7 @@ from starlette.websockets import WebSocket, WebSocketDisconnect
 
 from statrails import __version__
 from statrails.paths import TOOLKITS_DIR, card_sha256s, load_cards
-from statrails.roletypes import card_roles
+from statrails.roletypes import MULTI_COLUMN_ROLES, card_roles
 from statrails.search import BM25, BM25Search, filter_reasons, signature_from_metadata, tokenize
 from statrails.server.accounts import RETENTIONS, Accounts
 from statrails.server.eventlog import EventLog
@@ -113,7 +113,11 @@ Results:
   reason incomplete_pairs) some subjects lack a row at one of the paired visits. Tell
   the user the counts (n_missing, n_missing_by_group, or incomplete_pairs) and ask
   whether to drop those rows or subjects; only then re-call with
-  na_action="complete_case". Never choose for the user silently.
+  na_action="complete_case". When allowed_na_actions includes "available_case"
+  (descriptive summaries), the user may instead keep each variable's available
+  values: every summary then reports its own n and n_missing, and only rows with
+  missing values in other roles (e.g. the group) are dropped. Never choose for the
+  user silently.
 - status "refused": a precondition failed or the data can't support the tool;
   explain the message and suggest the alternative it names.
 - status "error": fix the call (the message says what is wrong) or call check_status.
@@ -312,10 +316,11 @@ class StatRailsServer:
             na_action: str = "refuse",
         ) -> dict:
             """Run a tool on a dataset. `roles` binds the tool's data roles to column names, e.g.
-            {"time": "time", "event": "event", "group": "sex"}; covariate and strata take a list.
-            `args` are the tool's arguments (see search_tools). `na_action` is "refuse" (default)
-            or "complete_case"; only use "complete_case" after the user agreed to drop rows with
-            missing values."""
+            {"time": "time", "event": "event", "group": "sex"}; covariate, strata and variable take a list.
+            `args` are the tool's arguments (see search_tools). `na_action` is "refuse" (default),
+            "complete_case" or "available_case"; only use "complete_case" after the user agreed to drop
+            rows with missing values, or "available_case" (tools whose na_policy lists it, e.g.
+            descriptive summaries) after the user agreed to keep each variable's available values."""
             return await self.run_tool(tool_id, dataset_id, roles, args, na_action, owner=self._caller())
 
         @mcp.tool()
@@ -565,7 +570,7 @@ class StatRailsServer:
             "tool_id": tool_id,
             "card_version": card["version"],
             "dataset_id": dataset_id,
-            "roles": {r: (c if r in ("covariate", "strata") else c[0]) for r, c in roles_n.items()},
+            "roles": {r: (c if r in MULTI_COLUMN_ROLES else c[0]) for r, c in roles_n.items()},
             "args": args or {},
             "na_action": na_action or "refuse",
             "run_id": event["event_id"],
@@ -619,7 +624,7 @@ class StatRailsServer:
             "n_dropped": r.get("n_dropped"),
         })
         for key in ("n_missing", "n_missing_by_group", "group_column", "allowed_na_actions", "check", "implementation",
-                    "incomplete_pairs", "redirect"):
+                    "incomplete_pairs", "redirect", "subtool"):
             if r.get(key) is not None:
                 response[key] = r[key]
         if r.get("status") == "ok":

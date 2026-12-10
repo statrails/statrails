@@ -14,6 +14,11 @@
     "by": "StatRails maintainers (shipped)",
     "at": "2026-12-10T00:00:00+00:00"
   },
+  "fev_shift": {
+    "recipe_hash": "sha256:5dfeccd88273b8ce9a0f64638862b552f450b252b07a53a4fb80e2a5eecdf0c8",
+    "by": "A. Allen",
+    "at": "2026-12-10T18:30:54+00:00"
+  },
   "lung": {
     "recipe_hash": "sha256:68eaae627858d13aa3c5abf170ace5c77f7922c03f4e7e37b9b2434f6868c6df",
     "by": "StatRails maintainers (shipped)",

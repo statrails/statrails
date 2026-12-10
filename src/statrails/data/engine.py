@@ -50,9 +50,12 @@ class PreparedDataset:
 
     def job_dataset(self) -> dict:
         """The dataset part of a tool request (run_tool.R reads the data
-        through contract.json; render_script writes the hash check)."""
+        through contract.json; render_script writes the hash check).
+        `column_roles` lets R refuse a run that leaves a marked visit column
+        unbound (repeated_measures, TK4)."""
         return {"id": self.id, "hash": self.metadata.get("hash"), "source": self.metadata.get("source"),
-                "status": self.metadata.get("status"), "recipe_hash": self.recipe_hash}
+                "status": self.metadata.get("status"), "recipe_hash": self.recipe_hash,
+                "column_roles": dict(self.spec.column_roles or {})}
 
     @property
     def prep_script(self) -> str | None:

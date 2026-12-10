@@ -324,6 +324,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/r-sandwich-3.1_3-r45hacb3a79_1.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/r-scales-1.4.0-r45hc72bb7e_1.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/r-shape-1.4.6.1-r45ha770c72_3.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/r-smd-0.8.0-r45hc72bb7e_1.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/r-ssanv-1.1-r45hc72bb7e_1006.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/r-stringr-1.6.0-r45h9cad52b_1.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/r-th.data-1.1_5-r45hc72bb7e_0.conda
@@ -406,6 +407,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/r-sandwich-3.1_3-r45hacb3a79_1.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/r-scales-1.4.0-r45hc72bb7e_1.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/r-shape-1.4.6.1-r45ha770c72_3.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/r-smd-0.8.0-r45hc72bb7e_1.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/r-ssanv-1.1-r45hc72bb7e_1006.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/r-stringr-1.6.0-r45h9cad52b_1.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/r-th.data-1.1_5-r45hc72bb7e_0.conda
@@ -4911,6 +4913,17 @@ packages:
   run_exports: {}
   size: 767602
   timestamp: 1796789772585
+- conda: https://conda.anaconda.org/conda-forge/noarch/r-smd-0.8.0-r45hc72bb7e_1.conda
+  sha256: e7d647aba3e1bf9f3afcee7adbb2dee019098bc90cb647cda359f80f7862cd63
+  md5: cdc8a2dbd11f055d9eca46a7c735b678
+  depends:
+  - r-base >=4.5,<4.6.0a0
+  - r-mass >=7.3_50
+  license: MIT
+  license_family: MIT
+  run_exports: {}
+  size: 64335
+  timestamp: 1757845594452
 - conda: https://conda.anaconda.org/conda-forge/noarch/r-ssanv-1.1-r45hc72bb7e_1006.conda
   sha256: e62de217133affe134e4ec322333cbac49e9e5bdf35f50f4a5e74c8c64f54e0a
   md5: 4bac28fd153bc975023d3037bdd0f675

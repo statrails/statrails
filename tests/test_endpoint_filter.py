@@ -14,7 +14,7 @@ import pytest
 import yaml
 
 from statrails.paths import REPO_ROOT, TOOLKITS_DIR, load_cards
-from statrails.roletypes import endpoint_roles
+from statrails.roletypes import MULTI_COLUMN_ROLES, endpoint_roles
 from statrails.search import (
     BM25Search,
     card_filter_reason,
@@ -41,8 +41,14 @@ def of(prefix: str) -> dict[str, dict]:
 # ------------------------------------------------- no-endpoint path (V1a, V1b)
 
 
+# Items moved out of those files after the recording (their fixture entries are skipped).
+REMOVED_AFTER_FIXTURE = {"continuous/c030"}  # TK4 M5: moved to descriptive.yaml as d012
+
+
 def fixture_cases():
     for key, want in FIXTURE["items"].items():
+        if key in REMOVED_AFTER_FIXTURE:
+            continue
         stem, item_id = key.split("/")
         item = next(it for it in EVALS[stem]["items"] if it["id"] == item_id)
         yield pytest.param(EVALS[stem]["signatures"][item["data"]], item["question"], want, id=key)
@@ -65,10 +71,16 @@ def test_no_endpoint_search_matches_dev_fixture(sig, question, want):
 FIXTURE_STEMS = ("survival", "continuous")  # the eval files that existed when the fixture was recorded
 
 
+# Items added to those files after the fixture was recorded (named, so a dropped item still fails).
+ADDED_AFTER_FIXTURE = {"continuous/c032", "continuous/c033", "continuous/c034"}  # TK4 M3b: ANOVA / Kruskal-Wallis
+
+
 def test_fixture_covers_every_eval_item():
     """Every item of the fixture's eval files is in it (later files, e.g. categorical, postdate it)."""
     keys = {f"{stem}/{it['id']}" for stem in FIXTURE_STEMS for it in EVALS[stem]["items"]}
-    assert set(FIXTURE["items"]) == keys
+    assert ADDED_AFTER_FIXTURE <= keys
+    assert not REMOVED_AFTER_FIXTURE & keys
+    assert set(FIXTURE["items"]) - REMOVED_AFTER_FIXTURE == keys - ADDED_AFTER_FIXTURE
 
 
 # ------------------------------------------------------------- the rule (V2-V8)
@@ -128,11 +140,18 @@ def test_event_column_fails_competing_risk_cards():
 
 @pytest.mark.parametrize("sig", [LUNG_LIKE, TRIAL_OS], ids=["lung_like", "trial_os"])
 def test_two_unmarked_columns_fail_single_endpoint_cards(sig):
-    """V5: [AGE, SEX] can't fill a card with one endpoint role."""
-    single = [t for t, c in CARDS.items() if len(endpoint_roles(c)) == 1]
+    """V5: [AGE, SEX] can't fill a card with one single-column endpoint role.
+
+    A multi-column endpoint role (`variable`, TK4) takes several columns, so
+    a card whose `variable` accepts both types (standardized_mean_difference:
+    "balance of age and sex") legitimately takes [AGE, SEX].
+    """
+    single = [t for t, c in CARDS.items()
+              if len(endpoint_roles(c)) == 1 and endpoint_roles(c)[0] not in MULTI_COLUMN_ROLES]
     assert single
     for t in single:
         assert endpoint_filter_reason(CARDS[t], sig, ["AGE", "SEX"]) is not None, t
+    assert endpoint_filter_reason(CARDS["descriptive.standardized_mean_difference"], sig, ["AGE", "SEX"]) is None
 
 
 def test_card_without_endpoint_role_passes():
@@ -274,7 +293,8 @@ def test_server_echoes_endpoint_and_filters(srv, tmp_path):
 
 
 def test_server_no_survivor_next_steps(srv):
-    res = srv.search_tools("anything", "lung_like", endpoint_columns=["AGE", "SEX"])
+    # [AGE, SEX] now fits descriptive.standardized_mean_difference (TK4); no card takes AGE with STATUS
+    res = srv.search_tools("anything", "lung_like", endpoint_columns=["AGE", "STATUS"])
     assert res["status"] == "ok" and res["results"] == []
     assert "without endpoint_columns" in res["next_steps"] and "describe_dataset" in res["next_steps"]
 

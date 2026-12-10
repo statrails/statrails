@@ -46,6 +46,11 @@ r-marginaleffects = ">=0.25"
 r-ordinal = ">=2023.12"
 r-sandwich = ">=3.1"
 
+# Descriptive toolkit (TK4): standardized mean differences. DescTools (above)
+# also gives the median CI. Golden-test reference packages (tableone,
+# gtsummary, Hmisc, stddiff, onewaytests) are not runtime dependencies.
+r-smd = ">=0.8"
+
 [feature.build.dependencies]
 rattler-build = "*"
 rattler-index = "*"

@@ -1,0 +1,173 @@
+id: descriptive.summary_categorical
+version: 0.1.0
+status: draft
+title: Counts and percentages of categorical variables (frequency table)
+toolkit: descriptive
+
+estimand:
+  concept: descriptive_summary_categorical
+  stato: null  # TODO: map
+  summary: >
+    For each categorical variable (per group and per visit, when bound): the
+    count and percentage of each level, with the number of non-missing and
+    missing values.
+
+method:
+  concept: frequency_table
+  stato: null  # TODO: map
+  name: Frequency table (counts and percentages)
+  package: base
+  function: table
+
+description: >
+  Count how many subjects fall in each category of a categorical variable,
+  such as sex, ethnicity or disease stage, with percentages: n (%) per level,
+  overall or by group (e.g. study arm), and by visit for repeated measurements.
+  Percentages are of the non-missing values by default, or of all values
+  with a "Missing" row. Describes; it does not test or give confidence
+  intervals.
+
+aliases: [frequency table, frequencies, counts and percentages, n (%), number and percent, proportions by group, distribution of categories, tabulate, tabulation, one-way table, crosstab of a variable by group, categorical summary, by visit, counts at each visit, number in each category, percentage in each group]
+
+when_to_use:
+  - Counting the levels of one or more categorical (factor or binary) variables, overall or by group
+  - Describing a categorical endpoint at each visit (bind the visit role)
+
+when_not_to_use:
+  - situation: A proportion with a confidence interval
+    redirect: categorical.proportion_ci
+  - situation: Testing whether the distribution of a categorical variable differs between groups
+    redirect: categorical.association_test
+  - situation: A table of all baseline characteristics (numeric and categorical) by arm
+    redirect: descriptive.baseline_characteristics
+  - situation: Summaries of a numeric variable (mean, SD, median)
+    redirect: descriptive.summary_continuous
+  - situation: Category at baseline against category at a later visit for the same subjects
+    redirect: descriptive.shift_table
+  - situation: How much data is missing, or the pattern of missing values
+    redirect: missing_data.missingness_summary  # planned (TK5)
+
+data_roles:
+  required: [variable]
+  optional: [group, visit]
+  types:
+    variable: [factor, binary]
+
+arguments:
+  - name: denominator
+    type: string
+    default: non_missing
+    allowed: [non_missing, all]
+    doc: >
+      non_missing (default): percentages of the non-missing values (as SAS
+      PROC FREQ and tableone). all: percentages of all values, with a
+      "Missing" row counting the missing ones.
+  - name: overall
+    type: boolean
+    default: true
+    allowed: [true, false]
+    doc: With a group, also give "Overall" rows (all groups pooled, per visit). Ignored without a group.
+
+na_policy:
+  variable: [refuse, complete_case, available_case]
+  group: [refuse, complete_case]
+  visit: [refuse]
+
+preconditions: []
+
+assumptions: []
+
+call: |
+  summary_categorical_table(data, {variable}, group = {group}, visit = {visit},
+                            denominator = "{denominator}", overall = {overall})
+
+outputs:
+  - {name: variable, type: string}
+  - {name: visit, type: string, doc: The visit level; present only when visit is bound.}
+  - {name: group, type: string, doc: 'The group level, or "Overall".'}
+  - {name: level, type: string, doc: 'The category ("Missing" for the missing-values row with denominator = all). A numeric 0/1 or logical variable has levels "0"/"1" or "FALSE"/"TRUE".'}
+  - {name: count, type: integer}
+  - {name: percent, type: numeric, doc: 100 x count / denominator.}
+  - {name: "n", type: integer, doc: Non-missing values of the variable in this group.}
+  - {name: n_missing, type: integer, doc: Missing values of the variable in this group.}
+
+interpretation:
+  guide: >
+    Report n (%) per level and group, e.g. "26 of 189 mothers (13.8%) were
+    Black." Say what the percentages are of (non-missing values, or all).
+    Every level of the variable is listed in every group, including zero
+    counts.
+  pitfalls:
+    - A frequency table is not a test; differences in percentages between groups need a test or an effect estimate.
+    - Percentages of small groups are unstable; report the counts too.
+    - For a proportion with a confidence interval use categorical.proportion_ci.
+    - The declared call base::table is weak verification of the implementation, because other helpers (e.g. xtabs) also call it.
+
+follow_ups:
+  - tool: categorical.association_test
+    reason: Test whether the distribution differs between groups.
+  - tool: categorical.proportion_ci
+    reason: A confidence interval for one proportion.
+
+golden_tests:
+  - name: birthwt race counts (Hosmer and Lemeshow)
+    dataset: MASS::birthwt
+    derive: {race: "factor(race, 1:3, c('white', 'black', 'other'))"}
+    roles: {variable: race}
+    expected:
+      - {variable: race, group: Overall, level: white, count: 96, "n": 189}
+      - {variable: race, group: Overall, level: black, count: 26, "n": 189}
+      - {variable: race, group: Overall, level: other, count: 67, "n": 189}
+    tolerance: 1.0e-12
+    source: textbook
+    reference_note: >
+      Hosmer and Lemeshow, Applied Logistic Regression (low birth weight
+      study, Table 1.6 / Appendix): 96 white, 26 black and 67 other mothers.
+  - name: birthwt race by smoking vs tableone
+    dataset: MASS::birthwt
+    derive:
+      race: "factor(race, 1:3, c('white', 'black', 'other'))"
+      smoke: "factor(smoke, 0:1, c('no', 'yes'))"
+    roles: {variable: race, group: smoke}
+    expected:
+      - {variable: race, group: "no", level: white, count: 44, percent: 38.2608695652174}
+      - {variable: race, group: "no", level: black, count: 16, percent: 13.9130434782609}
+      - {variable: race, group: "no", level: other, count: 55, percent: 47.8260869565217}
+      - {variable: race, group: "yes", level: white, count: 52, percent: 70.2702702702703}
+      - {variable: race, group: "yes", level: black, count: 10, percent: 13.5135135135135}
+      - {variable: race, group: "yes", level: other, count: 12, percent: 16.2162162162162}
+    tolerance: 1.0e-10
+    source: cross_package
+    cross_check: "tableone::CreateCatTable(vars = 'race', strata = 'smoke') (tableone 0.13.2), freq and percent"
+  - name: birthwt smoking as numeric 0/1 (binary)
+    dataset: MASS::birthwt
+    roles: {variable: smoke}
+    expected:
+      - {variable: smoke, group: Overall, level: "0", count: 115}
+      - {variable: smoke, group: Overall, level: "1", count: 74}
+    tolerance: 1.0e-12
+    source: textbook
+    reference_note: Hosmer and Lemeshow, low birth weight study, 74 of the 189 mothers smoked during pregnancy.
+  - name: lung ECOG with a Missing row (denominator = all)
+    dataset: survival::lung
+    derive: {ecog: "factor(ph.ecog)"}
+    roles: {variable: ecog}
+    args: {denominator: all}
+    na_action: available_case
+    expected:
+      - {variable: ecog, group: Overall, level: "0", count: 63, percent: 27.6315789473684}
+      - {variable: ecog, group: Overall, level: Missing, count: 1, percent: 0.4385964912280702}
+    tolerance: 1.0e-10
+    source: self
+  - name: fev race by visit and arm
+    dataset: mmrm::fev_data
+    roles: {variable: RACE, group: ARMCD, visit: AVISIT}
+    args: {overall: false}
+    expected:
+      - {variable: RACE, visit: VIS1, group: PBO, level: Asian, count: 38}
+      - {variable: RACE, visit: VIS4, group: TRT, level: White, count: 34}
+    tolerance: 1.0e-12
+    source: self
+
+environment:
+  R: 4.5.1

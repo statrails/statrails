@@ -1,5 +1,5 @@
 id: continuous.mean_difference
-version: 0.1.0
+version: 0.1.1
 status: draft
 title: Difference in means between two independent groups (t-test)
 toolkit: continuous
@@ -42,7 +42,7 @@ when_not_to_use:
   - situation: Repeated measurements over visits
     redirect: continuous.mmrm_visit_difference
   - situation: More than two groups
-    redirect: null  # one-way ANOVA: wish list
+    redirect: continuous.oneway_anova
 
 data_roles:
   required: [outcome, group]
@@ -86,7 +86,8 @@ preconditions:
   - check: n_levels
     params: {role: group, min: 2, max: 2}
     on_fail: refuse
-    message: A difference in means compares exactly 2 groups. For more groups, compare pairs explicitly.
+    redirect: continuous.oneway_anova
+    message: A difference in means compares exactly 2 groups. For 3 or more, use one-way ANOVA.
   - check: min_n
     params: {role: outcome, min: 2, per: group}
     on_fail: refuse

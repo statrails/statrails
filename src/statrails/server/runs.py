@@ -94,8 +94,15 @@ def build_audit_card(
     packages = {**(versions.get("packages") or {}), **loaded}
     mismatches = card_environment_mismatches(card, r_version, packages)
     impl = response.get("implementation") or {}
-    tool_decl = (runtime.get("tools") or {}).get(card["id"]) or {}
+    tools = runtime.get("tools") or {}
+    tool_decl = tools.get(card["id"]) or {}
     outputs = response.get("outputs") or []
+    # A composing tool (TK4) cites its own packages and those of the subtools that ran.
+    subtools = impl.get("subtools") or []
+    citations = dict(tool_decl.get("citations") or {})
+    for sub in subtools:
+        for pkg, text in ((tools.get(sub.get("tool_id")) or {}).get("citations") or {}).items():
+            citations.setdefault(pkg, text)
     card_out = {
         "audit_version": AUDIT_VERSION,
         "run_id": run_id,
@@ -119,7 +126,8 @@ def build_audit_card(
         "implementation": {
             "calls": impl.get("calls") or tool_decl.get("calls"),
             "verified": bool(impl.get("verified")),
-            "citations": tool_decl.get("citations") or {},
+            "citations": citations,
+            **({"subtools": subtools} if subtools else {}),
         },
         "environment": {
             "runtime": runtime.get("name"),

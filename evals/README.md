@@ -15,7 +15,7 @@ offline on fixed eval sets; online evals use logs from real use.
 
 ## Retrieval evals
 
-`retrieval/survival.yaml` holds 52 items for the 11 P1 survival cards; `continuous.yaml` and `categorical.yaml` cover TK2 and TK3 (see each toolkit's coverage doc).
+`retrieval/survival.yaml` holds 52 items for the 11 P1 survival cards; `continuous.yaml`, `categorical.yaml` and `descriptive.yaml` cover TK2, TK3 and TK4 (see each toolkit's coverage doc).
 
 ### Item format
 

@@ -1,0 +1,165 @@
+id: continuous.oneway_anova
+version: 0.1.0
+status: draft
+title: One-way ANOVA across three or more groups (Welch or classic F test)
+toolkit: continuous
+
+estimand:
+  concept: equality_of_means
+  stato: null  # TODO: map
+  summary: >
+    An overall test that the mean of a continuous outcome is the same in
+    three or more independent groups, with each group's n, mean and SD.
+
+method:
+  concept: one_way_anova
+  stato: null  # TODO: map
+  name: One-way ANOVA (Welch 1951 by default; classic F test with var_equal)
+  package: stats
+  function: oneway.test
+
+description: >
+  Test whether the average of a continuous measurement differs among three
+  or more independent groups, such as birth weight across three ethnic
+  groups or a lab value across dose levels. Gives Welch's
+  heteroscedastic F test by default (the classic equal-variance F test on
+  request) with each group's n, mean and SD. It is one overall test; it does
+  not say which groups differ.
+
+aliases: [one-way ANOVA, oneway ANOVA, analysis of variance, ANOVA, Welch ANOVA, Welch's ANOVA, F test for means, compare means of three groups, compare means across groups, more than two groups means]
+
+when_to_use:
+  - Three or more independent groups and a continuous outcome whose mean is of interest
+  - An overall test before (or instead of) pairwise comparisons
+
+when_not_to_use:
+  - situation: Exactly two groups
+    redirect: continuous.mean_difference
+  - situation: Skewed data or outliers (rank-based test)
+    redirect: continuous.kruskal_wallis
+  - situation: Which pairs of groups differ (post-hoc comparisons, Tukey)
+    redirect: null  # wish list
+  - situation: Adjusting for covariates
+    redirect: continuous.ancova_adjusted_mean_difference
+  - situation: Repeated measurements over visits
+    redirect: continuous.mmrm_visit_difference
+
+data_roles:
+  required: [outcome, group]
+  optional: []
+  types:
+    outcome: numeric
+    group: factor
+
+arguments:
+  - name: var_equal
+    type: boolean
+    default: false
+    allowed: [true, false]
+    doc: >
+      false (default): Welch's ANOVA, which does not assume equal variances
+      (as mean_difference's Welch default). true: the classic one-way ANOVA F
+      test with a pooled variance (SAS PROC GLM / PROC ANOVA).
+
+na_policy:
+  outcome: [refuse, complete_case]
+  group: [refuse, complete_case]
+
+preconditions:
+  - check: n_levels
+    params: {role: group, min: 3}
+    on_fail: refuse
+    redirect: continuous.mean_difference
+    message: One-way ANOVA here needs at least 3 groups; for two, use the difference in means (t-test).
+  - check: min_n
+    params: {role: outcome, min: 2, per: group}
+    on_fail: refuse
+    message: Each group needs at least 2 observations to estimate its variance.
+  - check: nonzero_variance
+    params: {role: outcome, per: group}
+    on_fail: refuse
+    message: A group has no spread in the outcome (all values equal); Welch's test weights groups by 1 / variance and cannot be computed.
+
+assumptions:
+  - concept: independent_observations
+    checked_by: null
+  - concept: approximately_normal_group_means
+    checked_by: null
+
+call: |
+  stats::oneway.test({outcome} ~ {group}, var.equal = {var_equal})
+
+outputs:
+  - {name: group, type: string}
+  - {name: "n", type: integer}
+  - {name: mean, type: numeric}
+  - {name: sd, type: numeric}
+  - {name: statistic, type: numeric, doc: The F statistic (same on every row).}
+  - {name: df1, type: numeric, doc: Numerator df (groups - 1).}
+  - {name: df2, type: numeric, doc: Denominator df (Welch's approximate df, or n - groups for the classic test).}
+  - {name: p_value, type: numeric}
+  - {name: method, type: string}
+
+interpretation:
+  guide: >
+    Report each group's mean (SD) and the overall test, e.g. "Mean birth
+    weight differed between the three groups (3103, 2720 and 2805 g; Welch
+    F = 5.06 on 2 and 72.4 df, p = 0.009)." Say which test was used.
+  pitfalls:
+    - A significant F says the means are not all equal, not which groups differ; pairwise comparisons need a multiplicity adjustment.
+    - The classic F test can mislead when variances and group sizes differ; Welch is the safer default.
+    - A non-significant result is not evidence that the means are equal.
+
+follow_ups:
+  - tool: continuous.kruskal_wallis
+    reason: A rank-based check when the data are skewed.
+  - tool: descriptive.summary_continuous
+    reason: Fuller summaries (median, quartiles) by group.
+
+golden_tests:
+  - name: NIST StRD SiRstv, certified F (classic ANOVA)
+    dataset: "data.frame(resistance = c(196.3052, 196.1240, 196.1890, 196.2569, 196.3403, 196.3042, 196.3825, 196.1669, 196.3257, 196.0422, 196.1303, 196.2005, 196.2889, 196.0343, 196.1811, 196.2795, 196.1748, 196.1494, 196.1485, 195.9885, 196.2119, 196.1051, 196.1850, 196.0052, 196.2090), instrument = factor(rep(1:5, each = 5)))"
+    roles: {outcome: resistance, group: instrument}
+    args: {var_equal: true}
+    expected: {statistic: 1.18046237440255, df1: 4, df2: 20}
+    tolerance: 1.0e-10
+    source: published
+    reference_note: >
+      NIST Statistical Reference Datasets, ANOVA "SiRstv" (Ehrstein and
+      Croarkin; 5 instruments x 5 replicates of silicon resistance), lower
+      difficulty: certified between-instrument F = 1.18046237440255E+00 on
+      4 and 20 df (between MS 1.27865654E-02, within MS 1.08318280E-02).
+      Data from https://www.itl.nist.gov/div898/strd/anova/SiRstv.dat.
+  - name: NIST SiRstv, Welch ANOVA by formula
+    dataset: "data.frame(resistance = c(196.3052, 196.1240, 196.1890, 196.2569, 196.3403, 196.3042, 196.3825, 196.1669, 196.3257, 196.0422, 196.1303, 196.2005, 196.2889, 196.0343, 196.1811, 196.2795, 196.1748, 196.1494, 196.1485, 195.9885, 196.2119, 196.1051, 196.1850, 196.0052, 196.2090), instrument = factor(rep(1:5, each = 5)))"
+    roles: {outcome: resistance, group: instrument}
+    expected: {statistic: 1.05160370724327, df1: 4, df2: 9.95150541708684, p_value: 0.428862710224087}
+    tolerance: 1.0e-10
+    source: textbook
+    reference_note: >
+      Welch (1951) Biometrika 38:330-336, computed in base R from group means
+      and variances (not with oneway.test): w_i = n_i / s_i^2,
+      F = [sum w_i (m_i - m_w)^2 / (k - 1)] / [1 + 2 (k - 2) / (k^2 - 1) h],
+      h = sum (1 - w_i / sum w)^2 / (n_i - 1), df2 = (k^2 - 1) / (3 h).
+    cross_check: "onewaytests::welch.test(resistance ~ instrument) (onewaytests 3.1): F 1.05160370724327, df 4 and 9.95150541708684, p 0.428862710224087"
+  - name: birthwt weight by race, Welch (3 groups)
+    dataset: MASS::birthwt
+    derive: {race: "factor(race, 1:3, c('white', 'black', 'other'))"}
+    roles: {outcome: bwt, group: race}
+    expected:
+      - {group: white, "n": 96}
+      - {group: black, "n": 26}
+      - {group: other, "n": 67, statistic: 5.06001101729015, df2: 72.4283235897445, p_value: 0.00877077075908916}
+    tolerance: 1.0e-10
+    source: textbook
+    reference_note: Welch (1951) formula computed in base R from the group means and variances, as in the SiRstv Welch test.
+    cross_check: "onewaytests::welch.test(bwt ~ race) (onewaytests 3.1) agrees"
+  - name: two groups refused with a redirect
+    dataset: MASS::birthwt
+    derive: {smoke: "factor(smoke)"}
+    roles: {outcome: bwt, group: smoke}
+    expected: {status: refused, reason: precondition_failed, check: n_levels}
+    source: self
+
+environment:
+  R: 4.5.1

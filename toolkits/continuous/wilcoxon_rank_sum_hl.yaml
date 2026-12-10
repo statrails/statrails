@@ -1,5 +1,5 @@
 id: continuous.wilcoxon_rank_sum_hl
-version: 0.1.0
+version: 0.1.1
 status: draft
 title: Location shift between two independent groups (Wilcoxon rank-sum, Hodges-Lehmann)
 toolkit: continuous
@@ -43,7 +43,7 @@ when_not_to_use:
   - situation: Repeated measurements over visits
     redirect: continuous.mmrm_visit_difference
   - situation: More than two groups
-    redirect: null  # Kruskal-Wallis: wish list
+    redirect: continuous.kruskal_wallis
 
 data_roles:
   required: [outcome, group]
@@ -76,7 +76,8 @@ preconditions:
   - check: n_levels
     params: {role: group, min: 2, max: 2}
     on_fail: refuse
-    message: The rank-sum test compares exactly 2 groups.
+    redirect: continuous.kruskal_wallis
+    message: The rank-sum test compares exactly 2 groups. For 3 or more, use the Kruskal-Wallis test.
   - check: min_n
     params: {role: outcome, min: 2, per: group}
     on_fail: refuse
