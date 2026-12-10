@@ -14,6 +14,7 @@ dependencies = [
     "websockets",
     "pyyaml",
     "httpx",  # public mode: the Google token exchange (mcp itself uses httpx2)
+    "certifi",  # worker: CA bundle for wss:// (see worker/client.py tls_context)
 ]
 
 [project.optional-dependencies]
