@@ -2,12 +2,14 @@
 # (columns, types, labels, levels, column roles, n_missing, row count, hash)
 # is sent to the server.
 #
-# Each dataset: source (pkg::name), derive (column: R expression, applied in
-# order, evaluated with the dataset's columns in scope), labels (column:
-# description, used by describe_dataset's search; optional) and column_roles
-# (time, event, event_type, subject_id, visit -> column; contracts in
-# docs/tool-cards.md). Analysis roles (outcome, group, strata, exposure,
-# covariate) are bound per run_tool call.
+# Each dataset: source (here pkg::name; also a data file or a source script,
+# see docs/data-registration.md), steps (filter / derive as SQL expressions,
+# levels, select, ...; applied in order), labels (column: description, used
+# by describe_dataset's search; optional) and column_roles (time, event,
+# event_type, subject_id, visit -> column; contracts in docs/tool-cards.md).
+# Analysis roles (outcome, group, strata, exposure, covariate) are bound per
+# run_tool call. datasets.confirmations.json records that each registration
+# was checked by a person (statrails data confirm).
 
 datasets:
   lung:
@@ -16,9 +18,11 @@ datasets:
       days; 228 patients; sex, age, ECOG and Karnofsky performance scores,
       calories and weight loss.
     source: survival::lung
-    derive:
-      event: "as.integer(status == 2)"      # survival::lung codes 1 = censored, 2 = dead
-      sex: "factor(sex, 1:2, c('Male', 'Female'))"  # Male is the reference
+    steps:
+      - derive:
+          event: "CASE WHEN status = 2 THEN 1 ELSE 0 END"   # survival::lung codes 1 = censored, 2 = dead
+          sex: "CASE sex WHEN 1 THEN 'Male' WHEN 2 THEN 'Female' END"
+      - levels: {sex: [Male, Female]}   # Male is the reference
       # ph.ecog is kept numeric (integer-valued 0-3, 1 NA): usable as strata, not as group.
     labels:  # from ?survival::lung
       inst: Institution code
@@ -43,9 +47,14 @@ datasets:
       progression, time in months; 1384 subjects; sex, age, hemoglobin,
       creatinine, M-spike.
     source: survival::mgus2
-    derive:
-      etime: "ifelse(pstat == 0, futime, ptime)"
-      event_type: "factor(ifelse(pstat == 0, 2 * death, 1), 0:2, c('censor', 'pcm', 'death'))"
+    steps:
+      - derive:
+          etime: "CASE WHEN pstat = 0 THEN futime ELSE ptime END"
+          event_type: >-
+            CASE WHEN pstat = 1 THEN 'pcm'
+                 WHEN pstat = 0 AND death = 1 THEN 'death'
+                 WHEN pstat = 0 AND death = 0 THEN 'censor' END
+      - levels: {event_type: [censor, pcm, death]}
     labels:  # from ?survival::mgus2
       id: Subject identifier
       age: Age at diagnosis, in years
@@ -118,8 +127,10 @@ datasets:
       format, one row per patient and visit; FEV1 is missing for missed
       visits.
     source: mmrm::fev_data
-    derive:
-      FEV1_CAT: "cut(FEV1, c(-Inf, 35, 45, Inf), right = FALSE, labels = c('low', 'mid', 'high'))"
+    steps:
+      - derive:
+          FEV1_CAT: "CASE WHEN FEV1 < 35 THEN 'low' WHEN FEV1 < 45 THEN 'mid' WHEN FEV1 >= 45 THEN 'high' END"
+      - levels: {FEV1_CAT: [low, mid, high]}
     labels:  # from ?mmrm::fev_data
       USUBJID: Unique subject identifier
       AVISIT: Visit number (VIS1 to VIS4, in time order)
@@ -143,13 +154,21 @@ datasets:
       weight indicator, smoking, race, age, weight, hypertension, premature
       labours and first-trimester physician visits.
     source: MASS::birthwt
-    derive:
-      low: "factor(low, 0:1, c('no', 'yes'))"      # "yes" (birth weight < 2.5 kg) is the event level
-      smoke: "factor(smoke, 0:1, c('no', 'yes'))"
-      race: "factor(race, 1:3, c('white', 'black', 'other'))"
-      ht: "factor(ht, 0:1, c('no', 'yes'))"
-      ui: "factor(ui, 0:1, c('no', 'yes'))"
-      ftv_cat: "factor(pmin(ftv, 2), 0:2, c('0', '1', '2+'))"  # ordered visit bands, for trend tests
+    steps:
+      - derive:
+          low: "CASE low WHEN 0 THEN 'no' WHEN 1 THEN 'yes' END"   # "yes" (birth weight < 2.5 kg) is the event level
+          smoke: "CASE smoke WHEN 0 THEN 'no' WHEN 1 THEN 'yes' END"
+          race: "CASE race WHEN 1 THEN 'white' WHEN 2 THEN 'black' WHEN 3 THEN 'other' END"
+          ht: "CASE ht WHEN 0 THEN 'no' WHEN 1 THEN 'yes' END"
+          ui: "CASE ui WHEN 0 THEN 'no' WHEN 1 THEN 'yes' END"
+          ftv_cat: "CASE WHEN ftv = 0 THEN '0' WHEN ftv = 1 THEN '1' WHEN ftv >= 2 THEN '2+' END"  # ordered visit bands, for trend tests
+      - levels:
+          low: ['no', 'yes']
+          smoke: ['no', 'yes']
+          race: [white, black, other]
+          ht: ['no', 'yes']
+          ui: ['no', 'yes']
+          ftv_cat: ["0", "1", "2+"]
     labels:  # from ?MASS::birthwt
       low: Birth weight less than 2.5 kg
       age: Mother's age in years

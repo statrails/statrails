@@ -118,15 +118,17 @@ args <- commandArgs(trailingOnly = TRUE)
 STATRAILS_RUNTIME_DIR <- args[1]
 source(file.path(STATRAILS_RUNTIME_DIR, "common.R"))
 source(file.path(STATRAILS_RUNTIME_DIR, "canonical.R"))
-source(file.path(STATRAILS_RUNTIME_DIR, "prepare_dataset.R"))
-fx <- jsonlite::fromJSON(args[2], simplifyVector = FALSE)
+cases <- jsonlite::fromJSON(args[2], simplifyVector = FALSE)
 out <- list()
-for (col in fx$columns) {
-  x <- eval(parse(text = col$r), envir = baseenv())
-  out[[col$name]] <- list(
-    meta = column_metadata(col$name, x),
-    r = lapply(ROLE_TYPES, function(f) isTRUE(f(x)))
-  )
+for (case in cases) {
+  # The vector a tool sees: the column as the R loader reads the prepared
+  # data, or (data the contract refuses) the source vector itself.
+  x <- if (!is.null(case$dir)) {
+    read_contract(file.path(case$dir, "data.parquet"), file.path(case$dir, "contract.json"))$x
+  } else {
+    eval(parse(text = case$r), envir = baseenv())
+  }
+  out[[case$name]] <- lapply(ROLE_TYPES, function(f) isTRUE(f(x)))
 }
 cat(jsonlite::toJSON(out, auto_unbox = TRUE, null = "null"))
 """
@@ -134,16 +136,45 @@ cat(jsonlite::toJSON(out, auto_unbox = TRUE, null = "null"))
 
 @pytest.fixture(scope="module")
 def parity(tmp_path_factory):
+    """Each fixture column, as a one-column R source, through the engine
+    (runtime/R/load_source.R -> statrails.data) to its metadata; and the R
+    predicates on the vector the R loader reads back."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from statrails.data.contract import ContractError
+    from statrails.data.engine import PrepareError, prepare
+    from statrails.data.spec import parse_entry
+
     home = tmp_path_factory.mktemp("parity")
+
+    def one(col):
+        spec = parse_entry(col["name"], {"source": f"data.frame(x = {col['r']})"}, home)
+        try:
+            p = prepare(spec, home / "cache")
+        except (PrepareError, ContractError) as e:
+            return col["name"], None, str(e)
+        return col["name"], p, None
+
+    with ThreadPoolExecutor(4) as pool:
+        results = list(pool.map(one, fixture_columns()))
+    cases = [{"name": n, "r": c["r"], "dir": str(p.out_dir) if p else None}
+             for (n, p, _), c in zip(results, fixture_columns())]
+    (home / "cases.json").write_text(json.dumps(cases), encoding="utf-8")
     script = home / "parity.R"
     script.write_text(PARITY_R, encoding="utf-8")
-    proc = run_r(script, [str(RUNTIME_R_DIR), str(FIXTURE)], home=home, timeout=120)
+    proc = run_r(script, [str(RUNTIME_R_DIR), str(home / "cases.json")], home=home, timeout=300)
     assert proc.returncode == 0, proc.stderr
-    return json.loads(proc.stdout)
+    r = json.loads(proc.stdout)
+    return {n: {"meta": p.metadata["columns"][0] if p else None, "refused": err, "r": r[n]} for n, p, err in results}
 
 
 def fixture_columns():
     return json.loads(FIXTURE.read_text(encoding="utf-8"))["columns"]
+
+
+# The data contract refuses these source vectors (no NaN or +-Inf), so they
+# never reach the server's metadata; R still checks them on the vector.
+CONTRACT_REFUSED = {"with_inf"}
 
 
 def test_fixture_covers_every_type():
@@ -152,11 +183,16 @@ def test_fixture_covers_every_type():
 
 @pytest.mark.parametrize("col", fixture_columns(), ids=lambda c: c["name"])
 def test_r_and_python_predicates_agree(parity, col):
-    """V7: R on the vector, Python on its metadata, both equal the fixture's expectation."""
+    """V7: R on the loaded vector, Python on the engine's metadata, both equal
+    the fixture's expectation."""
     got = parity[col["name"]]
     assert set(got["r"]) == set(ROLE_TYPES)
-    python = {t: ROLE_TYPES[t](got["meta"]) for t in ROLE_TYPES}
     assert got["r"] == col["expect"], ("R", got["meta"])
+    if col["name"] in CONTRACT_REFUSED:
+        assert got["meta"] is None and "infinite" in got["refused"], got
+        return
+    assert got["refused"] is None, got["refused"]
+    python = {t: ROLE_TYPES[t](got["meta"]) for t in ROLE_TYPES}
     assert python == col["expect"], ("Python", got["meta"])
 
 

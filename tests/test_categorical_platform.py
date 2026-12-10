@@ -65,7 +65,7 @@ args <- commandArgs(trailingOnly = TRUE)
 STATRAILS_RUNTIME_DIR <- args[1]
 source(file.path(STATRAILS_RUNTIME_DIR, "run_tool.R"))
 source(file.path(STATRAILS_RUNTIME_DIR, "canonical.R"))
-source(file.path(STATRAILS_RUNTIME_DIR, "prepare_dataset.R"))
+source(file.path(STATRAILS_RUNTIME_DIR, "metadata_r.R"))
 cards_dir <- args[2]
 cases <- jsonlite::fromJSON(args[3], simplifyVector = FALSE)
 

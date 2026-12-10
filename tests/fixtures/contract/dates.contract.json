@@ -1,0 +1,11 @@
+{
+  "contract_version": 1,
+  "n_rows": 8,
+  "hash": "sha256v2:ae53f6735fe06084f9162570b0956e591a780edb3521f423a8af2549e245a1a6",
+  "columns": [
+    {
+      "name": "d",
+      "type": "date"
+    }
+  ]
+}

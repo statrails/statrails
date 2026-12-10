@@ -1,19 +1,27 @@
-"""Exported (L2) scripts (Verification #22-#27).
+"""Exported (L2) scripts (Verification #22-#27; data registration plan #24, #32, #34).
+
+An export is two parts: prep.py rebuilds data.parquet + contract.json from
+the source, then script.R recomputes the result from them.
 
 #23: for every golden test whose expected status is ok, the dataset + derive
 go through prepare_dataset into a temp cache, the request goes through the
-worker, and the exported script, run in a fresh isolated process from an
-empty directory, reproduces the run's outputs within the golden harness rule
+worker, the exported prep.py (run once per unique dataset, in an empty
+directory) rebuilds the data, and the exported script, run in a fresh
+isolated process from a directory holding only that data, reproduces the
+run's outputs within the golden harness rule
 |got - want| <= tol * max(1, |want|), tol = 1e-10.
 """
 
 import asyncio
 import json
 import os
+import shutil
 import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import polars as pl
 import pytest
 
 from statrails.paths import REPO_ROOT, TOOLKITS_DIR, load_cards
@@ -64,6 +72,22 @@ def run_script(script: Path, out_json: Path, env_extra: dict | None = None, plai
                           encoding="utf-8", errors="replace", timeout=300)
 
 
+def run_prep(prep: Path, *args: str) -> subprocess.CompletedProcess:
+    """Run an exported prep.py with this Python, and the worker's Rscript for R sources."""
+    rt = r_runtime()
+    env = dict(rt.launch_spec("x.R", home=prep.parent).env, RSCRIPT=str(rt.rscript))
+    return subprocess.run([sys.executable, str(prep), *args], env=env, cwd=prep.parent, capture_output=True,
+                          text=True, encoding="utf-8", errors="replace", timeout=600)
+
+
+DATA_FILES = ("data.parquet", "contract.json")
+
+
+def copy_data(src: Path, dest: Path) -> None:
+    for name in DATA_FILES:
+        shutil.copy(src / name, dest / name)
+
+
 def compare(got: list[dict], want: list[dict]) -> list[str]:
     problems = []
     if len(got) != len(want):
@@ -111,10 +135,28 @@ def exported(tmp_path_factory):
 
     for c, result in zip(cases, asyncio.run(run_all())):
         c["response"] = result["response"]
+
+    # Export part 1, once per unique dataset: prep.py rebuilds the data in an
+    # otherwise empty directory.
+    rebuilt = {}
+    for key, ds in prepared.items():
+        case = next((c for c in cases if c["ds"] is ds and c["response"].get("prep_script")), None)
+        if case is None:
+            continue
+        d = tmp / f"data_{ds.id}"
+        d.mkdir()
+        (d / "prep.py").write_text(case["response"]["prep_script"], encoding="utf-8")
+        rebuilt[ds.id] = (d, run_prep(d / "prep.py"))
+
+    # Export part 2 per case: script.R beside the rebuilt data.
+    for c in cases:
         d = tmp / f"case{c['i']}"
         d.mkdir()
         c["script_path"] = d / "script.R"
         c["script_path"].write_text(c["response"].get("script") or "", encoding="utf-8")
+        data_dir, c["prep_proc"] = rebuilt.get(c["ds"].id, (None, None))
+        if data_dir is not None and all((data_dir / n).exists() for n in DATA_FILES):
+            copy_data(data_dir, d)
 
     def go(c):
         c["proc"] = run_script(c["script_path"], c["script_path"].parent / "result.json")
@@ -135,6 +177,9 @@ def test_every_ok_golden_script_reproduces_its_outputs(exported):
         if r["status"] != "ok" or not r.get("script"):
             failures[c["name"]] = f"run status {r['status']}: {r.get('message')}; script: {bool(r.get('script'))}"
             continue
+        if c["prep_proc"] is None or c["prep_proc"].returncode != 0:
+            failures[c["name"]] = "prep.py failed: " + (c["prep_proc"].stderr[-1500:] if c["prep_proc"] else "no prep_script")
+            continue
         if c["proc"].returncode != 0:
             failures[c["name"]] = "script failed: " + c["proc"].stderr[-1500:]
             continue
@@ -145,13 +190,17 @@ def test_every_ok_golden_script_reproduces_its_outputs(exported):
 
 
 def test_scripts_are_standalone(exported):
-    """#26: no source() and no path inside the repo."""
+    """#26: no source() and no path inside the repo; prep.py imports no
+    statrails code and names no repo path (pre-approved extension, plan Q3)."""
     repo = {str(REPO_ROOT), REPO_ROOT.as_posix(), str(REPO_ROOT).replace("\\", "\\\\")}
     for c in exported:
         script = c["response"]["script"]
         assert "source(" not in script, c["name"]
         assert not any(p in script for p in repo), c["name"]
         assert f"# run:       ev_{c['i']:016x}" in script
+        prep = c["response"]["prep_script"]
+        assert "import statrails" not in prep and "from statrails" not in prep, c["name"]
+        assert not any(p in prep for p in repo), c["name"]
 
 
 def _one(exported, tool_id="survival.km_median") -> dict:
@@ -163,6 +212,7 @@ def _run_edited(case: dict, tmp_path: Path, old: str, new: str) -> subprocess.Co
     assert old in script
     path = tmp_path / "script.R"
     path.write_text(script.replace(old, new, 1), encoding="utf-8")
+    copy_data(case["script_path"].parent, tmp_path)
     return run_script(path, tmp_path / "result.json")
 
 
@@ -174,19 +224,47 @@ def test_version_mismatch_stops(exported, tmp_path):
     assert not (tmp_path / "result.json").exists()
 
 
-def test_altered_derive_line_stops_on_hash(exported, tmp_path):
-    """#27 (a derive step changed)."""
-    proc = _run_edited(_one(exported), tmp_path, "quote(status == 2)", "quote(status >= 2)")
+@pytest.fixture(scope="module")
+def lung_export(prepared):
+    """km_median on the shipped lung dataset (SQL derive steps), and its prep.py."""
+    worker = Worker("ws://unused", "t", "test", prepared, TOOLKITS_DIR)
+    job = {"type": "job", "job_id": "j", "run_id": "ev_00000000000000bb", "tool_id": "survival.km_median",
+           "card_version": "0.1.0", "dataset_id": "lung", "roles": LUNG_SEX, "args": {}, "na_action": "refuse"}
+    resp = asyncio.run(worker.run_job(job))["response"]
+    assert resp["status"] == "ok" and resp.get("prep_script"), resp
+    return resp
+
+
+def _run_prep_edited(resp: dict, tmp_path: Path, old: str, new: str) -> subprocess.CompletedProcess:
+    prep = resp["prep_script"]
+    assert old in prep
+    (tmp_path / "prep.py").write_text(prep.replace(old, new, 1), encoding="utf-8")
+    return run_prep(tmp_path / "prep.py")
+
+
+def test_altered_derive_line_stops_on_hash(lung_export, tmp_path):
+    """#27 / plan #32 (a SQL derive step in prep.py changed; rewritten, plan Q3)."""
+    sql = "CASE WHEN status = 2 THEN 1 ELSE 0 END"
     # status is 1/2, so >= 2 gives the same values: the hash must still match.
+    (tmp_path / "same").mkdir()
+    proc = _run_prep_edited(lung_export, tmp_path / "same", sql, sql.replace("status = 2", "status >= 2"))
     assert proc.returncode == 0, proc.stderr
-    proc = _run_edited(_one(exported), tmp_path, "quote(status == 2)", "quote(status == 1)")
+    assert (tmp_path / "same" / "data.parquet").exists()
+    (tmp_path / "diff").mkdir()
+    proc = _run_prep_edited(lung_export, tmp_path / "diff", sql, sql.replace("status = 2", "status = 1"))
     assert proc.returncode != 0 and "Data hash mismatch" in proc.stderr
+    assert not (tmp_path / "diff" / "data.parquet").exists()
 
 
 def test_modified_source_stops_on_hash(exported, tmp_path):
-    """#27 (the source object changed before the hash check)."""
-    line = "data <- as.data.frame(survival::lung)\n"
-    proc = _run_edited(_one(exported), tmp_path, line, line + "data$age[1] <- data$age[1] + 1\n")
+    """#27 / plan #32 (data.parquet altered after prep.py; rewritten, plan Q3)."""
+    case = _one(exported)
+    shutil.copy(case["script_path"], tmp_path / "script.R")
+    copy_data(case["script_path"].parent, tmp_path)
+    df = pl.read_parquet(tmp_path / "data.parquet")
+    df.with_columns(pl.when(pl.int_range(pl.len()) == 0).then(pl.col("age") + 1).otherwise(pl.col("age"))
+                    .alias("age")).write_parquet(tmp_path / "data.parquet")
+    proc = run_script(tmp_path / "script.R", tmp_path / "result.json")
     assert proc.returncode != 0 and "Data hash mismatch" in proc.stderr
 
 
@@ -208,6 +286,7 @@ def test_mixed_case_group_under_plain_pixi_and_non_c_collation(tmp_path):
     d = tmp_path / "plain"
     d.mkdir()
     (d / "script.R").write_text(resp["script"], encoding="utf-8")
+    copy_data(ds.out_dir, d)
     collation = {"LC_COLLATE": "English_United States.utf8"} if os.name == "nt" else {"LC_ALL": "en_US.UTF-8"}
     proc = run_script(d / "script.R", d / "result.json", env_extra=collation, plain_pixi=True)
     assert proc.returncode == 0, proc.stderr[-2000:]

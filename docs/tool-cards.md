@@ -95,12 +95,13 @@ The roles below are a first proposal:
 | `variable` | analysis | The column(s) a descriptive tool summarizes (TK4) | no default type: each card declares it; takes one or more columns (see below) |
 
 Column roles are marked on the dataset (`column_roles:` in the worker's
-`datasets.yaml`) and their contracts are checked when it is prepared
-(`prepare_dataset.R`); a binding must use the marked column. Analysis roles
-take unmarked columns only.
+datasets file, see [data-registration.md](data-registration.md)) and their
+contracts are checked when it is prepared (`statrails.data.roles`); a
+binding must use the marked column. Analysis roles take unmarked columns
+only.
 
-> **`subject_id` / `visit` contracts: pending Tucker's sign-off** (data
-> onboarding owns the data interface), as the v0.2 metadata was.
+> **`subject_id` / `visit` contracts: MVP contract, Tucker to revise** (data
+> onboarding owns the data interface).
 
 **Multi-column roles.** `covariate`, `strata` and `variable` take a list of
 columns (`roletypes.MULTI_COLUMN_ROLES`, R `MULTI_ROLES`); every other role
@@ -254,10 +255,12 @@ row at either paired visit that did not end up in a pair, whether the row
 was dropped for a missing outcome or was never there. The exported script
 inlines `pair_rows()`.
 
-## Dataset metadata v2 (pending Tucker's review)
+## Dataset metadata v2
 
-> **Status: pending review by Tucker** (data onboarding owns this contract).
-> Added in v0.2 so that datasets with hundreds of columns stay usable.
+> **Status: MVP contract, Tucker to revise** (data onboarding owns this
+> contract). Added in v0.2 so that datasets with hundreds of columns stay
+> usable. The prepared data itself (types, missing values, levels, hash v2)
+> is specified in [data-contract.md](data-contract.md).
 
 Each column in a worker's dataset metadata (`metadata.json`, sent in the
 worker hello) has, in addition to v1's `name`, `type`, `role`, `n_missing`
@@ -269,6 +272,7 @@ and `integer_valued`:
 | `n_levels` | every factor | The number of levels. |
 | `levels` | factors with `n_levels <= 50` | The levels, in order. |
 | `levels_truncated` | factors with `n_levels > 50` | `true`; `levels` is left out. |
+| `levels_source` | every factor | `declared` (a `levels:` step), `source` (kept from the source) or `inferred` (sorted). |
 | `min`, `max` | numeric columns with at least one non-missing value, all finite | The smallest and largest non-missing value. Read by the `binary` and `count` role types; search signatures carry them too. **Added for TK3; pending Tucker's sign-off.** |
 
 The 50-level cap only limits what metadata lists. No check refuses a
@@ -432,8 +436,8 @@ derivation), the arguments, the expected values and a tolerance. The
 dataset is a package dataset (`MASS::birthwt`) or an inline R expression
 that builds it, e.g. a published table expanded to one row per subject with
 `rep()` (`data.frame(resp = rep(c(1, 0), c(15, 133)))`). Worker datasets
-accept the same two forms of `source` (inline sources: pending Tucker's
-sign-off); exported scripts repeat it verbatim. `source`
+accept the same two forms of `source`, besides files and scripts (MVP
+contract, Tucker to revise); exported `prep.py` scripts repeat it verbatim. `source`
 says where the expected values come from:
 
 - `self`: produced by the same package. This catches regressions only; it is

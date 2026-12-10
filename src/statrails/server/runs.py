@@ -110,7 +110,8 @@ def build_audit_card(
         "created_at": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
         "statrails": {"version": __version__, "git_commit": git_commit()},
         "tool": {"id": card["id"], "card_version": card["version"], "card_sha256": card_sha256},
-        "dataset": {"id": dataset_meta.get("id"), "hash": dataset_meta.get("hash"), "source": dataset_meta.get("source")},
+        "dataset": {"id": dataset_meta.get("id"), "hash": dataset_meta.get("hash"), "source": dataset_meta.get("source"),
+                    "status": dataset_meta.get("status"), "recipe_hash": dataset_meta.get("recipe_hash")},
         "request": {"roles": job.get("roles"), "args": job.get("args"), "na_action": job.get("na_action")},
         "result": {
             "status": response.get("status"),
@@ -157,7 +158,7 @@ class RunStore:
             raise ValueError(f"not a run id: {run_id!r}")
         return self.root / run_id
 
-    def write(self, audit: dict, script: str | None = None) -> dict[str, str]:
+    def write(self, audit: dict, script: str | None = None, prep_script: str | None = None) -> dict[str, str]:
         d = self.run_dir(audit["run_id"])
         d.mkdir(parents=True, exist_ok=True)
         paths = {"audit": d / "audit.json"}
@@ -165,6 +166,9 @@ class RunStore:
         if script is not None:
             paths["script"] = d / "script.R"
             paths["script"].write_text(script, encoding="utf-8", newline="\n")
+        if prep_script is not None:
+            paths["prep_script"] = d / "prep.py"
+            paths["prep_script"].write_text(prep_script, encoding="utf-8", newline="\n")
         return {k: str(v) for k, v in paths.items()}
 
     def load(self, run_id: str, owner: str = LOCAL_OWNER) -> dict | None:
@@ -180,10 +184,13 @@ class RunStore:
         audit = json.loads(audit_path.read_text(encoding="utf-8"))
         if audit.get("owner", LOCAL_OWNER) != owner:
             return None
-        out = {"audit": audit, "script": None, "paths": {"audit": str(audit_path)}}
+        out = {"audit": audit, "script": None, "prep_script": None, "paths": {"audit": str(audit_path)}}
         if script_path.exists():
             out["script"] = script_path.read_text(encoding="utf-8")
             out["paths"]["script"] = str(script_path)
+        if (d / "prep.py").exists():
+            out["prep_script"] = (d / "prep.py").read_text(encoding="utf-8")
+            out["paths"]["prep_script"] = str(d / "prep.py")
         return out
 
     def _cards(self):

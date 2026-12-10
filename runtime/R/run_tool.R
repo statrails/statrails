@@ -4,8 +4,10 @@
 #       Rscript runtime/R/run_tool.R --describe    (runtime + tool declarations)
 #
 # Request JSON: {tool_id, roles, args, na_action, data_path, cards_dir?}
-# `data_path` is a parquet file prepared by prepare_dataset.R. The response is
-# the JSON built by run_request() in common.R.
+# `data_path` is a parquet file prepared by the dataset engine
+# (statrails.data); it is read through the contract.json beside it
+# (read_contract in canonical.R). The response is the JSON built by
+# run_request() in common.R.
 #
 # When sourced (e.g. by tests/run_golden.R), only the functions are defined;
 # callers use run_request_json(req_json, data).
@@ -23,6 +25,7 @@ if (!exists("STATRAILS_RUNTIME_DIR")) {
 }
 
 source(file.path(STATRAILS_RUNTIME_DIR, "common.R"))
+source(file.path(STATRAILS_RUNTIME_DIR, "canonical.R"))
 source(file.path(STATRAILS_RUNTIME_DIR, "script.R"))
 for (f in sort(list.files(file.path(STATRAILS_RUNTIME_DIR, "tools"), pattern = "\\.R$", full.names = TRUE))) {
   source(f)
@@ -32,7 +35,13 @@ read_dataset <- function(path) {
   if (is.null(path) || !file.exists(path)) {
     stop_runtime("data_unavailable", sprintf("Data file not found: %s", path %||% "<none>"))
   }
-  as.data.frame(arrow::read_parquet(path))
+  contract <- file.path(dirname(path), "contract.json")
+  if (!file.exists(contract)) {
+    stop_runtime("data_unavailable", sprintf("No contract.json beside the data file %s", path))
+  }
+  tryCatch(read_contract(path, contract), error = function(e) {
+    stop_runtime("data_unavailable", sprintf("The prepared data does not match its contract: %s", conditionMessage(e)))
+  })
 }
 
 main <- function() {

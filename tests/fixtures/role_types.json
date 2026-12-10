@@ -1,5 +1,5 @@
 {
-  "_doc": "Shared fixture for the role-type predicates. Each column is an R expression and the expected result of every named type. tests/test_roletypes.py checks the R predicates (ROLE_TYPES in runtime/R/common.R, on the vector) and the Python predicates (src/statrails/roletypes.py, on the metadata prepare_dataset.R writes for the vector) against it.",
+  "_doc": "Shared fixture for the role-type predicates. Each column is an R expression and the expected result of every named type. tests/test_roletypes.py checks the R predicates (ROLE_TYPES in runtime/R/common.R, on the vector) and the Python predicates (src/statrails/roletypes.py, on the metadata the dataset engine writes for the column) against it.",
   "columns": [
     {"name": "double_whole", "r": "c(1, 2, 3)", "expect": {"numeric": true, "integer_valued": true, "factor": false, "binary": false, "count": true, "ordinal": false}},
     {"name": "double_fraction", "r": "c(1.5, 2)", "expect": {"numeric": true, "integer_valued": false, "factor": false, "binary": false, "count": false, "ordinal": false}},

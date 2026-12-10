@@ -1,0 +1,19 @@
+{
+  "contract_version": 1,
+  "n_rows": 6,
+  "hash": "sha256v2:23355a0db6f43c1aed220f267a8dc198e8eb634194d856c90b690875b6e9e794",
+  "columns": [
+    {
+      "name": "USUBJID",
+      "type": "character"
+    },
+    {
+      "name": "big",
+      "type": "numeric"
+    },
+    {
+      "name": "fits",
+      "type": "integer"
+    }
+  ]
+}

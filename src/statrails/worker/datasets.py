@@ -1,81 +1,73 @@
-"""Load datasets.yaml and prepare each dataset (parquet + metadata) via R."""
+"""The worker's datasets: load a datasets file and prepare each dataset with
+the polars engine (statrails.data.engine). See docs/data-registration.md for
+the file format and docs/data-contract.md for what preparation produces."""
 
 from __future__ import annotations
 
-import json
-from dataclasses import dataclass, field
+import os
 from pathlib import Path
 
-import yaml
-
+from statrails.data import confirm
+from statrails.data.engine import PreparedDataset, prepare, prepare_all as engine_prepare_all
+from statrails.data.spec import load_specs, parse_entry
 from statrails.paths import statrails_home
-from statrails.worker.runtimes import r_runtime
+
+__all__ = ["DEFAULT_CONFIG", "PreparedDataset", "datasets_path", "load_config", "prepare_dataset", "prepare_all"]
 
 DEFAULT_CONFIG = Path(__file__).with_name("datasets.yaml")
 
 
-@dataclass
-class PreparedDataset:
-    id: str
-    data_path: Path
-    metadata: dict
-    # How the data was built (source, derive, labels); exported scripts repeat it.
-    spec: dict = field(default_factory=dict)
+def user_datasets_path() -> Path:
+    return statrails_home() / "datasets.yaml"
 
-    def job_dataset(self) -> dict:
-        """The dataset part of an R request. `column_roles` lets R refuse a run
-        that leaves a marked visit column unbound (repeated_measures)."""
-        return {"id": self.id, "hash": self.metadata.get("hash"), "source": self.spec.get("source"),
-                "derive": self.spec.get("derive") or {}, "labels": self.spec.get("labels") or {},
-                "column_roles": self.spec.get("column_roles") or {}}
+
+def datasets_path(cli_value: str | os.PathLike | None = None) -> Path:
+    """The datasets file: --datasets, then $STATRAILS_DATASETS, then
+    ~/.statrails/datasets.yaml if it exists, then the shipped demo file."""
+    value = cli_value or os.environ.get("STATRAILS_DATASETS")
+    if value:
+        return Path(value)
+    user = user_datasets_path()
+    return user if user.is_file() else DEFAULT_CONFIG
+
+
+def status_of(confirmations: dict, ds_id: str, rh: str) -> tuple[str, str | None]:
+    """(status, note): draft with a note when the stored confirmation is for another recipe."""
+    note = "changed since confirmed" if confirm.changed_since_confirmed(confirmations, ds_id, rh) else None
+    return confirm.status(confirmations, ds_id, rh), note
+
+
+def _cache(cache_dir: Path | None) -> Path:
+    return Path(cache_dir or statrails_home() / "cache")
 
 
 def load_config(path: Path | None = None) -> dict[str, dict]:
-    path = Path(path or DEFAULT_CONFIG)
-    config = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    datasets = config.get("datasets") or {}
-    for ds_id, spec in datasets.items():
-        if "source" not in spec:
-            raise ValueError(f"{path}: dataset '{ds_id}' has no source")
-    return datasets
-
-
-def _spec(ds_id: str, entry: dict, out_dir: Path) -> dict:
-    return {
-        "id": ds_id,
-        "description": (entry.get("description") or "").strip(),
-        "source": entry["source"],
-        "derive": entry.get("derive") or {},
-        "labels": entry.get("labels") or {},
-        "column_roles": entry.get("column_roles") or {},
-        "out_dir": str(out_dir),
-    }
+    """Every dataset entry in a datasets file (validated), by id."""
+    return {ds_id: spec.entry for ds_id, spec in load_specs(Path(path or DEFAULT_CONFIG)).items()}
 
 
 def prepare_dataset(ds_id: str, entry: dict, cache_dir: Path | None = None, refresh: bool = False) -> PreparedDataset:
-    """Prepare one dataset, reusing the cache when the spec is unchanged."""
-    out_dir = Path(cache_dir or statrails_home() / "cache") / ds_id
-    spec = _spec(ds_id, entry, out_dir)
-    spec_file, meta_file, data_file = out_dir / "spec.json", out_dir / "metadata.json", out_dir / "data.parquet"
-    if (
-        not refresh
-        and spec_file.exists()
-        and meta_file.exists()
-        and data_file.exists()
-        and json.loads(spec_file.read_text(encoding="utf-8")) == spec
-    ):
-        return PreparedDataset(ds_id, data_file, json.loads(meta_file.read_text(encoding="utf-8")), spec)
+    """Prepare one dataset entry that is not a view (file paths in it are
+    relative to the shipped datasets file's directory). Its status comes from
+    the shipped confirmations."""
+    spec = parse_entry(ds_id, entry, DEFAULT_CONFIG.parent)
+    if spec.view_of is not None:
+        raise ValueError(f"dataset '{ds_id}' is a view; prepare it with prepare_all() so its parent comes first")
+    from statrails.data.spec import recipe_hash
 
-    proc = r_runtime().prepare(spec)
-    if proc.returncode != 0:
-        raise RuntimeError(f"Preparing dataset '{ds_id}' failed:\n{proc.stdout}\n{proc.stderr}")
-    metadata = json.loads(meta_file.read_text(encoding="utf-8"))
-    spec_file.write_text(json.dumps(spec, indent=2), encoding="utf-8")
-    return PreparedDataset(ds_id, data_file, metadata, spec)
+    confirmations = confirm.load(confirm.confirmations_path(DEFAULT_CONFIG))
+    status = confirm.status(confirmations, ds_id, recipe_hash(spec))
+    return prepare(spec, _cache(cache_dir), refresh=refresh, status=status)
 
 
-def prepare_all(config_path: Path | None = None, cache_dir: Path | None = None, refresh: bool = False) -> dict[str, PreparedDataset]:
-    return {
-        ds_id: prepare_dataset(ds_id, entry, cache_dir, refresh)
-        for ds_id, entry in load_config(config_path).items()
-    }
+def prepare_all(config_path: Path | None = None, cache_dir: Path | None = None, refresh: bool = False,
+                include_unserved: bool = False) -> dict[str, PreparedDataset]:
+    """Prepare every dataset in a datasets file (parents before views).
+    Returns the served ones (`serve: false` datasets are prepared, for their
+    views, but left out unless include_unserved)."""
+    path = Path(config_path or DEFAULT_CONFIG)
+    specs = load_specs(path)
+    confirmations = confirm.load(confirm.confirmations_path(path))
+    prepared = engine_prepare_all(specs, _cache(cache_dir), refresh=refresh,
+                                  status_of=lambda spec, rh: status_of(confirmations, spec.id, rh))
+    return {k: v for k, v in prepared.items() if include_unserved or specs[k].serve}

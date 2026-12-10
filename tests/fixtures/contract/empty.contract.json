@@ -1,0 +1,18 @@
+{
+  "contract_version": 1,
+  "n_rows": 0,
+  "hash": "sha256v2:795ee8407f2a2f07341e51d4299176c24900470104260054f9de2429f51c9ac2",
+  "columns": [
+    {
+      "name": "s",
+      "type": "factor",
+      "levels": [
+        "only"
+      ]
+    },
+    {
+      "name": "x",
+      "type": "numeric"
+    }
+  ]
+}

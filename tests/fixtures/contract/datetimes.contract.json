@@ -1,0 +1,15 @@
+{
+  "contract_version": 1,
+  "n_rows": 8,
+  "hash": "sha256v2:9c895b4018973bf99382933313f629fe6912d4bde02c1010616246e0f3919e0c",
+  "columns": [
+    {
+      "name": "t",
+      "type": "datetime"
+    },
+    {
+      "name": "naive",
+      "type": "datetime"
+    }
+  ]
+}

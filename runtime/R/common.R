@@ -597,7 +597,7 @@ coercion_warnings <- function(coerced, data, args) {
     } else if (cc$role != "strata" && length(lv)) {
       msg <- sprintf("%s; '%s' is the reference level", msg, lv[1])
     }
-    paste0(msg, ". To set the level order, derive this column as a factor in the worker's datasets.yaml.")
+    paste0(msg, ". To set the level order, add a `levels:` step for this column in the worker's datasets file.")
   }, character(1))
 }
 

@@ -158,7 +158,7 @@ def test_flow_with_worker(tmp_path, prepared):
     assert len(dispatched) == 3
     for e in dispatched:
         assert e["card_version"] == "0.1.0"
-        assert e["dataset_hash"].startswith("sha256:")
+        assert e["dataset_hash"].startswith("sha256v2:")
         assert e["versions"]["R"] and e["versions"]["packages"]["survival"]
     not_dispatched = [e for e in run_events if not e["dispatched"]]
     assert {e["reason"] for e in not_dispatched} == {"invalid_roles"}
