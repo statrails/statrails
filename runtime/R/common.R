@@ -1359,7 +1359,10 @@ run_request <- function(req, data, cards_dir = NULL) {
         resp$n_used <- nrow(data)
         resp$n_dropped <- as.integer(n_subjects_at_levels - nrow(data))
       }
-      pre <- run_preconditions(card, roles, data, args)
+      # Under multiple imputation the preconditions are checked on every
+      # completed dataset (run_mi), the data each model fits, not here on data
+      # with missing values.
+      pre <- if (impute) list(checks = list(), warnings = character()) else run_preconditions(card, roles, data, args)
       resp$checks <- pre$checks
       entry <- registered_tool(card$id)
       required <- call_applies(entry, card, roles, data, args)
@@ -1384,6 +1387,10 @@ run_request <- function(req, data, cards_dir = NULL) {
       records <- RUN_SCOPE$records
       check_subtools_ran(entry, card, roles, data, args, records)
       out <- traced$out
+      if (impute) {
+        pre <- out$pre
+        resp$checks <- pre$checks
+      }
       if (!identical(as.integer(out$n_model), as.integer(resp$n_used))) {
         stop_runtime("row_count_mismatch", sprintf(
           "The model used %s rows but %d were passed after missing-value handling.",

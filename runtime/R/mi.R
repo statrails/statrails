@@ -184,6 +184,8 @@ run_mi <- function(entry, card, data, aux, roles, args, opts) {
   n_imputed <- colSums(is.na(idata))
   mi <- mi_impute(idata, opts$m, opts$seed)
   outs <- vector("list", opts$m)
+  checks <- vector("list", opts$m)
+  warnings <- character()
   for (i in seq_len(opts$m)) {
     d <- mi_complete(mi, i, bound)
     left <- names(d)[colSums(is.na(d)) > 0]
@@ -194,6 +196,13 @@ run_mi <- function(entry, card, data, aux, roles, args, opts) {
         paste(left, collapse = ", "), i),
         status = "refused", extra = list(logged_events = if (is.null(events)) list() else events))
     }
+    # Preconditions on the completed dataset; a refusal names the imputation.
+    pre <- tryCatch(run_preconditions(card, roles, d, args), statrails_stop = function(e) {
+      stop_runtime(e$reason, sprintf("In imputation %d of %d: %s", i, opts$m, conditionMessage(e)),
+                   status = e$status, extra = c(e$extra, list(imputation = i)))
+    })
+    checks[[i]] <- pre$checks
+    warnings <- unique(c(warnings, pre$warnings))
     res <- entry$fn(d, roles, args)
     if (!identical(as.integer(res$n_model), nrow(d))) {
       stop_runtime("row_count_mismatch", sprintf(
@@ -205,10 +214,30 @@ run_mi <- function(entry, card, data, aux, roles, args, opts) {
     stop_runtime("mi_pooling_failed", conditionMessage(e))
   })
   list(outputs = pooled$outputs, n_model = nrow(data),
+       pre = list(checks = mi_merge_checks(checks), warnings = warnings),
        mi = list(m = opts$m, seed = opts$seed, maxit = as.integer(mi$imp$iteration),
                  auxiliary = as.list(opts$auxiliary),
                  n_imputed = as.list(n_imputed[n_imputed > 0]),
                  fmi = as.list(pooled$fmi), riv = as.list(pooled$riv)))
+}
+
+# One list of checks from the per-imputation lists: each check's worst status
+# (failed > passed > skipped), with the detail of the first imputation in which
+# it failed and, if it failed in some, `n_failed_imputations`.
+mi_merge_checks <- function(checks) {
+  if (!length(checks) || !length(checks[[1]])) return(list())
+  rank <- c(skipped = 0, passed = 1, failed = 2)
+  lapply(seq_along(checks[[1]]), function(k) {
+    per <- lapply(checks, function(cl) cl[[k]])
+    status <- vapply(per, function(ch) ch$status, character(1))
+    failed <- which(status == "failed")
+    ch <- if (length(failed)) per[[failed[1]]] else per[[which.max(rank[status])]]
+    if (length(failed)) {
+      ch$n_failed_imputations <- length(failed)
+      ch$detail <- sprintf("%s (failed in %d of %d imputations)", ch$detail %||% "", length(failed), length(checks))
+    }
+    ch
+  })
 }
 
 # Is MI possible for this card and run? The block's `requires` condition,

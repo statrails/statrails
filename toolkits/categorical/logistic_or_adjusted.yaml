@@ -79,9 +79,22 @@ arguments:
     allowed: "(0, 1)"
 
 na_policy:
-  outcome: [refuse, complete_case]
+  outcome: [refuse, complete_case, multiple_imputation]
   exposure: [refuse, complete_case]
-  covariate: [refuse, complete_case]
+  covariate: [refuse, complete_case, multiple_imputation]
+
+# na_action multiple_imputation (TK5): log odds ratios pooled with Rubin's
+# rules (complete-data df Inf: Wald z), then exponentiated. Needs ML with Wald
+# intervals: Firth's penalized likelihood-ratio p-values and profile
+# intervals can't be pooled by Rubin's rules, so pass ci = wald.
+multiple_imputation:
+  keys: [term]
+  estimate: coef
+  se: se
+  constant: [is_exposure, n_total, method, ci]
+  dfcom: Inf
+  requires: '!isTRUE(firth) && ci == "wald"'
+  back_transform: {fn: exp, to: or}
 
 preconditions:
   - check: n_levels
@@ -183,6 +196,28 @@ golden_tests:
     tolerance: 1.0e-6
     source: cross_package
     cross_check: "Firth penalized IRLS written in base R (.artifacts/scripts/categorical_20261209_230000_golden_references.R), not logistf. Coefficients only: logistf's covariance is not the inverse Fisher information the IRLS reports (SEs differ by 2-10%)"
+  - name: birth weight with missing outcome and weight, multiple imputation (m 5) vs mice::pool
+    dataset: MASS::birthwt
+    derive:
+      low2: "factor(ifelse(seq_along(low) %% 11 == 0, NA, low), 0:1, c('no', 'yes'))"
+      smoker: "factor(smoke, 0:1, c('no', 'yes'))"
+      lwt2: "ifelse(seq_along(lwt) %% 9 == 0, NA, lwt)"
+    roles: {outcome: low2, exposure: smoker, covariate: [lwt2, age]}
+    args: {ci: wald}
+    na_action: multiple_imputation
+    na_options: {m: 5}
+    expected:
+      - {term: smokeryes, is_exposure: true, coef: 0.4163059065318887, se: 0.35078180851907653}
+      - {term: lwt2, is_exposure: false, coef: -0.0110775999316236, se: 0.00700000286413683}
+      - {term: age, is_exposure: false, coef: -0.0552974616235725, se: 0.03646055746926107}
+    tolerance: 1.0e-9
+    source: self
+    cross_check: >
+      summary(mice::pool(with(imp, glm(low2 ~ smoker + lwt2 + age, family =
+      binomial)))) on the run's imputations (mice::mice(d[c("low2", "smoker",
+      "lwt2", "age")], m = 5, seed = 20261210)): estimate and SE only, since
+      mice::pool uses a finite complete-data df for glm and the card uses Inf
+      (Wald z). Source self: the imputations are the run's own.
 
 environment:
   R: 4.5.1
