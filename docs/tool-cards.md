@@ -372,7 +372,7 @@ conditional ones, `subtool_conditions`.
 ```r
 run_subtool(id, data, roles, args = list(), na_action = "refuse")
 # -> list(outputs = data.frame,
-#         record = list(tool_id, card_version, calls, checks, n_used, n_dropped, n_calls, warnings))
+#         record = list(tool_id, card_version, roles, calls, checks, n_used, n_dropped, n_calls, warnings))
 ```
 
 `run_subtool` runs the subtool as `run_request` would, without script,
@@ -389,7 +389,8 @@ summarizing subtool gets the parent's `na_action` and an inferential subtool
 that variable's complete rows and reports its own n (`record$n_used`,
 `record$n_dropped`). A composing tool that guarantees complete data (for
 example, one passing imputed data sets) passes `"refuse"`, so a leftover
-missing value surfaces as an error instead of being dropped.
+missing value surfaces as an error instead of being dropped. The running
+request's `na_action` is `run_na_action()`.
 
 **Tracing.** Subtool calls are traced inside the parent's trace window
 (nested tracing). The parent's and the subtool's declared calls must be
@@ -414,7 +415,9 @@ parent's and the subtools' applied calls. A composing tool's
 `script_subtool(id, ctx, roles, args, na_action)`, which returns
 `list(helpers, code)`; `code` is one `local({...})` expression that repeats
 run_subtool's data steps and evaluates to the subtool's `result`. It is not
-rendered automatically per call.
+rendered automatically per call. `ctx$subtool_records` holds the run's
+subtool records (with each one's `roles`), so the script can inline the
+subtools that actually ran.
 
 ## YAML gotcha
 

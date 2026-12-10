@@ -113,7 +113,9 @@ script_subtool <- function(id, ctx, roles, args = list(), na_action = "refuse") 
   }))
   body <- c(
     sprintf("# %s (card %s), na_action = %s", id, card$version, na_action),
-    sprintf("data <- coerce_columns(data[%s], %s)$data", script_lit(cols), script_lit(roles)),
+    # The subtool's own roles: templates (e.g. the categorical tools') read `roles`.
+    sprintf("roles <- %s", script_lit(roles)),
+    sprintf("data <- coerce_columns(data[%s], roles)$data", script_lit(cols)),
     script_na_lines(na_action, cols, available),
     droplevel_lines,
     tool$code,

@@ -261,9 +261,10 @@ call_traced <- function(entry, data, roles, args) {
 
 RUN_SCOPE <- new.env(parent = emptyenv())
 
-open_run_scope <- function(cards_dir) {
+open_run_scope <- function(cards_dir, na_action = "refuse") {
   RUN_SCOPE$active <- TRUE
   RUN_SCOPE$cards_dir <- cards_dir
+  RUN_SCOPE$na_action <- na_action
   RUN_SCOPE$traced <- character()
   RUN_SCOPE$declared <- character()
   RUN_SCOPE$records <- list()
@@ -271,6 +272,12 @@ open_run_scope <- function(cards_dir) {
 
 close_run_scope <- function() {
   for (k in ls(RUN_SCOPE)) rm(list = k, envir = RUN_SCOPE)
+}
+
+# The running request's na_action, for a composing tool to pass to its
+# summarizing subtools (see docs/tool-cards.md, Composition).
+run_na_action <- function() {
+  RUN_SCOPE$na_action %||% "refuse"
 }
 
 # Runs registered tool `id` on `data` (a data.frame holding the bound columns)
@@ -329,7 +336,7 @@ run_subtool <- function(id, data, roles, args = list(), na_action = "refuse") {
         "Subtool %s used %s rows but %d were passed after missing-value handling.",
         id, paste(out$n_model, collapse = "/"), nrow(data)))
     }
-    record <- list(tool_id = id, card_version = card$version, calls = as.list(entry$calls[required]),
+    record <- list(tool_id = id, card_version = card$version, roles = roles, calls = as.list(entry$calls[required]),
                    checks = pre$checks, n_used = nrow(data), n_dropped = as.integer(na$n_dropped), n_calls = 1L,
                    warnings = c(coercion_warnings(co$coerced, data, args), pre$warnings))
     RUN_SCOPE$records <- c(RUN_SCOPE$records, list(record))
@@ -1198,7 +1205,7 @@ run_request <- function(req, data, cards_dir = NULL) {
   r_warnings <- character()
   card <- NULL
   cards_dir <- cards_dir %||% req$cards_dir
-  open_run_scope(cards_dir)
+  open_run_scope(cards_dir, req$na_action %||% "refuse")
   on.exit(close_run_scope(), add = TRUE)
   result <- withCallingHandlers(
     tryCatch({
@@ -1304,7 +1311,9 @@ run_request <- function(req, data, cards_dir = NULL) {
           available_case_cols = unique(unlist(roles[intersect(names(roles), na_policy_roles(card, "available_case"))])),
           paired = if (paired) list(subject = roles$subject_id, visit = roles$visit, outcome = roles$outcome,
                                     levels = args$levels, group = roles$group),
-          cards_dir = cards_dir
+          cards_dir = cards_dir,
+          # A composing tool's script reads which subtools ran, with which roles.
+          subtool_records = records
         )
         resp$script <- tryCatch(render_script(entry, ctx), error = function(e) {
           resp$warnings <<- c(resp$warnings, list(paste("No exported script:", conditionMessage(e))))
