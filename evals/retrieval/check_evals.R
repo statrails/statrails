@@ -61,6 +61,21 @@ distinct_match <- function(cand) {  # max matching of roles to distinct columns 
   }
   sum(vapply(names(cand), function(r) assign_role(r, character()), TRUE))
 }
+MULTI_COLUMN_ROLES <- c("covariate", "strata", "variable")
+# (min, max) columns of a multi-column role from its unconditional n_columns
+# preconditions (roletypes.n_columns_bounds); max NA = no limit.
+n_columns_bounds <- function(card, role) {
+  lo <- 1; hi <- NA
+  for (pc in card$preconditions) {
+    p <- pc$params
+    if (!identical(pc$check, "n_columns") || !identical(p$role, role) || !is.null(pc$applies_when)) next
+    if (!is.null(p$min)) lo <- max(lo, p$min)
+    if (!is.null(p$max)) hi <- if (is.na(hi)) p$max else min(hi, p$max)
+  }
+  c(lo, hi)
+}
+# Slots role#1..role#n for a multi-column role taking n columns (search.py _slots).
+slots <- function(role, n) if (n == 1) role else paste0(role, "#", seq_len(n))
 eligible <- function(tool, sig) {
   card <- cards[[tool]]
   roles <- c(unlist(card$data_roles$required), unlist(card$data_roles$optional))
@@ -69,21 +84,36 @@ eligible <- function(tool, sig) {
   req <- unlist(card$data_roles$required)
   cand <- lapply(setNames(req, req), candidates, card = card, sig = sig)
   if (any(lengths(cand) == 0)) return(FALSE)
-  analysis <- cand[setdiff(req, COLUMN_ROLES)]
+  analysis <- list()
+  for (r in setdiff(req, COLUMN_ROLES)) {
+    k <- if (r %in% MULTI_COLUMN_ROLES) n_columns_bounds(card, r)[1] else 1
+    for (s in slots(r, k)) analysis[[s]] <- cand[[r]]
+  }
   distinct_match(analysis) == length(analysis)
 }
 
 # The endpoint filter. Mirrors src/statrails/search.py endpoint_filter_reason():
 # a card passes iff it has no endpoint role, or the endpoint columns can be
 # given distinct endpoint roles of the card, each column a candidate for its role.
-ENDPOINT_ROLES <- c("outcome", "time", "event", "event_type")
+# A multi-column endpoint role (variable) takes up to its n_columns max columns.
+ENDPOINT_ROLES <- c("outcome", "time", "event", "event_type", "variable")
 endpoint_ok <- function(tool, sig, endpoint) {
   card <- cards[[tool]]
   roles <- c(unlist(card$data_roles$required), unlist(card$data_roles$optional))
   roles <- roles[roles %in% ENDPOINT_ROLES]
   if (length(roles) == 0) return(TRUE)
   accepts <- lapply(setNames(roles, roles), candidates, card = card, sig = sig)
-  cand <- lapply(setNames(endpoint, endpoint), function(col) roles[vapply(roles, function(r) col %in% accepts[[r]], TRUE)])
+  slot_role <- character()
+  for (r in roles) {
+    n <- 1
+    if (r %in% MULTI_COLUMN_ROLES) {
+      hi <- n_columns_bounds(card, r)[2]
+      n <- if (is.na(hi)) length(endpoint) else min(hi, length(endpoint))
+    }
+    s <- slots(r, max(n, 1))
+    slot_role[s] <- r
+  }
+  cand <- lapply(setNames(endpoint, endpoint), function(col) names(slot_role)[vapply(slot_role, function(r) col %in% accepts[[r]], TRUE)])
   distinct_match(cand) == length(endpoint)
 }
 

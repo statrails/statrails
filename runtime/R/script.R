@@ -63,6 +63,67 @@ script_outcome_event <- function(ctx, col, var = "event", helper = TRUE) {
     sprintf("%s <- outcome_event(data[[%s]], %s)", var, script_lit(col), script_lit(ctx$args$outcome_level)))
 }
 
+# The missing-value step for `na_action` on a data frame of the bound columns
+# `cols`. `available_cols`: the columns whose missing values available_case
+# keeps (roles whose na_policy lists it).
+script_na_lines <- function(na_action, cols, available_cols = NULL) {
+  if (identical(na_action, "complete_case")) {
+    return(c("# na_action = complete_case: drop rows with a missing value in a bound column.",
+             "data <- data[stats::complete.cases(data), , drop = FALSE]"))
+  }
+  if (identical(na_action, "available_case")) {
+    drop_cols <- setdiff(cols, available_cols)
+    return(c(
+      "# na_action = available_case: missing values are kept in the columns of roles whose na_policy",
+      sprintf("# lists available_case (%s); each summary reports its own n and n_missing. Rows with a",
+              paste(intersect(cols, available_cols), collapse = ", ")),
+      "# missing value in any other bound column are dropped, as under complete_case.",
+      if (length(drop_cols)) {
+        sprintf("data <- data[stats::complete.cases(data[%s]), , drop = FALSE]", script_lit(drop_cols))
+      } else {
+        "# (no other bound columns)"
+      }))
+  }
+  c("# na_action = refuse: the run found no missing values in the bound columns.",
+    'if (anyNA(data)) stop("The bound columns have missing values; the run had none.")')
+}
+
+# Composition (TK4): the exported-script lines for one run_subtool() call, for
+# a composing tool's script_<tool>(ctx). `ctx` is the composing tool's context;
+# `roles`, `args` and `na_action` are what the composing tool passed to
+# run_subtool(). Returns list(helpers, code): `helpers` are the subtool
+# template's helper functions (the composing template collects them), and
+# `code` is one R expression, `local({...})`, that takes the current `data`,
+# repeats run_subtool's data steps (bound columns, coercion, missing values,
+# droplevels) and evaluates to the subtool's `result`. Not rendered
+# automatically per call: the composing template decides where each goes.
+script_subtool <- function(id, ctx, roles, args = list(), na_action = "refuse") {
+  entry <- registered_tool(id)
+  if (is.null(entry$script)) stop(sprintf("subtool %s has no script template", id))
+  card <- load_card(id, ctx$cards_dir)
+  roles <- normalize_roles(roles)
+  sub_ctx <- list(card = card, roles = roles, args = resolve_args(card, args), na_action = na_action,
+                  levels = ctx$levels[intersect(names(ctx$levels), unique(unlist(roles)))], cards_dir = ctx$cards_dir)
+  tool <- entry$script(sub_ctx)
+  cols <- unique(unlist(roles))
+  available <- unique(unlist(roles[intersect(names(roles), na_policy_roles(card, "available_case"))]))
+  droplevel_lines <- unlist(lapply(intersect(c("group", "exposure", "strata"), names(roles)), function(r) {
+    sprintf("if (is.factor(data[[%s]])) data[[%s]] <- droplevels(data[[%s]])", script_lit(roles[[r]]),
+            script_lit(roles[[r]]), script_lit(roles[[r]]))
+  }))
+  body <- c(
+    sprintf("# %s (card %s), na_action = %s", id, card$version, na_action),
+    sprintf("data <- coerce_columns(data[%s], %s)$data", script_lit(cols), script_lit(roles)),
+    script_na_lines(na_action, cols, available),
+    droplevel_lines,
+    tool$code,
+    "result"
+  )
+  list(helpers = tool$helpers %||% character(),
+       code = paste(c("local({", paste0("  ", unlist(strsplit(paste(body, collapse = "\n"), "\n", fixed = TRUE))), "})"),
+                    collapse = "\n"))
+}
+
 script_section <- function(title) {
   paste0("\n# ---- ", title, " ", strrep("-", max(3, 72 - nchar(title))))
 }
@@ -90,13 +151,7 @@ render_script <- function(entry, ctx) {
       sprintf("data[[%s]] <- droplevels(data[[%s]])", script_lit(col), script_lit(col))
     }, character(1))
   }))
-  na_lines <- if (identical(ctx$na_action, "complete_case")) {
-    c("# na_action = complete_case: drop rows with a missing value in a bound column.",
-      "data <- data[stats::complete.cases(data), , drop = FALSE]")
-  } else {
-    c("# na_action = refuse: the run found no missing values in the bound columns.",
-      'if (anyNA(data)) stop("The bound columns have missing values; the run had none.")')
-  }
+  na_lines <- script_na_lines(ctx$na_action, cols, ctx$available_case_cols)
   pr <- ctx$paired
   select_lines <- if (!is.null(pr)) {
     sprintf("data <- data[as.character(data[[%s]]) %%in%% %s, , drop = FALSE]  # the two paired visits",
@@ -105,8 +160,14 @@ render_script <- function(entry, ctx) {
   pair_lines <- if (!is.null(pr)) {
     c(script_helpers("pair_rows"),
       "# One row per subject: the outcome at each paired visit, in columns named by the visit levels.",
-      sprintf("data <- pair_rows(data, %s, %s, %s, %s)$data", script_lit(pr$subject), script_lit(pr$visit),
-              script_lit(pr$outcome), script_lit(pr$levels)))
+      if (is.null(pr$group)) {
+        sprintf("data <- pair_rows(data, %s, %s, %s, %s)$data", script_lit(pr$subject), script_lit(pr$visit),
+                script_lit(pr$outcome), script_lit(pr$levels))
+      } else {
+        c("# The group column is carried; a subject's group must be the same at both visits.",
+          sprintf("data <- pair_rows(data, %s, %s, %s, %s, group = %s)$data", script_lit(pr$subject), script_lit(pr$visit),
+                  script_lit(pr$outcome), script_lit(pr$levels), script_lit(pr$group)))
+      })
   }
   check_lines <- vapply(ctx$checks, function(ch) {
     detail <- if (!is.null(ch$detail) && nzchar(ch$detail)) paste0(" (", ch$detail, ")") else ""

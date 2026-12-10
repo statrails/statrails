@@ -52,6 +52,7 @@ guide, they are one tool.
 | `when_to_use` | yes | Bullet list |
 | `when_not_to_use` | yes | List of `{situation, redirect}`; `redirect` is a tool ID (may be planned / not yet built) |
 | `data_roles` | yes | `required` and `optional` role lists, from the shared role vocabulary; optional `types` (role → type or list of types, see [Role types](#role-types)) and `paired: true` (see [Paired data](#paired-data)) |
+| `subtools` | no | Tool IDs this tool runs with `run_subtool()` (a composing tool; see [Composition](#composition)). Must agree with the subtools its R file registers |
 | `arguments` | yes | Non-role parameters: `name`, `type`, `default`, `allowed`, `doc` |
 | `na_policy` | yes | For each role the card uses, the allowed `na_action` values (see Decisions). `na_action` itself is a `run_tool` argument common to every tool, not a card argument |
 | `preconditions` | yes | Named checks from the check library (below) with `params`, `on_fail` (`refuse` or `warn`), optional `applies_when`, optional `redirect` (a tool ID to use instead when the check fails), and `message` |
@@ -91,6 +92,7 @@ The roles below are a first proposal:
 | `strata` | analysis | Stratification factor(s) | `factor` or `integer_valued` |
 | `covariate` | analysis | Adjustment variable(s) | `factor` or `numeric` |
 | `person_time` | analysis | Exposure time for event rates (offset in rate models) | `numeric`; cards check `> 0` with the `positive` check |
+| `variable` | analysis | The column(s) a descriptive tool summarizes (TK4) | no default type: each card declares it; takes one or more columns (see below) |
 
 Column roles are marked on the dataset (`column_roles:` in the worker's
 `datasets.yaml`) and their contracts are checked when it is prepared
@@ -99,6 +101,14 @@ take unmarked columns only.
 
 > **`subject_id` / `visit` contracts: pending Tucker's sign-off** (data
 > onboarding owns the data interface), as the v0.2 metadata was.
+
+**Multi-column roles.** `covariate`, `strata` and `variable` take a list of
+columns (`roletypes.MULTI_COLUMN_ROLES`, R `MULTI_ROLES`); every other role
+takes exactly one. Types are checked per bound column, and the server sends
+every column of a multi-column role to the worker. A card can bound the
+number of columns with the `n_columns` check (e.g. correlation needs at least
+2). `variable` is also an **endpoint role**: it can take several of a
+question's endpoint columns (see [Endpoint roles](#endpoint-roles)).
 
 **One column, one role.** A call may not bind the same column to two roles
 (e.g. `exposure` and `covariate`); `run_tool` returns `invalid_roles` (checked
@@ -167,9 +177,17 @@ whose card doesn't use the `visit` role assumes one row per subject, so:
 
 To run such a tool on one visit, register a dataset with one row per subject.
 
+A card may take `visit` as an **optional** role (TK4: `summary_continuous`,
+`summary_categorical`): bound, its summaries are per visit (× group), never
+pooled across visits. Such a card is not filtered out on a visit dataset, but
+a run that leaves `visit` unbound there is refused with
+`reason: repeated_measures` (server, and again in R, which gets the dataset's
+`column_roles` from the worker), so visits are never pooled silently.
+
 ### Endpoint roles
 
-A card's **endpoint roles** are `outcome`, `time`, `event` and `event_type`:
+A card's **endpoint roles** are `outcome`, `time`, `event`, `event_type`
+and `variable`:
 the roles that hold what a question measures (`roletypes.ENDPOINT_ROLES`).
 Every other role is a predictor or design role: `group`, `exposure`,
 `covariate`, `strata`, `subject_id`, `visit`, and a rate's `person_time`.
@@ -181,7 +199,8 @@ column(s) the question is about. A card passes the endpoint filter iff
 2. the named columns can be given **distinct** endpoint roles of the card,
    each column a candidate for its role by the usual role rules (a marked
    column fills only its own column role; `outcome` takes unmarked columns
-   of the card's outcome type).
+   of the card's outcome type). A multi-column endpoint role (`variable`)
+   can take several of the columns, up to its `n_columns` max.
 
 So `[OS_MONTHS, OS_EVENT]` (time + event marks) keeps survival cards and
 drops continuous ones, and `[AGE]` drops survival cards. Cards that fail are
@@ -202,8 +221,8 @@ survival vs non-survival split.
 Paired data is registered **long** (`subject_id` + `visit`), never as two
 outcome columns. A card opts in with `data_roles.paired: true`. Loading the
 card checks that it requires `subject_id`, `visit` and `outcome`, uses no
-other analysis role, and has a `levels` argument (the two visit levels to
-pair).
+other analysis role except an optional `group` (TK4, e.g. a shift table by
+arm), and has a `levels` argument (the two visit levels to pair).
 
 `run_request` pairs the data before preconditions and the tool run:
 
@@ -224,6 +243,10 @@ pair).
      with `incomplete_pairs: {n_subjects, n_rows, n_missing_by_level}`;
    - with `complete_case` → dropped (allowed only if `na_policy.outcome`
      includes `complete_case`; otherwise `refused`).
+
+With `group` bound, `pair_rows()` carries the group column (after the
+subject column). A subject whose group differs between the two visits is
+refused (`invalid_data`).
 
 Paired counts are in **subjects**: `n_used` is the number of pairs (the tool
 reports `n_model` = pairs), and `n_dropped` is the number of subjects with a
@@ -276,6 +299,7 @@ search filter. They are never free-form code.
 | --- | --- | --- |
 | `min_events` | `min`, `per` (`overall` or a role) | At least `min` events |
 | `n_levels` | `role`, `min`, `max` | Number of levels of a factor role |
+| `n_columns` | `role`, `min`, `max` | Number of columns bound to a multi-column role. Search eligibility reads an unconditional `min` (a card needing 2 columns is eligible only with 2 eligible columns), and the endpoint filter its `max` |
 | `median_reached` | `per` | KM curve crosses 0.5 (warn: median not estimable) |
 | `event_binary` | — | `event` is `{0, 1}` |
 | `time_nonnegative` | — | `time >= 0` |
@@ -324,6 +348,70 @@ The response's `implementation.calls` lists the calls that applied to the run
 (the exported script loads only their packages); a tool with conditional calls
 also reports `implementation.not_applicable`. `run_tool.R --describe` lists
 each tool's `calls` and, for conditional ones, `conditions`.
+
+## Composition
+
+A **composing tool** computes nothing itself: it runs other registered tools
+(its **subtools**) in the same R process and assembles their outputs, so its
+numbers are exactly theirs (one owner per estimand). The baseline table
+(`descriptive.baseline_characteristics`) is the first; the missing-data
+toolkit (TK5) extends the mechanism. This section is the contract.
+
+**Declaring.** The R file registers
+`register_tool(id, fn, calls = NULL, script = NULL, replace = FALSE, subtools = NULL)`.
+`subtools` is a character vector of tool IDs, or a named list
+`id -> condition` with the same condition semantics as `calls` (an R
+expression over the card's roles and resolved arguments; `NULL` = always).
+`calls` may be empty only when `subtools` is not. The card lists the same IDs
+in `subtools:` (tests check the two agree), so the knowledge graph and docs
+see the composition edges. `run_tool.R --describe` lists `subtools` and, for
+conditional ones, `subtool_conditions`.
+
+**Running.** Inside the tool function:
+
+```r
+run_subtool(id, data, roles, args = list(), na_action = "refuse")
+# -> list(outputs = data.frame,
+#         record = list(tool_id, card_version, calls, checks, n_used, n_dropped, n_calls, warnings))
+```
+
+`run_subtool` runs the subtool as `run_request` would, without script,
+provenance or JSON rendering: its card (cached per process, keyed on the
+normalized `cards_dir` and the tool ID), `validate_roles` +
+`check_role_types`, its own `na_policy` with the `na_action` passed, its own
+preconditions, its declared calls traced and the required-calls check, and
+the `n_model` check. `id` must be a declared subtool of the running tool.
+
+**`na_action` rule.** The composing tool chooses each subtool's
+`na_action`: a summarizing subtool gets the parent's `na_action`; an
+inferential subtool (a test, an SMD) gets `complete_case` on the rows it is
+passed, so it uses that variable's complete rows and reports its own n
+(`record$n_used`, `record$n_dropped`).
+
+**Tracing.** Subtool calls are traced inside the parent's trace window
+(nested tracing). The parent's and the subtool's declared calls must be
+**disjoint**: `run_subtool` raises `invalid_tool` naming the overlapping
+calls otherwise. A subtool's undeclared helper calls are not seen by the
+parent's tracer unless the parent declares them.
+
+**Response.** `run_request` collects the records into
+`implementation.subtools`: **one entry per tool ID** (in order of first use)
+with `tool_id`, `card_version`, `calls` (the union of the applied calls) and
+`n_calls` (repeated calls collapsed and counted). A declared subtool whose
+condition holds but that never ran gives `implementation_mismatch`. A
+subtool's refusal or error becomes the parent's response (same `status`,
+`reason` and extras) with `subtool: <id>`, which the server passes through.
+Subtool warnings are added to the parent's, prefixed with the subtool ID.
+
+**Audit card and script.** The audit card records `implementation.subtools`
+and cites the subtools' packages (a composing tool with no calls of its own
+has no other citations). The exported script pins the packages of the
+parent's and the subtools' applied calls. A composing tool's
+`script_<tool>(ctx)` inlines subtool templates with
+`script_subtool(id, ctx, roles, args, na_action)`, which returns
+`list(helpers, code)`; `code` is one `local({...})` expression that repeats
+run_subtool's data steps and evaluates to the subtool's `result`. It is not
+rendered automatically per call.
 
 ## YAML gotcha
 
@@ -376,6 +464,17 @@ A test may also expect a refusal instead of values:
     `na_policy`. Survival cards allow only `refuse` for `time`, `event` and
     `event_type` (an NA there is a derivation problem, fixed upstream) and
     `[refuse, complete_case]` for `group`, `strata` and `covariate`.
+  - **`available_case`** (TK4) keeps each variable's available values.
+    Missing values in a role whose `na_policy` lists `available_case` (the
+    descriptive tools' `variable`) are **kept** and passed to the tool, which
+    reports `n` and `n_missing` per variable. Missing values in any other
+    bound role (e.g. `group`) are handled as under `complete_case`: rows
+    dropped, counted in `n_dropped`, refused if that role's policy doesn't
+    allow `complete_case`. `n_used` is the rows passed, so the
+    `n_model == n_used` check is unchanged. It is `invalid_arguments` for a
+    card that lists it for no role; a `needs_decision` response lists it in
+    `allowed_na_actions` when the card allows it. The exported script drops
+    only the rows the run dropped and says so in a comment.
 
 ## Planned
 

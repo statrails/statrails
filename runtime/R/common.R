@@ -12,8 +12,16 @@ suppressPackageStartupMessages({
 })
 
 COLUMN_ROLES <- c("time", "event", "event_type", "subject_id", "visit")
-MULTI_ROLES <- c("covariate", "strata")
-NA_ACTIONS <- c("refuse", "complete_case")
+# Analysis roles that take one or more columns. `variable` (TK4) is the
+# columns a descriptive tool summarizes; it has no default type.
+MULTI_ROLES <- c("covariate", "strata", "variable")
+# available_case (TK4): missing values in a role whose na_policy lists it are
+# kept and passed to the tool; every other bound role is handled as under
+# complete_case (see apply_na_policy). TK5 adds its entries after this one.
+NA_ACTIONS <- c(
+  "refuse", "complete_case",
+  "available_case"
+)
 
 `%||%` <- function(a, b) if (is.null(a)) b else a
 
@@ -111,34 +119,55 @@ TOOL_REGISTRY <- new.env(parent = emptyenv())
 # roles (see call_applies). A conditional call is required exactly when its
 # condition is TRUE for the run, so a tool whose branches call different
 # functions (e.g. by `method`, or only with `strata`) can declare all of them.
-register_tool <- function(id, fn, calls, script = NULL, replace = FALSE) {
-  stopifnot(is.character(id), length(id) == 1L, is.function(fn), length(calls) >= 1L)
-  if (is.list(calls)) {
-    if (is.null(names(calls)) || any(!nzchar(names(calls)))) {
-      stop(sprintf("register_tool(%s): a calls list must be named pkg::fn -> condition", id))
-    }
-    when <- lapply(calls, function(cond) {
-      if (is.null(cond)) return(NULL)
-      if (!is.character(cond) || length(cond) != 1L) {
-        stop(sprintf("register_tool(%s): a call condition must be NULL or one string of R code", id))
-      }
-      parse(text = cond)  # fails here, at registration, if the condition doesn't parse
-      cond
-    })
-    calls <- names(calls)
-  } else {
-    stopifnot(is.character(calls))
-    when <- list()
+#
+# `subtools` (TK4, composition): the registered tools this tool runs with
+# run_subtool(), as a character vector of tool IDs or a named list
+# id -> condition with the same semantics as `calls`. A composing tool may
+# declare no calls of its own (`calls = NULL`) only when it declares subtools.
+register_tool <- function(id, fn, calls = NULL, script = NULL, replace = FALSE, subtools = NULL) {
+  stopifnot(is.character(id), length(id) == 1L, is.function(fn))
+  parsed <- parse_conditional(calls, id, "calls")
+  calls <- parsed$names
+  when <- parsed$when
+  subs <- parse_conditional(subtools, id, "subtools")
+  if (!length(calls) && !length(subs$names)) {
+    stop(sprintf("register_tool(%s): declare calls (or subtools, for a composing tool)", id))
   }
   bad <- calls[!grepl("^[A-Za-z][A-Za-z0-9.]*::[A-Za-z.][A-Za-z0-9._]*$", calls)]
   if (length(bad)) stop(sprintf("register_tool(%s): calls must be pkg::fn, got %s", id, paste(bad, collapse = ", ")))
   if (anyDuplicated(calls)) stop(sprintf("register_tool(%s): a call is declared twice", id))
+  bad <- subs$names[!grepl("^[a-z0-9_]+[.][a-z0-9_]+$", subs$names)]
+  if (length(bad)) stop(sprintf("register_tool(%s): subtools must be tool IDs, got %s", id, paste(bad, collapse = ", ")))
+  if (anyDuplicated(subs$names)) stop(sprintf("register_tool(%s): a subtool is declared twice", id))
+  if (id %in% subs$names) stop(sprintf("register_tool(%s): a tool cannot be its own subtool", id))
   if (!replace && exists(id, envir = TOOL_REGISTRY, inherits = FALSE)) {
     stop(sprintf("register_tool(%s): the tool is already registered", id))
   }
-  when <- Filter(Negate(is.null), when)
-  assign(id, list(id = id, fn = fn, calls = unique(calls), when = when, script = script), envir = TOOL_REGISTRY)
+  assign(id, list(id = id, fn = fn, calls = unique(calls), when = when, script = script,
+                  subtools = subs$names, subtool_when = subs$when), envir = TOOL_REGISTRY)
   invisible(NULL)
+}
+
+# `calls` / `subtools` as given to register_tool -> list(names, when), where
+# `when` holds the conditions of the conditional entries only.
+parse_conditional <- function(x, id, what) {
+  if (is.null(x) || !length(x)) return(list(names = character(), when = list()))
+  if (!is.list(x)) {
+    if (!is.character(x)) stop(sprintf("register_tool(%s): %s must be a character vector or a named list", id, what))
+    return(list(names = x, when = list()))
+  }
+  if (is.null(names(x)) || any(!nzchar(names(x)))) {
+    stop(sprintf("register_tool(%s): a %s list must be named (name -> condition)", id, what))
+  }
+  when <- lapply(x, function(cond) {
+    if (is.null(cond)) return(NULL)
+    if (!is.character(cond) || length(cond) != 1L) {
+      stop(sprintf("register_tool(%s): a %s condition must be NULL or one string of R code", id, what))
+    }
+    parse(text = cond)  # fails here, at registration, if the condition doesn't parse
+    cond
+  })
+  list(names = names(x), when = Filter(Negate(is.null), when))
 }
 
 # Which declared calls are required for this run: TRUE for unconditional
@@ -147,21 +176,31 @@ register_tool <- function(id, fn, calls, script = NULL, replace = FALSE) {
 # NULL when the role isn't bound) and every resolved argument; its parent is
 # the global environment, so tool helper functions can be used.
 call_applies <- function(entry, card, roles, data, args) {
+  conditions_hold(entry$id, entry$calls, entry$when, card, roles, data, args)
+}
+
+# The same for declared subtools: which must have run (run_request checks).
+subtool_applies <- function(entry, card, roles, data, args) {
+  conditions_hold(entry$id, entry$subtools %||% character(), entry$subtool_when %||% list(), card, roles, data, args)
+}
+
+conditions_hold <- function(id, names, when, card, roles, data, args) {
+  if (!length(names)) return(logical())
   env <- new.env(parent = globalenv())
   card_roles <- unique(c(unlist(card$data_roles$required), unlist(card$data_roles$optional)))
   for (r in card_roles) assign(r, role_vector(roles, data, r), envir = env)
   for (a in names(args)) assign(a, args[[a]], envir = env)
-  vapply(entry$calls, function(call) {
-    cond <- entry$when[[call]]
+  stats::setNames(vapply(names, function(name) {
+    cond <- when[[name]]
     if (is.null(cond)) return(TRUE)
     val <- tryCatch(eval(parse(text = cond), envir = env), error = function(e) {
-      stop_runtime("invalid_tool", sprintf("%s: the condition for %s failed: %s", entry$id, call, conditionMessage(e)))
+      stop_runtime("invalid_tool", sprintf("%s: the condition for %s failed: %s", id, name, conditionMessage(e)))
     })
     if (!is.logical(val) || length(val) != 1L || is.na(val)) {
-      stop_runtime("invalid_tool", sprintf("%s: the condition for %s is not TRUE or FALSE.", entry$id, call))
+      stop_runtime("invalid_tool", sprintf("%s: the condition for %s is not TRUE or FALSE.", id, name))
     }
     val
-  }, logical(1))
+  }, logical(1)), names)
 }
 
 registered_tool <- function(id) {
@@ -185,9 +224,16 @@ trace_where <- function(pkg) {
 # Run the tool function with its declared functions traced. The trace window
 # is the tool function only (preconditions run before it), and every traced
 # function is untraced on exit, also when the tool throws.
+#
+# RUN_SCOPE$traced holds the calls traced by every enclosing call_traced()
+# (a composing tool and its subtools nest), so run_subtool() can refuse a
+# subtool whose declared calls the parent already traces.
 call_traced <- function(entry, data, roles, args) {
   seen <- new.env(parent = emptyenv())
   traced <- character()
+  outer <- RUN_SCOPE$traced %||% character()
+  RUN_SCOPE$traced <- c(outer, entry$calls)
+  on.exit(RUN_SCOPE$traced <- outer, add = TRUE)
   on.exit(for (call in traced) {
     p <- split_call(call)
     suppressMessages(untrace(p$fn, where = trace_where(p$pkg)))
@@ -203,6 +249,125 @@ call_traced <- function(entry, data, roles, args) {
   out <- entry$fn(data, roles, args)
   called <- vapply(entry$calls, function(call) get(call, envir = seen), logical(1))
   list(out = out, called = called)
+}
+
+# ---------------------------------------------------------------------------
+# Composition (TK4; contract in docs/tool-cards.md > Composition)
+#
+# A composing tool runs other registered tools in-process with run_subtool().
+# RUN_SCOPE is the state of the run in progress: the cards directory, the
+# calls currently traced, the subtools the running tool(s) declared, and the
+# records of the subtool calls made so far. run_request() opens and closes it.
+
+RUN_SCOPE <- new.env(parent = emptyenv())
+
+open_run_scope <- function(cards_dir) {
+  RUN_SCOPE$active <- TRUE
+  RUN_SCOPE$cards_dir <- cards_dir
+  RUN_SCOPE$traced <- character()
+  RUN_SCOPE$declared <- character()
+  RUN_SCOPE$records <- list()
+}
+
+close_run_scope <- function() {
+  for (k in ls(RUN_SCOPE)) rm(list = k, envir = RUN_SCOPE)
+}
+
+# Runs registered tool `id` on `data` (a data.frame holding the bound columns)
+# as run_request would, without rendering a script or provenance: its card
+# (cached), validate_roles + check_role_types, its own na_policy with the
+# na_action the composing tool chose, droplevels, its own preconditions, its
+# declared calls traced and verified, and the n_model check.
+#
+# Returns list(outputs = data.frame, record = list(tool_id, card_version,
+# calls, checks, n_used, n_dropped, n_calls, warnings)). A refusal or error
+# inside becomes the parent's response, with `subtool: <id>`.
+run_subtool <- function(id, data, roles, args = list(), na_action = "refuse") {
+  if (!isTRUE(RUN_SCOPE$active)) stop("run_subtool() can only be used inside a tool run (run_request).", call. = FALSE)
+  tryCatch({
+    if (!(id %in% RUN_SCOPE$declared)) {
+      stop_runtime("invalid_tool", sprintf("%s is not a declared subtool of the running tool (declared: %s).",
+                                           id, paste(RUN_SCOPE$declared, collapse = ", ")))
+    }
+    card <- load_card(id, RUN_SCOPE$cards_dir)
+    roles <- normalize_roles(roles)
+    data <- as.data.frame(data)
+    validate_roles(card, roles, data)
+    args <- resolve_args(card, args)
+    co <- coerce_columns(data, roles)
+    check_role_types(card, roles, co$data)
+    data <- co$data[unique(unlist(roles))]
+    na <- apply_na_policy(card, roles, data, na_action)
+    data <- na$data
+    for (r in c("group", "exposure", "strata")) {
+      col <- roles[[r]]
+      if (!is.null(col) && is.factor(data[[col]])) data[[col]] <- droplevels(data[[col]])
+    }
+    pre <- run_preconditions(card, roles, data, args)
+    entry <- registered_tool(id)
+    overlap <- intersect(entry$calls, RUN_SCOPE$traced)
+    if (length(overlap)) {
+      stop_runtime("invalid_tool", sprintf(
+        "Subtool %s declares %s, which the running tool already traces; their declared calls must be disjoint.",
+        id, paste(overlap, collapse = ", ")))
+    }
+    required <- call_applies(entry, card, roles, data, args)
+    outer_declared <- RUN_SCOPE$declared
+    n_records <- length(RUN_SCOPE$records)
+    RUN_SCOPE$declared <- entry$subtools %||% character()
+    traced <- tryCatch(call_traced(entry, data, roles, args), finally = RUN_SCOPE$declared <- outer_declared)
+    if (!all(traced$called[required])) {
+      stop_runtime("implementation_mismatch", sprintf(
+        "%s declares %s, but the tool function did not call %s. The result was not returned.",
+        id, paste(entry$calls[required], collapse = ", "),
+        paste(entry$calls[required & !traced$called], collapse = ", ")))
+    }
+    check_subtools_ran(entry, card, roles, data, args, RUN_SCOPE$records[seq_len(length(RUN_SCOPE$records) - n_records) + n_records])
+    out <- traced$out
+    if (!identical(as.integer(out$n_model), as.integer(nrow(data)))) {
+      stop_runtime("row_count_mismatch", sprintf(
+        "Subtool %s used %s rows but %d were passed after missing-value handling.",
+        id, paste(out$n_model, collapse = "/"), nrow(data)))
+    }
+    record <- list(tool_id = id, card_version = card$version, calls = as.list(entry$calls[required]),
+                   checks = pre$checks, n_used = nrow(data), n_dropped = as.integer(na$n_dropped), n_calls = 1L,
+                   warnings = c(coercion_warnings(co$coerced, data, args), pre$warnings))
+    RUN_SCOPE$records <- c(RUN_SCOPE$records, list(record))
+    list(outputs = out$outputs, record = record)
+  }, error = function(e) {
+    # One handler: tryCatch nests its handlers, so a condition re-raised by a
+    # statrails_stop handler would be caught again by a sibling error handler.
+    if (!inherits(e, "statrails_stop")) stop_runtime("r_error", conditionMessage(e), extra = list(subtool = id))
+    if (is.null(e$extra$subtool)) e$extra$subtool <- id
+    stop(e)
+  })
+}
+
+# Every declared subtool whose condition holds must have run (records: the
+# subtool calls made while this tool ran).
+check_subtools_ran <- function(entry, card, roles, data, args, records) {
+  required <- subtool_applies(entry, card, roles, data, args)
+  if (!length(required)) return(invisible(TRUE))
+  ran <- vapply(records, function(r) r$tool_id, character(1))
+  missed <- entry$subtools[required & !(entry$subtools %in% ran)]
+  if (length(missed)) {
+    stop_runtime("implementation_mismatch", sprintf(
+      "%s declares subtool(s) %s for this run, but did not run %s. The result was not returned.",
+      entry$id, paste(entry$subtools[required], collapse = ", "), paste(missed, collapse = ", ")))
+  }
+  invisible(TRUE)
+}
+
+# Subtool records -> implementation.subtools: one entry per tool ID in order of
+# first use, with the union of its applied calls and n_calls summed.
+collapse_subtool_records <- function(records) {
+  ids <- unique(vapply(records, function(r) r$tool_id, character(1)))
+  lapply(ids, function(id) {
+    rs <- Filter(function(r) identical(r$tool_id, id), records)
+    list(tool_id = id, card_version = rs[[1]]$card_version,
+         calls = as.list(unique(unlist(lapply(rs, function(r) unlist(r$calls))))),
+         n_calls = sum(vapply(rs, function(r) as.integer(r$n_calls), integer(1))))
+  })
 }
 
 # What `run_tool.R --describe` prints: the runtime, and for each registered
@@ -229,6 +394,11 @@ describe_runtime <- function() {
     if (!all(installed)) out$missing_packages <- I(unname(pkgs[!installed]))
     # Conditional calls only (call -> R condition); unconditional calls are always required.
     if (length(entry$when)) out$conditions <- entry$when
+    # Composing tools: the subtools they run, and the conditional ones' conditions.
+    if (length(entry$subtools)) {
+      out$subtools <- I(entry$subtools)
+      if (length(entry$subtool_when)) out$subtool_conditions <- entry$subtool_when
+    }
     out
   })
   list(
@@ -260,6 +430,11 @@ default_cards_dir <- function() {
   normalizePath(file.path(STATRAILS_RUNTIME_DIR, "..", "..", "toolkits"), mustWork = FALSE)
 }
 
+# Cards are cached per process, keyed on (normalized cards_dir, tool_id), so a
+# composing tool that runs a subtool many times reads its card once. A cached
+# card is re-read when its file's modification time or size changes.
+CARD_CACHE <- new.env(parent = emptyenv())
+
 load_card <- function(tool_id, cards_dir = NULL) {
   cards_dir <- cards_dir %||% default_cards_dir()
   parts <- strsplit(tool_id, ".", fixed = TRUE)[[1]]
@@ -270,10 +445,15 @@ load_card <- function(tool_id, cards_dir = NULL) {
   if (!file.exists(path)) {
     stop_runtime("unknown_tool", sprintf("No card for tool '%s' in %s.", tool_id, cards_dir))
   }
+  key <- paste(normalizePath(cards_dir, winslash = "/", mustWork = FALSE), tool_id, sep = "\n")
+  info <- file.info(path)[c("mtime", "size")]
+  hit <- CARD_CACHE[[key]]
+  if (!is.null(hit) && identical(hit$info, info)) return(hit$card)
   card <- yaml::read_yaml(path)
   if (!identical(card$id, tool_id)) {
     stop_runtime("unknown_tool", sprintf("Card %s has id '%s', expected '%s'.", path, card$id, tool_id))
   }
+  assign(key, list(card = card, info = info), envir = CARD_CACHE)
   card
 }
 
@@ -423,10 +603,27 @@ grouping_column <- function(roles, data) {
   NULL
 }
 
+# The roles whose na_policy lists `action`.
+na_policy_roles <- function(card, action) {
+  policy <- card$na_policy %||% list()
+  names(policy)[vapply(names(policy), function(r) action %in% unlist(policy[[r]]), logical(1))]
+}
+
 # Returns list(data, n_dropped) or stops with needs_decision / refused.
+#
+# available_case: missing values in a role whose na_policy lists available_case
+# are kept and passed to the tool (which reports per-variable n / n_missing);
+# missing values in any other bound role are handled as under complete_case
+# (rows dropped and counted in n_dropped; refused if that role's policy
+# doesn't allow complete_case). It is invalid for a card that lists it for no role.
 apply_na_policy <- function(card, roles, data, na_action) {
   if (!(na_action %in% NA_ACTIONS)) {
     stop_runtime("invalid_arguments", sprintf("na_action must be one of: %s.", paste(NA_ACTIONS, collapse = ", ")))
+  }
+  ac_roles <- na_policy_roles(card, "available_case")
+  if (na_action == "available_case" && !length(ac_roles)) {
+    stop_runtime("invalid_arguments", sprintf(
+      "na_action 'available_case' is not available for %s: its na_policy lists it for no role.", card$id))
   }
   cols <- unique(unlist(roles))
   n_missing <- vapply(cols, function(col) sum(is.na(data[[col]])), integer(1))
@@ -436,7 +633,6 @@ apply_na_policy <- function(card, roles, data, na_action) {
   affected <- names(roles)[vapply(names(roles), function(r) any(roles[[r]] %in% names(n_missing)), logical(1))]
   policy <- card$na_policy %||% list()
   cc_ok <- vapply(affected, function(r) "complete_case" %in% unlist(policy[[r]]), logical(1))
-
   gcol <- grouping_column(roles, data)
   by_group <- NULL
   if (!is.null(gcol)) {
@@ -453,6 +649,11 @@ apply_na_policy <- function(card, roles, data, na_action) {
     group_column = gcol,
     affected_roles = as.list(affected)
   )
+  # A card that lists available_case for some role: the rules below with that
+  # option added. Cards without it keep the original path unchanged.
+  if (length(ac_roles)) {
+    return(apply_na_available(roles, data, na_action, n_missing, affected, cc_ok, affected %in% ac_roles, extra))
+  }
 
   if (!all(cc_ok)) {
     stop_runtime(
@@ -478,6 +679,58 @@ apply_na_policy <- function(card, roles, data, na_action) {
     )
   }
   keep <- stats::complete.cases(data[cols])
+  list(data = data[keep, , drop = FALSE], n_dropped = sum(!keep))
+}
+
+# apply_na_policy for a card whose na_policy lists available_case for some
+# role. `cc_ok` / `ac_ok`: per affected role (one with missing values), whether
+# its policy allows complete_case / available_case.
+apply_na_available <- function(roles, data, na_action, n_missing, affected, cc_ok, ac_ok, extra) {
+  cols <- unique(unlist(roles))
+  if (!all(cc_ok | ac_ok)) {
+    stop_runtime(
+      "missing_values",
+      sprintf("Missing values in role(s) %s, whose na_policy allows only 'refuse'. Fix them upstream in the dataset derivation.",
+              paste(affected[!(cc_ok | ac_ok)], collapse = ", ")),
+      status = "refused",
+      extra = c(extra, list(allowed_na_actions = list("refuse")))
+    )
+  }
+  # Rows available_case drops: those with a missing value in a role that must be complete.
+  drop_cols <- unique(unlist(roles[affected[!ac_ok]]))
+  ac_drop <- if (length(drop_cols)) sum(!stats::complete.cases(data[drop_cols])) else 0L
+  allowed <- c("refuse", if (all(cc_ok)) "complete_case", if (all(ac_ok | cc_ok) && any(ac_ok)) "available_case")
+  if (na_action == "refuse") {
+    options <- c(
+      if (all(cc_ok)) sprintf("na_action = 'complete_case' to drop %d row(s)", sum(!stats::complete.cases(data[cols]))),
+      if ("available_case" %in% allowed) {
+        sprintf("na_action = 'available_case' to keep the available values of %s (each summary reports its own n and n_missing; %d row(s) with missing values in other roles dropped)",
+                paste(affected[ac_ok], collapse = ", "), ac_drop)
+      }
+    )
+    stop_runtime(
+      "missing_values",
+      sprintf("Missing values in %s. Re-call with %s, or fix the data.",
+              paste(sprintf("%s (%d)", names(n_missing), n_missing), collapse = ", "), paste(options, collapse = ", or ")),
+      status = "needs_decision",
+      extra = c(extra, list(allowed_na_actions = as.list(allowed)))
+    )
+  }
+  if (na_action == "complete_case") {
+    if (!all(cc_ok)) {
+      stop_runtime(
+        "missing_values",
+        sprintf("Missing values in role(s) %s, whose na_policy does not allow 'complete_case'; use 'available_case' or fix the data.",
+                paste(affected[!cc_ok], collapse = ", ")),
+        status = "refused", extra = c(extra, list(allowed_na_actions = as.list(allowed)))
+      )
+    }
+    keep <- stats::complete.cases(data[cols])
+    return(list(data = data[keep, , drop = FALSE], n_dropped = sum(!keep)))
+  }
+  # available_case
+  if (!length(drop_cols)) return(list(data = data, n_dropped = 0L))
+  keep <- stats::complete.cases(data[drop_cols])
   list(data = data[keep, , drop = FALSE], n_dropped = sum(!keep))
 }
 
@@ -527,10 +780,13 @@ resolve_pair_levels <- function(roles, data, levels) {
 
 # Long rows at the two `levels` -> one row per subject (order of first
 # appearance). Returns list(data, n_subjects_incomplete, n_rows_incomplete,
-# n_missing_level): subjects lacking a row at either level are left out. Plain
-# R only, so exported scripts can inline it.
-pair_rows <- function(data, subject, visit, outcome, levels) {
+# n_missing_level): subjects lacking a row at either level are left out. With
+# `group` (a paired card's optional group role, TK4), the group column is
+# carried after the subject column; a subject whose group differs between the
+# two visits is an error. Plain R only, so exported scripts can inline it.
+pair_rows <- function(data, subject, visit, outcome, levels, group = NULL) {
   if (subject %in% levels) stop(sprintf("A visit level has the subject_id column's name '%s'.", subject), call. = FALSE)
+  if (!is.null(group) && group %in% levels) stop(sprintf("A visit level has the group column's name '%s'.", group), call. = FALSE)
   v <- as.character(data[[visit]])
   at <- lapply(levels, function(l) data[v == l, , drop = FALSE])
   for (i in 1:2) {
@@ -545,6 +801,17 @@ pair_rows <- function(data, subject, visit, outcome, levels) {
   complete <- !is.na(pos[[1]]) & !is.na(pos[[2]])
   out <- data.frame(ids[complete], stringsAsFactors = FALSE)
   names(out) <- subject
+  if (!is.null(group)) {
+    g1 <- at[[1]][[group]][pos[[1]][complete]]
+    g2 <- at[[2]][[group]][pos[[2]][complete]]
+    differs <- vapply(seq_along(g1), function(i) !identical(as.character(g1[i]), as.character(g2[i])), logical(1))
+    if (any(differs)) {
+      stop(sprintf("Subject '%s' has group '%s' at visit '%s' but '%s' at visit '%s'; a subject's group must not change between the paired visits.",
+                   as.character(ids[complete][differs][1]), as.character(g1[differs][1]), levels[1],
+                   as.character(g2[differs][1]), levels[2]), call. = FALSE)
+    }
+    out[[group]] <- g1
+  }
   for (i in 1:2) out[[levels[i]]] <- at[[i]][[outcome]][pos[[i]][complete]]
   rownames(out) <- NULL
   list(
@@ -578,7 +845,7 @@ check_pair_keys <- function(roles, data) {
 # card's na_policy to allow complete_case for the outcome; if it doesn't, the
 # run is refused.
 apply_pairing <- function(card, roles, data, levels, na_action) {
-  pr <- tryCatch(pair_rows(data, roles$subject_id, roles$visit, roles$outcome, levels),
+  pr <- tryCatch(pair_rows(data, roles$subject_id, roles$visit, roles$outcome, levels, group = roles$group),
                  error = function(e) stop_runtime("invalid_data", conditionMessage(e)))
   if (pr$n_subjects_incomplete == 0) return(pr)
   can_drop <- "complete_case" %in% unlist((card$na_policy %||% list())$outcome)
@@ -706,6 +973,12 @@ run_check <- function(pc, roles, data, args) {
       list(ok = all(ev %in% c(0, 1)))
     },
     time_nonnegative = list(ok = all(time >= 0)),
+    n_columns = {
+      # Number of columns bound to a multi-column role (TK4); search eligibility reads it too.
+      k <- length(roles[[p$role]])
+      list(ok = (is.null(p$min) || k >= p$min) && (is.null(p$max) || k <= p$max),
+           detail = sprintf("%s has %d column(s)", p$role, k))
+    },
     n_levels = {
       x <- data[[roles[[p$role]]]]
       k <- length(unique(x))
@@ -924,12 +1197,23 @@ run_request <- function(req, data, cards_dir = NULL) {
                n_used = NULL, n_dropped = NULL)
   r_warnings <- character()
   card <- NULL
+  cards_dir <- cards_dir %||% req$cards_dir
+  open_run_scope(cards_dir)
+  on.exit(close_run_scope(), add = TRUE)
   result <- withCallingHandlers(
     tryCatch({
-      card <- load_card(req$tool_id, cards_dir %||% req$cards_dir)
+      card <- load_card(req$tool_id, cards_dir)
       resp$card_version <- card$version
       roles <- normalize_roles(req$roles %||% list())
       validate_roles(card, roles, data)
+      # Repeated measures (mirrors the server): on a dataset that marks a visit
+      # column, a run must bind `visit`, so visits are never pooled silently.
+      marked_visit <- unlist(req$dataset$column_roles$visit)
+      if (length(marked_visit) && is.null(roles$visit)) {
+        stop_runtime("repeated_measures", sprintf(
+          "The dataset marks '%s' as its visit column (repeated measurements per subject); bind the visit role%s, or use a dataset with one row per subject.",
+          marked_visit[1], if ("visit" %in% unlist(card$data_roles$optional)) sprintf(" to '%s' for per-visit results", marked_visit[1]) else ""))
+      }
       args <- resolve_args(card, req$args)
       co <- coerce_columns(as.data.frame(data), roles)
       check_role_types(card, roles, co$data)
@@ -973,6 +1257,7 @@ run_request <- function(req, data, cards_dir = NULL) {
       resp$checks <- pre$checks
       entry <- registered_tool(card$id)
       required <- call_applies(entry, card, roles, data, args)
+      RUN_SCOPE$declared <- entry$subtools %||% character()
       traced <- call_traced(entry, data, roles, args)
       if (!all(traced$called[required])) {
         missed <- entry$calls[required & !traced$called]
@@ -981,6 +1266,8 @@ run_request <- function(req, data, cards_dir = NULL) {
           card$id, paste(entry$calls[required], collapse = ", "), paste(missed, collapse = ", ")
         ))
       }
+      records <- RUN_SCOPE$records
+      check_subtools_ran(entry, card, roles, data, args, records)
       out <- traced$out
       if (!identical(as.integer(out$n_model), as.integer(resp$n_used))) {
         stop_runtime("row_count_mismatch", sprintf(
@@ -994,8 +1281,13 @@ run_request <- function(req, data, cards_dir = NULL) {
       # also lists the declared calls that did not apply to this run.
       resp$implementation <- list(calls = as.list(entry$calls[required]), verified = TRUE)
       if (!all(required)) resp$implementation$not_applicable <- as.list(entry$calls[!required])
+      # Composing tools: one entry per subtool run (repeated calls collapsed, n_calls summed).
+      subtools <- collapse_subtool_records(records)
+      if (length(subtools)) resp$implementation$subtools <- subtools
+      sub_calls <- unique(unlist(lapply(subtools, function(s) unlist(s$calls))))
+      sub_warnings <- unlist(lapply(records, function(r) if (length(r$warnings)) paste0(r$tool_id, ": ", r$warnings)))
       resp$loaded_namespaces <- loaded_namespace_versions()
-      resp$warnings <- as.list(c(coercion_warnings(co$coerced, data, args), pre$warnings))
+      resp$warnings <- as.list(unique(c(coercion_warnings(co$coerced, data, args), pre$warnings, sub_warnings)))
       # The exported script, when the request says how the dataset was built.
       if (!is.null(req$dataset$source) && !is.null(entry$script)) {
         bound <- unique(unlist(roles))
@@ -1005,9 +1297,14 @@ run_request <- function(req, data, cards_dir = NULL) {
           levels = Filter(Negate(is.null), lapply(stats::setNames(bound, bound), function(col) {
             if (is.factor(bound_data[[col]])) levels(bound_data[[col]])
           })),
-          n_used = resp$n_used, n_dropped = resp$n_dropped, checks = pre$checks, calls = entry$calls[required],
+          n_used = resp$n_used, n_dropped = resp$n_dropped, checks = pre$checks,
+          # Package pins: the parent's and the subtools' applied calls.
+          calls = unique(c(entry$calls[required], sub_calls)),
+          # available_case: the columns whose missing values the run kept.
+          available_case_cols = unique(unlist(roles[intersect(names(roles), na_policy_roles(card, "available_case"))])),
           paired = if (paired) list(subject = roles$subject_id, visit = roles$visit, outcome = roles$outcome,
-                                    levels = args$levels)
+                                    levels = args$levels, group = roles$group),
+          cards_dir = cards_dir
         )
         resp$script <- tryCatch(render_script(entry, ctx), error = function(e) {
           resp$warnings <<- c(resp$warnings, list(paste("No exported script:", conditionMessage(e))))

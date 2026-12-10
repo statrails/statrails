@@ -1,6 +1,7 @@
 """Typed data roles: the named column types a role accepts, and card checks.
 
-A card's analysis roles (outcome, group, exposure, covariate, strata) accept
+A card's analysis roles (outcome, group, exposure, covariate, strata,
+variable, person_time) accept
 columns of named types. Each type is a predicate on a column's metadata (or a
 data signature column), never an R class:
 
@@ -35,11 +36,14 @@ from __future__ import annotations
 from typing import Callable
 
 COLUMN_ROLES = ("time", "event", "event_type", "subject_id", "visit")
-MULTI_COLUMN_ROLES = ("covariate", "strata")
+# Analysis roles that take one or more columns. `variable` (TK4) holds the
+# columns a descriptive tool summarizes; it has no default type.
+MULTI_COLUMN_ROLES = ("covariate", "strata", "variable")
 # Roles that hold what a question measures (its endpoint). Every other role is
 # a predictor or design role (group, exposure, covariate, strata, subject_id,
 # visit, and a rate's person_time). search.endpoint_filter_reason uses these.
-ENDPOINT_ROLES = ("outcome", "time", "event", "event_type")
+# `variable` is multi-column: it can take several endpoint columns.
+ENDPOINT_ROLES = ("outcome", "time", "event", "event_type", "variable")
 
 
 def _is_numeric(col: dict) -> bool:
@@ -143,8 +147,26 @@ def role_candidates(card: dict, role: str, columns: list[dict]) -> list[str]:
 
 
 def repeated_measures_applies(card: dict, columns: list[dict]) -> bool:
-    """The dataset marks a visit column (repeated measurements) and the card doesn't use visit."""
+    """The dataset marks a visit column (repeated measurements) and the card doesn't use visit.
+
+    A card with an optional `visit` is eligible; a run of it that leaves
+    `visit` unbound is refused by validation.validate_run instead."""
     return any(c.get("role") == "visit" for c in columns) and "visit" not in card_roles(card)
+
+
+def n_columns_bounds(card: dict, role: str) -> tuple[int, int | None]:
+    """(min, max) columns for a multi-column role, from the card's unconditional
+    `n_columns` preconditions on that role; (1, None) when it has none."""
+    lo, hi = 1, None
+    for pc in card.get("preconditions") or []:
+        params = pc.get("params") or {}
+        if pc.get("check") != "n_columns" or params.get("role") != role or pc.get("applies_when"):
+            continue
+        if params.get("min") is not None:
+            lo = max(lo, int(params["min"]))
+        if params.get("max") is not None:
+            hi = int(params["max"]) if hi is None else min(hi, int(params["max"]))
+    return lo, hi
 
 
 def describe_types(types: list[str]) -> str:
@@ -181,13 +203,15 @@ def check_card(card: dict) -> None:
 
 
 def _check_paired(card: dict, cid: str) -> None:
-    """data_roles.paired: true needs subject_id + visit (required), a `levels` argument, and no analysis role but outcome."""
+    """data_roles.paired: true needs subject_id + visit (required), a `levels`
+    argument, and no analysis role but outcome and (TK4) group."""
     required = list(card["data_roles"].get("required") or [])
     missing = [r for r in ("subject_id", "visit", "outcome") if r not in required]
     if missing:
         raise CardError(f"Card {cid}: data_roles.paired needs required role(s) {', '.join(missing)}.")
-    others = [r for r in card_roles(card) if r not in COLUMN_ROLES and r != "outcome"]
+    others = [r for r in card_roles(card) if r not in COLUMN_ROLES and r not in ("outcome", "group")]
     if others:
-        raise CardError(f"Card {cid}: data_roles.paired allows no analysis role but outcome; got {', '.join(others)}.")
+        raise CardError(f"Card {cid}: data_roles.paired allows no analysis role but outcome or group; "
+                        f"got {', '.join(others)}.")
     if "levels" not in {a.get("name") for a in card.get("arguments") or []}:
         raise CardError(f"Card {cid}: data_roles.paired needs a 'levels' argument (the two visit levels to pair).")

@@ -19,8 +19,10 @@ import yaml
 
 from statrails.roletypes import (
     COLUMN_ROLES,
+    MULTI_COLUMN_ROLES,
     check_card,
     endpoint_roles,
+    n_columns_bounds,
     repeated_measures_applies,
     role_candidates,
 )
@@ -81,6 +83,12 @@ def _distinct_match(candidates: dict[str, list[str]]) -> int:
     return sum(assign(role, set()) for role in candidates)
 
 
+def _slots(card: dict, role: str, n: int) -> list[str]:
+    """`n` slots for a multi-column role (role#1, role#2, ...), one per column it
+    takes in a matching; a single slot named `role` when n is 1."""
+    return [role] if n == 1 else [f"{role}#{i}" for i in range(1, n + 1)]
+
+
 def card_filter_reason(card: dict, signature: dict) -> str | None:
     """Why a dataset (signature) can't run this card, or None if it can.
 
@@ -88,8 +96,9 @@ def card_filter_reason(card: dict, signature: dict) -> str | None:
     guard (it marks a visit column the card doesn't use), it marks every
     required column role, every required analysis role has an eligible column
     of an accepted type (roletypes), and the required analysis roles can be
-    given distinct columns, since one column can't fill two roles. Optional
-    roles are ignored. Must match evals/retrieval/check_evals.R.
+    given distinct columns, since one column can't fill two roles. A
+    multi-column role with an `n_columns` min of k needs k distinct columns.
+    Optional roles are ignored. Must match evals/retrieval/check_evals.R.
     """
     cols = signature["columns"]
     if repeated_measures_applies(card, cols):
@@ -100,7 +109,13 @@ def card_filter_reason(card: dict, signature: dict) -> str | None:
     missing = [r for r in required if not candidates[r]]
     if missing:
         return f"needs role(s) the dataset cannot supply: {', '.join(missing)}"
-    analysis = {r: c for r, c in candidates.items() if r not in COLUMN_ROLES}
+    analysis = {}
+    for r, c in candidates.items():
+        if r in COLUMN_ROLES:
+            continue
+        k = n_columns_bounds(card, r)[0] if r in MULTI_COLUMN_ROLES else 1
+        for slot in _slots(card, r, k):
+            analysis[slot] = c
     if _distinct_match(analysis) < len(analysis):
         pool = sorted({c for cs in analysis.values() for c in cs})
         return (f"needs {len(analysis)} distinct columns for {' + '.join(analysis)}; "
@@ -115,7 +130,9 @@ def endpoint_filter_reason(card: dict, signature: dict, endpoint_columns: list[s
     filter then has no opinion), or the named columns can be given distinct
     endpoint roles of the card, each column a candidate for its role
     (role_candidates: marked columns only fill their own column role, and
-    analysis roles take unmarked columns of an accepted type). It separates
+    analysis roles take unmarked columns of an accepted type). A multi-column
+    endpoint role (`variable`) can take several of the columns, up to its
+    `n_columns` max. It separates
     survival from non-survival tools; a whole-number column can still fit
     both a numeric and a count outcome. Must match evals/retrieval/check_evals.R.
     """
@@ -124,7 +141,16 @@ def endpoint_filter_reason(card: dict, signature: dict, endpoint_columns: list[s
         return None
     cols = signature["columns"]
     accepts = {role: set(role_candidates(card, role, cols)) for role in roles}
-    candidates = {col: [r for r in roles if col in accepts[r]] for col in endpoint_columns}
+    # A multi-column endpoint role (`variable`) takes up to its n_columns max columns.
+    slots = {}
+    for role in roles:
+        n = 1
+        if role in MULTI_COLUMN_ROLES:
+            hi = n_columns_bounds(card, role)[1]
+            n = len(endpoint_columns) if hi is None else min(hi, len(endpoint_columns))
+        for slot in _slots(card, role, max(n, 1)):
+            slots[slot] = role
+    candidates = {col: [s for s, r in slots.items() if col in accepts[r]] for col in endpoint_columns}
     if _distinct_match(candidates) < len(endpoint_columns):
         return f"endpoint: {', '.join(endpoint_columns)} can't be this tool's {' + '.join(roles)}"
     return None

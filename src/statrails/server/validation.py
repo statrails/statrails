@@ -18,7 +18,15 @@ from statrails.roletypes import (
     type_ok,
 )
 
-NA_ACTIONS = ("refuse", "complete_case")
+NA_ACTIONS = (
+    "refuse", "complete_case",
+    "available_case",  # TK4: keep missing values in roles whose na_policy lists it
+)
+
+
+def available_case_roles(card: dict) -> list[str]:
+    """Roles whose na_policy lists available_case."""
+    return [r for r, actions in (card.get("na_policy") or {}).items() if "available_case" in (actions or [])]
 
 
 class ValidationError(Exception):
@@ -129,6 +137,15 @@ def validate_run(card: dict, metadata: dict, roles: dict | None, args: dict | No
     errors: list[str] = []  # role / column problems
     arg_errors: list[str] = []
     roles_n = normalize_roles(roles)
+    # A card with an optional visit role, on a dataset that marks a visit
+    # column, must bind it: otherwise visits would be pooled silently (TK4).
+    if (any(c.get("role") == "visit" for c in metadata["columns"])
+            and "visit" in (card["data_roles"].get("optional") or []) and "visit" not in roles_n):
+        visit = next(c["name"] for c in metadata["columns"] if c.get("role") == "visit")
+        raise ValidationError("repeated_measures", [
+            f"Dataset '{metadata['id']}' marks '{visit}' as its visit column (repeated measurements per subject). "
+            f"Bind the visit role to '{visit}' so {card['id']} reports per-visit results; it does not pool visits."
+        ], {"alternatives": list(alternatives or [])})
     used = card_roles(card)
     required = list(card["data_roles"].get("required") or [])
     columns = {c["name"]: c for c in metadata["columns"]}
@@ -136,6 +153,9 @@ def validate_run(card: dict, metadata: dict, roles: dict | None, args: dict | No
 
     if na_action is not None and na_action not in NA_ACTIONS:
         arg_errors.append(f"na_action must be one of {', '.join(NA_ACTIONS)}; got '{na_action}'.")
+    elif na_action == "available_case" and not available_case_roles(card):
+        arg_errors.append(f"na_action 'available_case' is not available for {card['id']}: its na_policy lists it "
+                          f"for no role. Use 'refuse' or 'complete_case'.")
 
     missing = [r for r in required if r not in roles_n]
     if missing:

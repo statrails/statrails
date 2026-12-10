@@ -23,9 +23,11 @@ class PreparedDataset:
     spec: dict = field(default_factory=dict)
 
     def job_dataset(self) -> dict:
-        """The dataset part of an R request."""
+        """The dataset part of an R request. `column_roles` lets R refuse a run
+        that leaves a marked visit column unbound (repeated_measures)."""
         return {"id": self.id, "hash": self.metadata.get("hash"), "source": self.spec.get("source"),
-                "derive": self.spec.get("derive") or {}, "labels": self.spec.get("labels") or {}}
+                "derive": self.spec.get("derive") or {}, "labels": self.spec.get("labels") or {},
+                "column_roles": self.spec.get("column_roles") or {}}
 
 
 def load_config(path: Path | None = None) -> dict[str, dict]:

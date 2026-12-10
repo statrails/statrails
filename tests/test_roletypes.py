@@ -99,7 +99,8 @@ def test_bad_types_entries_fail(data_roles, match):
     (lambda c: c["data_roles"].update(required=["outcome", "visit"]), "subject_id"),
     (lambda c: c["data_roles"].update(required=["outcome", "subject_id"]), "visit"),
     (lambda c: c.update(arguments=[]), "'levels' argument"),
-    (lambda c: c["data_roles"].update(optional=["group"]), "group"),
+    # group became allowed on paired cards in TK4 (shift_table by arm); other analysis roles stay refused
+    (lambda c: c["data_roles"].update(optional=["covariate"]), "covariate"),
 ])
 def test_paired_card_needs_subject_visit_levels(change, missing):
     """V20: names the card and the missing piece."""
