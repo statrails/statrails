@@ -17,10 +17,14 @@ COLUMN_ROLES <- c("time", "event", "event_type", "subject_id", "visit")
 MULTI_ROLES <- c("covariate", "strata", "variable")
 # available_case (TK4): missing values in a role whose na_policy lists it are
 # kept and passed to the tool; every other bound role is handled as under
-# complete_case (see apply_na_policy). TK5 adds its entries after this one.
+# complete_case (see apply_na_policy). multiple_imputation (TK5): missing
+# values in roles whose na_policy lists it are imputed (mice) and the owner
+# tool's results pooled with Rubin's rules (see mi.R); other roles follow
+# complete_case.
 NA_ACTIONS <- c(
   "refuse", "complete_case",
-  "available_case"
+  "available_case",
+  "multiple_imputation"
 )
 
 `%||%` <- function(a, b) if (is.null(a)) b else a
@@ -304,6 +308,9 @@ run_subtool <- function(id, data, roles, args = list(), na_action = "refuse") {
     co <- coerce_columns(data, roles)
     check_role_types(card, roles, co$data)
     data <- co$data[unique(unlist(roles))]
+    if (identical(na_action, "multiple_imputation")) {
+      stop_runtime("invalid_tool", sprintf("run_subtool(%s): na_action 'multiple_imputation' is for run_tool calls only; a composing tool passes complete data.", id))
+    }
     na <- apply_na_policy(card, roles, data, na_action)
     data <- na$data
     for (r in c("group", "exposure", "strata")) {
@@ -460,6 +467,7 @@ load_card <- function(tool_id, cards_dir = NULL) {
   if (!identical(card$id, tool_id)) {
     stop_runtime("unknown_tool", sprintf("Card %s has id '%s', expected '%s'.", path, card$id, tool_id))
   }
+  check_mi_block(card)
   assign(key, list(card = card, info = info), envir = CARD_CACHE)
   card
 }
@@ -632,14 +640,31 @@ apply_na_policy <- function(card, roles, data, na_action) {
     stop_runtime("invalid_arguments", sprintf(
       "na_action 'available_case' is not available for %s: its na_policy lists it for no role.", card$id))
   }
+  mi_roles <- na_policy_roles(card, "multiple_imputation")
   cols <- unique(unlist(roles))
   n_missing <- vapply(cols, function(col) sum(is.na(data[[col]])), integer(1))
   n_missing <- n_missing[n_missing > 0]
-  if (!length(n_missing)) return(list(data = data, n_dropped = 0L))
+  if (!length(n_missing)) {
+    if (na_action == "multiple_imputation" && !length(mi_roles)) {
+      stop_runtime("invalid_arguments", sprintf(
+        "na_action 'multiple_imputation' is not available for %s: its na_policy lists it for no role.", card$id))
+    }
+    return(list(data = data, n_dropped = 0L))
+  }
 
   affected <- names(roles)[vapply(names(roles), function(r) any(roles[[r]] %in% names(n_missing)), logical(1))]
   policy <- card$na_policy %||% list()
   cc_ok <- vapply(affected, function(r) "complete_case" %in% unlist(policy[[r]]), logical(1))
+  if (na_action == "multiple_imputation" && !length(mi_roles)) {
+    ac_ok <- affected %in% ac_roles
+    allowed <- c("refuse", if (all(cc_ok)) "complete_case",
+                 if (length(ac_roles) && all(ac_ok | cc_ok) && any(ac_ok)) "available_case")
+    stop_runtime("missing_values", sprintf(
+      "Missing values in %s, and na_action 'multiple_imputation' is not available for %s (its na_policy lists it for no role). Allowed: %s.",
+      paste(sprintf("%s (%d)", names(n_missing), n_missing), collapse = ", "), card$id, paste(allowed, collapse = ", ")),
+      status = "refused", extra = list(n_missing = as.list(n_missing), affected_roles = as.list(affected),
+                                       allowed_na_actions = as.list(allowed)))
+  }
   gcol <- grouping_column(roles, data)
   by_group <- NULL
   if (!is.null(gcol)) {
@@ -660,6 +685,9 @@ apply_na_policy <- function(card, roles, data, na_action) {
   # option added. Cards without it keep the original path unchanged.
   if (length(ac_roles)) {
     return(apply_na_available(roles, data, na_action, n_missing, affected, cc_ok, affected %in% ac_roles, extra))
+  }
+  if (length(mi_roles)) {
+    return(apply_na_mi(roles, data, na_action, n_missing, affected, cc_ok, affected %in% mi_roles, extra))
   }
 
   if (!all(cc_ok)) {
@@ -739,6 +767,64 @@ apply_na_available <- function(roles, data, na_action, n_missing, affected, cc_o
   if (!length(drop_cols)) return(list(data = data, n_dropped = 0L))
   keep <- stats::complete.cases(data[drop_cols])
   list(data = data[keep, , drop = FALSE], n_dropped = sum(!keep))
+}
+
+# apply_na_policy for a card whose na_policy lists multiple_imputation for
+# some role (TK5). `mi_ok`: per affected role, whether its policy lists it.
+# Under multiple_imputation, missing values in those roles are kept (run_mi
+# imputes them); rows with missing values in any other role are dropped as
+# under complete_case. Returns list(data, n_dropped, impute): `impute` is
+# TRUE when values are left to impute.
+apply_na_mi <- function(roles, data, na_action, n_missing, affected, cc_ok, mi_ok, extra) {
+  cols <- unique(unlist(roles))
+  if (!all(cc_ok | mi_ok)) {
+    stop_runtime(
+      "missing_values",
+      sprintf("Missing values in role(s) %s, whose na_policy allows only 'refuse'. Fix them upstream in the dataset derivation.",
+              paste(affected[!(cc_ok | mi_ok)], collapse = ", ")),
+      status = "refused",
+      extra = c(extra, list(allowed_na_actions = list("refuse")))
+    )
+  }
+  drop_cols <- unique(unlist(roles[affected[!mi_ok]]))
+  mi_drop <- if (length(drop_cols)) sum(!stats::complete.cases(data[drop_cols])) else 0L
+  allowed <- c("refuse", if (all(cc_ok)) "complete_case", if (any(mi_ok)) "multiple_imputation")
+  if (na_action == "refuse") {
+    options <- c(
+      if (all(cc_ok)) sprintf("na_action = 'complete_case' to drop %d row(s)", sum(!stats::complete.cases(data[cols]))),
+      if (any(mi_ok)) {
+        sprintf("na_action = 'multiple_imputation' to impute the missing values of %s under missing at random (mice, %d imputations by default, results pooled with Rubin's rules; %d row(s) with missing values in other roles dropped)",
+                paste(affected[mi_ok], collapse = ", "), MI_DEFAULTS$m, mi_drop)
+      }
+    )
+    stop_runtime(
+      "missing_values",
+      sprintf("Missing values in %s. Re-call with %s, or fix the data.",
+              paste(sprintf("%s (%d)", names(n_missing), n_missing), collapse = ", "), paste(options, collapse = ", or ")),
+      status = "needs_decision",
+      extra = c(extra, list(allowed_na_actions = as.list(allowed)))
+    )
+  }
+  if (na_action == "complete_case") {
+    if (!all(cc_ok)) {
+      stop_runtime(
+        "missing_values",
+        sprintf("Missing values in role(s) %s, whose na_policy does not allow 'complete_case'; use 'multiple_imputation' or fix the data.",
+                paste(affected[!cc_ok], collapse = ", ")),
+        status = "refused", extra = c(extra, list(allowed_na_actions = as.list(allowed)))
+      )
+    }
+    keep <- stats::complete.cases(data[cols])
+    return(list(data = data[keep, , drop = FALSE], n_dropped = sum(!keep), impute = FALSE))
+  }
+  if (na_action == "available_case") {
+    stop_runtime("invalid_arguments", "na_action 'available_case' is not available for this tool: its na_policy lists it for no role.")
+  }
+  # multiple_imputation
+  keep <- if (length(drop_cols)) stats::complete.cases(data[drop_cols]) else rep(TRUE, nrow(data))
+  data <- data[keep, , drop = FALSE]
+  mi_cols <- setdiff(cols, drop_cols)
+  list(data = data, n_dropped = sum(!keep), impute = anyNA(data[mi_cols]))
 }
 
 # ---------------------------------------------------------------------------
@@ -1229,7 +1315,16 @@ run_request <- function(req, data, cards_dir = NULL) {
       if (!is.null(args$outcome_level) && !is.null(ol_col) && isTRUE(ROLE_TYPES$binary(co$data[[ol_col]]))) {
         outcome_indicator(co$data[[ol_col]], args$outcome_level)
       }
-      data <- co$data[unique(unlist(roles))]
+      na_action <- req$na_action %||% "refuse"
+      # Multiple imputation (TK5): na_options, and the auxiliary columns kept
+      # next to the bound ones through the missing-value step.
+      mi_opts <- NULL
+      if (identical(na_action, "multiple_imputation")) {
+        mi_opts <- resolve_na_options(req$na_options, unique(unlist(roles)), names(co$data))
+      } else if (length(req$na_options)) {
+        stop_runtime("invalid_arguments", "na_options apply only with na_action = 'multiple_imputation'.")
+      }
+      data <- co$data[unique(c(unlist(roles), mi_opts$auxiliary))]
       paired <- isTRUE(card$data_roles$paired)
       if (paired) {
         # The pairing keys must be complete before rows are selected by visit;
@@ -1241,8 +1336,12 @@ run_request <- function(req, data, cards_dir = NULL) {
         data <- data[as.character(data[[roles$visit]]) %in% args$levels, , drop = FALSE]
         n_subjects_at_levels <- length(unique(data[[roles$subject_id]]))
       }
-      na <- apply_na_policy(card, roles, data, req$na_action %||% "refuse")
+      na <- apply_na_policy(card, roles, data, na_action)
       data <- na$data
+      aux <- data[mi_opts$auxiliary]
+      data <- data[unique(unlist(roles))]
+      impute <- isTRUE(na$impute)
+      if (impute) check_mi_requires(card, roles, data, args)
       resp$n_dropped <- as.integer(na$n_dropped)
       resp$n_used <- nrow(data)
       for (r in c("group", "exposure", "strata")) {
@@ -1265,12 +1364,21 @@ run_request <- function(req, data, cards_dir = NULL) {
       entry <- registered_tool(card$id)
       required <- call_applies(entry, card, roles, data, args)
       RUN_SCOPE$declared <- entry$subtools %||% character()
-      traced <- call_traced(entry, data, roles, args)
-      if (!all(traced$called[required])) {
-        missed <- entry$calls[required & !traced$called]
+      # Under multiple imputation the owner's calls and MI_CALLS (mice) are
+      # traced in one window across all imputations (run_mi, mi.R).
+      run_entry <- entry
+      req_calls <- required
+      if (impute) {
+        run_entry <- list(id = entry$id, calls = c(entry$calls, MI_CALLS),
+                          fn = function(data, roles, args) run_mi(entry, card, data, aux, roles, args, mi_opts))
+        req_calls <- c(required, stats::setNames(rep(TRUE, length(MI_CALLS)), MI_CALLS))
+      }
+      traced <- call_traced(run_entry, data, roles, args)
+      if (!all(traced$called[req_calls])) {
+        missed <- run_entry$calls[req_calls & !traced$called]
         stop_runtime("implementation_mismatch", sprintf(
           "%s declares %s, but the tool function did not call %s. The result was not returned.",
-          card$id, paste(entry$calls[required], collapse = ", "), paste(missed, collapse = ", ")
+          card$id, paste(run_entry$calls[req_calls], collapse = ", "), paste(missed, collapse = ", ")
         ))
       }
       records <- RUN_SCOPE$records
@@ -1286,7 +1394,8 @@ run_request <- function(req, data, cards_dir = NULL) {
       resp$outputs <- out$outputs
       # calls: what this result was computed with. A tool with conditional calls
       # also lists the declared calls that did not apply to this run.
-      resp$implementation <- list(calls = as.list(entry$calls[required]), verified = TRUE)
+      resp$implementation <- list(calls = as.list(run_entry$calls[req_calls]), verified = TRUE)
+      if (impute) resp$mi <- out$mi
       if (!all(required)) resp$implementation$not_applicable <- as.list(entry$calls[!required])
       # Composing tools: one entry per subtool run (repeated calls collapsed, n_calls summed).
       subtools <- collapse_subtool_records(records)
@@ -1294,7 +1403,10 @@ run_request <- function(req, data, cards_dir = NULL) {
       sub_calls <- unique(unlist(lapply(subtools, function(s) unlist(s$calls))))
       sub_warnings <- unlist(lapply(records, function(r) if (length(r$warnings)) paste0(r$tool_id, ": ", r$warnings)))
       resp$loaded_namespaces <- loaded_namespace_versions()
-      resp$warnings <- as.list(unique(c(coercion_warnings(co$coerced, data, args), pre$warnings, sub_warnings)))
+      mi_note <- if (identical(na_action, "multiple_imputation") && !impute) {
+        "na_action multiple_imputation: no missing values were left to impute in the bound columns, so the tool ran once on the data as is (no pooling)."
+      }
+      resp$warnings <- as.list(unique(c(coercion_warnings(co$coerced, data, args), pre$warnings, sub_warnings, mi_note)))
       # The exported script, when the request says how the dataset was built.
       if (!is.null(req$dataset$source) && !is.null(entry$script)) {
         bound <- unique(unlist(roles))
@@ -1306,9 +1418,13 @@ run_request <- function(req, data, cards_dir = NULL) {
           })),
           n_used = resp$n_used, n_dropped = resp$n_dropped, checks = pre$checks,
           # Package pins: the parent's and the subtools' applied calls.
-          calls = unique(c(entry$calls[required], sub_calls)),
+          calls = unique(c(run_entry$calls[req_calls], sub_calls)),
           # available_case: the columns whose missing values the run kept.
           available_case_cols = unique(unlist(roles[intersect(names(roles), na_policy_roles(card, "available_case"))])),
+          # multiple_imputation: the columns whose missing values are imputed, and the run's MI settings.
+          mi_cols = unique(unlist(roles[intersect(names(roles), na_policy_roles(card, "multiple_imputation"))])),
+          mi = if (impute) list(m = mi_opts$m, seed = mi_opts$seed, auxiliary = mi_opts$auxiliary,
+                                block = card$multiple_imputation),
           paired = if (paired) list(subject = roles$subject_id, visit = roles$visit, outcome = roles$outcome,
                                     levels = args$levels, group = roles$group),
           cards_dir = cards_dir,

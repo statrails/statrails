@@ -112,7 +112,8 @@ def build_audit_card(
         "tool": {"id": card["id"], "card_version": card["version"], "card_sha256": card_sha256},
         "dataset": {"id": dataset_meta.get("id"), "hash": dataset_meta.get("hash"), "source": dataset_meta.get("source"),
                     "status": dataset_meta.get("status"), "recipe_hash": dataset_meta.get("recipe_hash")},
-        "request": {"roles": job.get("roles"), "args": job.get("args"), "na_action": job.get("na_action")},
+        "request": {"roles": job.get("roles"), "args": job.get("args"), "na_action": job.get("na_action"),
+                    **({"na_options": job["na_options"]} if job.get("na_options") is not None else {})},
         "result": {
             "status": response.get("status"),
             "reason": response.get("reason"),
@@ -122,6 +123,7 @@ def build_audit_card(
             "warnings": response.get("warnings") or [],
             "outputs": outputs,
             "outputs_sha256": outputs_sha256(outputs),
+            **({"mi": response["mi"]} if response.get("mi") is not None else {}),
         },
         "implementation": {
             "calls": impl.get("calls") or tool_decl.get("calls"),

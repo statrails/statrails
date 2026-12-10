@@ -55,7 +55,8 @@ def golden_ok_tests() -> list[tuple[str, dict, dict]]:
 def job_for(card: dict, test: dict, ds_id: str, run_id: str) -> dict:
     return {"type": "job", "job_id": run_id, "run_id": run_id, "tool_id": card["id"], "card_version": card["version"],
             "dataset_id": ds_id, "roles": test["roles"], "args": test.get("args") or {},
-            "na_action": test.get("na_action", "refuse")}
+            "na_action": test.get("na_action", "refuse"),
+            **({"na_options": test["na_options"]} if "na_options" in test else {})}
 
 
 def run_script(script: Path, out_json: Path, env_extra: dict | None = None, plain_pixi: bool = False):

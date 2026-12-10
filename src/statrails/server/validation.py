@@ -21,7 +21,9 @@ from statrails.roletypes import (
 NA_ACTIONS = (
     "refuse", "complete_case",
     "available_case",  # TK4: keep missing values in roles whose na_policy lists it
+    "multiple_imputation",  # TK5: impute (mice) roles whose na_policy lists it, pool with Rubin's rules
 )
+NA_OPTION_KEYS = ("m", "seed", "auxiliary")
 
 
 def available_case_roles(card: dict) -> list[str]:
@@ -124,8 +126,46 @@ def _levels_errors(card: dict, metadata: dict, roles_n: dict, args: dict) -> lis
     return []
 
 
+def _na_options_errors(na_options: dict | None, na_action: str | None, metadata: dict,
+                       roles_n: dict[str, list[str]]) -> list[str]:
+    """Checks on na_options (TK5): only with multiple_imputation; m, seed, auxiliary."""
+    if na_options is None:
+        return []
+    if na_action != "multiple_imputation":
+        return ["na_options apply only with na_action = 'multiple_imputation'."]
+    if not isinstance(na_options, dict):
+        return ["na_options must be an object with optional keys m, seed and auxiliary."]
+    errors = []
+    unknown = [k for k in na_options if k not in NA_OPTION_KEYS]
+    if unknown:
+        errors.append(f"Unknown na_options: {', '.join(unknown)} (allowed: {', '.join(NA_OPTION_KEYS)}).")
+    m = na_options.get("m")
+    if m is not None and (isinstance(m, bool) or not isinstance(m, int) or not 2 <= m <= 200):
+        errors.append("na_options.m must be a whole number from 2 to 200.")
+    seed = na_options.get("seed")
+    if seed is not None and (isinstance(seed, bool) or not isinstance(seed, int) or abs(seed) > 2**31 - 1):
+        errors.append("na_options.seed must be a whole number (a 32-bit integer).")
+    aux = na_options.get("auxiliary")
+    if aux is not None:
+        if isinstance(aux, str):
+            aux = [aux]
+        if not isinstance(aux, list) or not all(isinstance(a, str) for a in aux):
+            errors.append("na_options.auxiliary must be a list of column names.")
+        else:
+            names = {c["name"] for c in metadata["columns"]}
+            bound = {c for cols in roles_n.values() for c in cols}
+            unknown_cols = [a for a in aux if a not in names]
+            if unknown_cols:
+                errors.append(f"na_options.auxiliary column(s) not in dataset '{metadata['id']}': {', '.join(unknown_cols)}.")
+            dup = [a for a in aux if a in bound]
+            if dup:
+                errors.append(f"na_options.auxiliary column(s) {', '.join(dup)} are bound to a role; auxiliary "
+                              "columns are extra imputation predictors only.")
+    return errors
+
+
 def validate_run(card: dict, metadata: dict, roles: dict | None, args: dict | None, na_action: str | None,
-                 alternatives: list[str] | None = None) -> dict[str, list[str]]:
+                 alternatives: list[str] | None = None, na_options: dict | None = None) -> dict[str, list[str]]:
     """Return normalized roles, or raise ValidationError listing every problem.
 
     `alternatives` names the tools to suggest when the repeated_measures guard
@@ -207,6 +247,7 @@ def validate_run(card: dict, metadata: dict, roles: dict | None, args: dict | No
             arg_errors.append(f"Argument '{name}' is required: {' '.join(str(spec.get('doc', '')).split())}")
     if card["data_roles"].get("paired") and not errors:
         arg_errors.extend(_levels_errors(card, metadata, roles_n, args or {}))
+    arg_errors.extend(_na_options_errors(na_options, na_action, metadata, roles_n))
 
     if errors or arg_errors:
         raise ValidationError("invalid_roles" if errors else "invalid_arguments", errors + arg_errors)

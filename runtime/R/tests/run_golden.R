@@ -144,6 +144,7 @@ run_test <- function(card, test, cards_dir) {
   data <- build_data(test)
   req <- list(tool_id = card$id, roles = test$roles, args = test$args %||% setNames(list(), character()),
               na_action = test$na_action %||% "refuse")
+  if (!is.null(test$na_options)) req$na_options <- test$na_options
   resp_json <- run_request_json(to_json(req), data, cards_dir)
   resp <- jsonlite::fromJSON(resp_json, simplifyVector = FALSE)
   tol <- test$tolerance %||% 1e-6
