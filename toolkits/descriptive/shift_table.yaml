@@ -1,0 +1,170 @@
+id: descriptive.shift_table
+version: 0.1.0
+status: draft
+title: Shift table (category at one visit against category at a later visit)
+toolkit: descriptive
+
+estimand:
+  concept: shift_table
+  stato: null  # TODO: map
+  summary: >
+    For a categorical outcome measured on the same subjects at two visits:
+    the number (and percentage) of subjects in each combination of category
+    at the first visit and category at the second, per group.
+
+method:
+  concept: frequency_table
+  stato: null  # TODO: map
+  name: Paired cross-tabulation (shift table)
+  package: base
+  function: table
+
+description: >
+  Show how subjects move between categories from baseline to a later visit,
+  e.g. a lab grade (low / normal / high) at baseline against the grade at
+  week 12, by study arm. Each subject is counted once, in the cell for its
+  category at the first visit and its category at the second. Percentages
+  are of the subjects in the same baseline category by default. Data is
+  long, one row per subject and visit. Describes; it does not test change.
+
+aliases: [shift table, shift from baseline, crosstab of visits, baseline versus post-baseline category, transition table, category change table, lab shift table, toxicity grade shift, baseline by visit table]
+
+when_to_use:
+  - A categorical outcome (grade, category, status) at two visits for the same subjects
+  - Describing shifts from baseline by arm in a clinical study
+
+when_not_to_use:
+  - situation: Testing whether a binary outcome changed between the two visits
+    redirect: categorical.paired_proportions
+  - situation: Testing marginal homogeneity of a multi-category outcome (Stuart-Maxwell, Bowker)
+    redirect: null  # wish list
+  - situation: Counts of a category at each visit separately (not paired)
+    redirect: descriptive.summary_categorical
+  - situation: How much data is missing, or the pattern of missing values
+    redirect: missing_data.missingness_summary  # planned (TK5)
+
+data_roles:
+  required: [subject_id, visit, outcome]
+  optional: [group]
+  paired: true
+  types:
+    outcome: [factor, binary]
+    group: factor
+
+arguments:
+  - name: levels
+    type: string
+    default: null
+    doc: >
+      The two visit levels to pair, earlier first (e.g. baseline and week
+      12). Defaults to both levels when visit has exactly two. Rows are the
+      category at levels[1]; columns the category at levels[2].
+  - name: percent_base
+    type: string
+    default: baseline_row
+    allowed: [baseline_row, total]
+    doc: >
+      baseline_row (default): percent of the subjects in the same category
+      at the first visit (each first-visit row sums to 100). total: percent
+      of all pairs in the group.
+
+na_policy:
+  outcome: [refuse, complete_case]
+  group: [refuse, complete_case]
+
+preconditions:
+  - check: min_n
+    params: {min: 1}
+    on_fail: refuse
+    message: No complete pairs.
+
+assumptions: []
+
+call: |
+  table(factor(data[[levels[1]]], outcome_levels), factor(data[[levels[2]]], outcome_levels))   # per group
+
+outputs:
+  - {name: group, type: string, doc: 'The group level, or "Overall" without a group.'}
+  - {name: first, type: string, doc: 'The category at the first visit (levels[1]).'}
+  - {name: second, type: string, doc: 'The category at the second visit (levels[2]).'}
+  - {name: count, type: integer, doc: Subjects with category `first` at the first visit and `second` at the second.}
+  - {name: percent, type: numeric, doc: "100 x count / n_first (percent_base = baseline_row) or / n_pairs (total); NA when the base is 0."}
+  - {name: n_first, type: integer, doc: Subjects in category `first` at the first visit (the row total).}
+  - {name: n_pairs, type: integer, doc: Complete pairs in the group.}
+
+interpretation:
+  guide: >
+    Read along a row: of the subjects in a category at baseline, how many
+    stayed (the diagonal) and how many moved up or down, e.g. "Of 40
+    subjects with low FEV1 at visit 1, 25 (62.5%) were in the mid category
+    at visit 4." State which visits are compared and what the percentages
+    are of.
+  pitfalls:
+    - Subjects missing either visit are not in the table; with complete_case they are dropped, so say how many.
+    - A shift table is not a test of change; for a binary outcome use categorical.paired_proportions.
+    - Categories cut from a numeric value depend on the cutpoints; state them.
+    - The declared call base::table is weak verification of the implementation, because other helpers (e.g. xtabs) also call it.
+
+follow_ups:
+  - tool: categorical.paired_proportions
+    reason: Test the change in a binary outcome between the two visits (McNemar).
+  - tool: descriptive.summary_categorical
+    reason: The category counts at each visit, including subjects without a pair.
+
+golden_tests:
+  - name: presidential approval shift (Agresti)
+    dataset: "local({k <- c(794, 150, 86, 570); first <- rep(c('approve', 'approve', 'disapprove', 'disapprove'), k); second <- rep(c('approve', 'disapprove', 'approve', 'disapprove'), k); data.frame(id = rep(seq_len(1600), 2), survey = factor(rep(c('first', 'second'), each = 1600), c('first', 'second')), approval = factor(c(first, second), c('approve', 'disapprove')))})"
+    roles: {subject_id: id, visit: survey, outcome: approval}
+    expected:
+      - {group: Overall, first: approve, second: approve, count: 794, n_first: 944, n_pairs: 1600, percent: 84.1101694915254}
+      - {group: Overall, first: approve, second: disapprove, count: 150}
+      - {group: Overall, first: disapprove, second: approve, count: 86, n_first: 656}
+      - {group: Overall, first: disapprove, second: disapprove, count: 570, percent: 86.8902439024390}
+    tolerance: 1.0e-10
+    source: textbook
+    reference_note: >
+      Agresti (2002) Categorical Data Analysis 2nd ed., Table 10.1: approval
+      of the President's performance in two surveys a month apart, 1600
+      people: 794 approve-approve, 150 approve-disapprove, 86
+      disapprove-approve, 570 disapprove-disapprove. Row totals 944 and 656;
+      794 / 944 = 84.11%, 570 / 656 = 86.89%.
+  - name: approval shift, percent of all pairs
+    dataset: "local({k <- c(794, 150, 86, 570); first <- rep(c('approve', 'approve', 'disapprove', 'disapprove'), k); second <- rep(c('approve', 'disapprove', 'approve', 'disapprove'), k); data.frame(id = rep(seq_len(1600), 2), survey = factor(rep(c('first', 'second'), each = 1600), c('first', 'second')), approval = factor(c(first, second), c('approve', 'disapprove')))})"
+    roles: {subject_id: id, visit: survey, outcome: approval}
+    args: {percent_base: total}
+    expected:
+      - {first: approve, second: approve, percent: 49.625}
+      - {first: approve, second: disapprove, percent: 9.375}
+      - {first: disapprove, second: approve, percent: 5.375}
+      - {first: disapprove, second: disapprove, percent: 35.625}
+    tolerance: 1.0e-12
+    source: textbook
+    reference_note: "Agresti (2002) Table 10.1 cell proportions of n = 1600: 794, 150, 86, 570 / 1600."
+  - name: 3 x 3 grades by arm, with an empty cell and the visit order picked by levels
+    dataset: "data.frame(id = rep(1:8, each = 3), arm = rep(rep(c('A', 'B'), each = 4), each = 3), visit = factor(rep(c('screen', 'base', 'wk12'), 8), c('screen', 'base', 'wk12')), grade = factor(c('low', 'low', 'mid',  'mid', 'low', 'low',  'mid', 'mid', 'high',  'high', 'high', 'high',  'low', 'mid', 'mid',  'mid', 'mid', 'mid',  'mid', 'high', 'mid',  'low', 'low', 'low'), c('low', 'mid', 'high')))"
+    roles: {subject_id: id, visit: visit, outcome: grade, group: arm}
+    args: {levels: [base, wk12]}
+    expected:
+      - {group: A, first: low, second: mid, count: 1, n_first: 2, percent: 50}
+      - {group: A, first: low, second: low, count: 1}
+      - {group: A, first: mid, second: high, count: 1, n_first: 1, percent: 100}
+      - {group: A, first: high, second: high, count: 1, n_pairs: 4}
+      - {group: A, first: high, second: low, count: 0, n_first: 1}
+      - {group: B, first: mid, second: mid, count: 2, n_first: 2}
+      - {group: B, first: high, second: mid, count: 1, n_first: 1}
+      - {group: B, first: low, second: low, count: 1, n_first: 1}
+      - {group: B, first: low, second: high, count: 0}
+    tolerance: 1.0e-12
+    source: self
+    reference_note: >
+      Counted by hand from the inline data (base -> wk12): arm A subjects 1-4
+      low->mid, low->low, mid->high, high->high; arm B subjects 5-8
+      mid->mid, mid->mid, high->mid, low->low. The screen visit is ignored.
+  - name: incomplete pairs need a decision
+    dataset: "data.frame(id = c(1, 1, 2, 2, 3), visit = factor(c('base', 'wk12', 'base', 'wk12', 'base'), c('base', 'wk12')), grade = factor(c('low', 'mid', 'mid', 'mid', 'low'), c('low', 'mid')))"
+    roles: {subject_id: id, visit: visit, outcome: grade}
+    expected: {status: needs_decision, reason: incomplete_pairs}
+    source: self
+
+environment:
+  R: 4.5.1

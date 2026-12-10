@@ -1,0 +1,175 @@
+id: descriptive.standardized_mean_difference
+version: 0.1.0
+status: draft
+title: Standardized mean difference (covariate balance between groups)
+toolkit: descriptive
+
+estimand:
+  concept: standardized_difference
+  stato: null  # TODO: map
+  summary: >
+    For each variable, the difference between a group and the reference group
+    in units of the average within-group standard deviation (Austin 2009); for
+    categorical variables, the Yang & Dalton (2012) generalization.
+
+method:
+  concept: standardized_difference
+  stato: null  # TODO: map
+  name: Standardized difference (Austin 2009; Yang & Dalton 2012 for categorical variables)
+  package: smd
+  function: smd
+
+description: >
+  Check covariate balance between treatment groups or cohorts: for each
+  baseline variable, the standardized difference between each group and the
+  reference group. Numeric variables use the difference in means divided by
+  the square root of the average of the two sample variances; categorical
+  and 0/1 variables use the difference in proportions scaled the same way.
+  An absolute value above 0.1 is the usual sign of imbalance. Unlike a
+  p-value it does not depend on the sample size.
+
+aliases: [SMD, standardized difference, standardised difference, covariate balance, balance table, balance diagnostics, imbalance between groups, standardized mean difference, Austin standardized difference, absolute standardized difference]
+
+when_to_use:
+  - Describing baseline balance between arms or cohorts (randomized or observational), e.g. in a Table 1
+  - Comparing balance before and after matching or weighting (run on each data set)
+
+when_not_to_use:
+  - situation: An effect size for an outcome (Cohen's d, Hedges' g)
+    redirect: null  # wish list; this is a balance measure with an unweighted average-variance denominator
+  - situation: Testing whether groups differ
+    redirect: continuous.mean_difference
+  - situation: A table of summaries (n, mean, %) by group
+    redirect: descriptive.baseline_characteristics
+  - situation: How much data is missing, or the pattern of missing values
+    redirect: missing_data.missingness_summary  # planned (TK5)
+
+data_roles:
+  required: [variable, group]
+  types:
+    variable: [numeric, factor, binary]
+    group: factor
+
+arguments:
+  - name: reference
+    type: string
+    default: null
+    doc: >
+      The reference group level (default: the first level). Each other level
+      is compared with it; the sign is that level minus the reference.
+
+na_policy:
+  variable: [refuse, complete_case, available_case]
+  group: [refuse, complete_case]
+
+preconditions:
+  - check: n_levels
+    params: {role: group, min: 2}
+    on_fail: refuse
+    message: A standardized difference needs at least two groups.
+
+assumptions: []
+
+call: |
+  # numeric variable (Austin 2009, sample variances)
+  (mean(x[other]) - mean(x[ref])) / sqrt((stats::var(x[other]) + stats::var(x[ref])) / 2)
+  # factor or 0/1 variable (Yang & Dalton 2012)
+  smd::smd(x, factor(g, c(ref, other)), gref = 1)
+
+outputs:
+  - {name: variable, type: string}
+  - {name: type, type: string, doc: '"continuous" (numeric) or "categorical" (factor, logical or numeric 0/1).'}
+  - {name: group, type: string, doc: The group level compared with the reference.}
+  - {name: reference, type: string}
+  - {name: n_group, type: integer, doc: Non-missing values of the variable in the group.}
+  - {name: n_reference, type: integer, doc: Non-missing values of the variable in the reference group.}
+  - name: smd
+    type: numeric
+    doc: >
+      Standardized difference, group minus reference. Numeric and two-level
+      variables are signed (two levels: the second level's proportion);
+      variables with three or more levels give the unsigned Mahalanobis
+      distance (Yang & Dalton).
+
+interpretation:
+  guide: >
+    Report the absolute SMD per variable, e.g. "Age was balanced between
+    smokers and non-smokers (SMD -0.09)." |SMD| < 0.1 is commonly read as
+    negligible imbalance (Austin 2009); the threshold is a convention, not a
+    test.
+  pitfalls:
+    - The SMD is a balance diagnostic, not an outcome effect size; Cohen's d and Hedges' g use other denominators.
+    - The denominator averages the two groups' sample variances (unweighted), as Austin (2009), tableone and stddiff do; smd::smd's own continuous estimate divides by n instead of n - 1 and differs slightly in small groups.
+    - Do not test baseline balance in a randomized trial with p-values; report SMDs or describe the groups.
+    - A multi-level categorical SMD has no sign; look at the per-level percentages to see the direction.
+
+follow_ups:
+  - tool: descriptive.baseline_characteristics
+    reason: The summaries the SMDs describe.
+  - tool: descriptive.summary_categorical
+    reason: Per-level percentages behind a categorical SMD.
+
+golden_tests:
+  - name: Austin formula by hand, two small groups
+    dataset: "data.frame(x = c(1, 2, 3, 2, 4, 6), arm = factor(rep(c('control', 'treated'), each = 3), c('control', 'treated')))"
+    roles: {variable: x, group: arm}
+    expected:
+      - {variable: x, group: treated, reference: control, n_group: 3, n_reference: 3, smd: 1.26491106406735}
+    tolerance: 1.0e-12
+    source: textbook
+    reference_note: >
+      Austin (2009) Stat Med 28:3083-3107, d = (mean_T - mean_C) /
+      sqrt((s2_T + s2_C) / 2). Control 1, 2, 3: mean 2, s2 = 1. Treated 2, 4,
+      6: mean 4, s2 = 4. d = 2 / sqrt(2.5) = 1.26491106406735.
+  - name: birthwt by smoking, Austin and Yang-Dalton formulas
+    dataset: MASS::birthwt
+    derive:
+      smoke: "factor(smoke, 0:1, c('no', 'yes'))"
+      race: "factor(race, 1:3, c('white', 'black', 'other'))"
+    roles: {variable: [age, lwt, ht, race], group: smoke}
+    expected:
+      - {variable: age, group: "yes", type: continuous, n_group: 74, n_reference: 115, smd: -0.091250980225809}
+      - {variable: lwt, group: "yes", smd: -0.0884155198945383}
+      - {variable: ht, group: "yes", type: categorical, smd: 0.0273255122212633}
+      - {variable: race, group: "yes", type: categorical, smd: 0.756764655509659}
+    tolerance: 1.0e-10
+    source: textbook
+    reference_note: >
+      Computed in base R from the published formulas, not with the tool's
+      code: Austin (2009) for age and lwt (sample variances); Austin's
+      binary formula (p1 - p0) / sqrt((p1 (1 - p1) + p0 (1 - p0)) / 2) for
+      ht; Yang & Dalton (2012) SAS Global Forum 335-2012, sqrt((T - C)'
+      S^-1 (T - C)) with S the average of the two multinomial covariance
+      matrices of the non-reference levels, for race.
+    cross_check: "tableone::ExtractSmd(CreateTableOne(vars = c('age', 'lwt', 'race', 'ht'), strata = 'smoke', factorVars = c('race', 'ht'))) (tableone 0.13.2): 0.0912509802258090, 0.0884155198945383, 0.7567646555096593, 0.0273255122212633 (absolute values)"
+  - name: birthwt by race (3 groups), reference white, vs tableone pairwise
+    dataset: MASS::birthwt
+    derive: {race: "factor(race, 1:3, c('white', 'black', 'other'))"}
+    roles: {variable: [age, smoke], group: race}
+    expected:
+      - {variable: age, group: black, reference: white, smd: -0.510924244143688}
+      - {variable: age, group: other, reference: white, smd: -0.371363603620331}
+      - {variable: smoke, group: black, smd: -0.318939182628559}
+      - {variable: smoke, group: other, smd: -0.815529396768146}
+    tolerance: 1.0e-10
+    source: cross_package
+    cross_check: "tableone::ExtractSmd(CreateTableOne(vars = c('age', 'smoke'), strata = 'race', factorVars = 'smoke')) (tableone 0.13.2), columns '1 vs 2' and '1 vs 3' (absolute values): age 0.510924244143688, 0.371363603620331; smoke 0.318939182628559, 0.815529396768146"
+  - name: reference argument flips the sign
+    dataset: MASS::birthwt
+    derive: {smoke: "factor(smoke, 0:1, c('no', 'yes'))"}
+    roles: {variable: age, group: smoke}
+    args: {reference: "yes"}
+    expected:
+      - {variable: age, group: "no", reference: "yes", smd: 0.091250980225809}
+    tolerance: 1.0e-10
+    source: textbook
+    reference_note: Austin (2009) formula with the groups swapped (same value as the second test, opposite sign).
+  - name: one group refused
+    dataset: "data.frame(x = c(1, 2, 3, 4), arm = factor(rep('a', 4)))"
+    roles: {variable: x, group: arm}
+    expected: {status: refused, reason: precondition_failed, check: n_levels}
+    source: self
+
+environment:
+  R: 4.5.1
+  smd: 0.8.0

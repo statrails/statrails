@@ -14,7 +14,7 @@ import pytest
 import yaml
 
 from statrails.paths import REPO_ROOT, TOOLKITS_DIR, load_cards
-from statrails.roletypes import endpoint_roles
+from statrails.roletypes import MULTI_COLUMN_ROLES, endpoint_roles
 from statrails.search import (
     BM25Search,
     card_filter_reason,
@@ -128,11 +128,18 @@ def test_event_column_fails_competing_risk_cards():
 
 @pytest.mark.parametrize("sig", [LUNG_LIKE, TRIAL_OS], ids=["lung_like", "trial_os"])
 def test_two_unmarked_columns_fail_single_endpoint_cards(sig):
-    """V5: [AGE, SEX] can't fill a card with one endpoint role."""
-    single = [t for t, c in CARDS.items() if len(endpoint_roles(c)) == 1]
+    """V5: [AGE, SEX] can't fill a card with one single-column endpoint role.
+
+    A multi-column endpoint role (`variable`, TK4) takes several columns, so
+    a card whose `variable` accepts both types (standardized_mean_difference:
+    "balance of age and sex") legitimately takes [AGE, SEX].
+    """
+    single = [t for t, c in CARDS.items()
+              if len(endpoint_roles(c)) == 1 and endpoint_roles(c)[0] not in MULTI_COLUMN_ROLES]
     assert single
     for t in single:
         assert endpoint_filter_reason(CARDS[t], sig, ["AGE", "SEX"]) is not None, t
+    assert endpoint_filter_reason(CARDS["descriptive.standardized_mean_difference"], sig, ["AGE", "SEX"]) is None
 
 
 def test_card_without_endpoint_role_passes():
@@ -274,7 +281,8 @@ def test_server_echoes_endpoint_and_filters(srv, tmp_path):
 
 
 def test_server_no_survivor_next_steps(srv):
-    res = srv.search_tools("anything", "lung_like", endpoint_columns=["AGE", "SEX"])
+    # [AGE, SEX] now fits descriptive.standardized_mean_difference (TK4); no card takes AGE with STATUS
+    res = srv.search_tools("anything", "lung_like", endpoint_columns=["AGE", "STATUS"])
     assert res["status"] == "ok" and res["results"] == []
     assert "without endpoint_columns" in res["next_steps"] and "describe_dataset" in res["next_steps"]
 

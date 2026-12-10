@@ -110,6 +110,32 @@ datasets:
       subject_id: USUBJID
       visit: AVISIT
 
+  fev_shift:
+    description: >
+      The fev data (mmrm::fev_data) with FEV1 also cut into three categories
+      (low < 35, mid 35 to < 45, high >= 45 percent of predicted), for shift
+      tables of category at one visit against a later visit by arm. Long
+      format, one row per patient and visit; FEV1 is missing for missed
+      visits.
+    source: mmrm::fev_data
+    derive:
+      FEV1_CAT: "cut(FEV1, c(-Inf, 35, 45, Inf), right = FALSE, labels = c('low', 'mid', 'high'))"
+    labels:  # from ?mmrm::fev_data
+      USUBJID: Unique subject identifier
+      AVISIT: Visit number (VIS1 to VIS4, in time order)
+      ARMCD: Treatment, TRT or PBO
+      RACE: Race (3 categories)
+      SEX: Sex
+      FEV1_BL: FEV1 at baseline (percent of predicted)
+      FEV1: FEV1 at the visit (percent of predicted); missing for missed visits
+      FEV1_CAT: "FEV1 category at the visit: low (< 35), mid (35 to < 45), high (>= 45)"
+      WEIGHT: Weighting variable
+      VISITN: Integer order of the visit
+      VISITN2: Coordinates of the visit for distance calculation in spatial covariance structures
+    column_roles:
+      subject_id: USUBJID
+      visit: AVISIT
+
   birthwt:
     description: >
       Risk factors for low infant birth weight (MASS::birthwt; Hosmer and

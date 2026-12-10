@@ -1,4 +1,4 @@
-"""Descriptive toolkit M2 tools: behaviour the golden tests cannot express.
+"""Descriptive toolkit M2-M3 tools: behaviour the golden tests cannot express.
 
 The golden tests carry the published, textbook and cross-package values;
 test_export_scripts.py checks that each exported script reproduces them.
@@ -17,6 +17,7 @@ from statrails.server.validation import ValidationError, validate_run
 from conftest import run_r
 
 M2 = ["summary_continuous", "summary_categorical", "correlation"]
+M3 = ["standardized_mean_difference", "shift_table"]
 
 DRIVER = r"""
 args <- commandArgs(trailingOnly = TRUE)
@@ -37,6 +38,8 @@ FEV = "mmrm::fev_data"
 LUNG = "transform(survival::lung, sex = factor(sex, 1:2, c('Male', 'Female')))"
 BIRTHWT = ("transform(MASS::birthwt, smoke = factor(smoke, 0:1, c('no', 'yes')), "
            "race = factor(race, 1:3, c('white', 'black', 'other')))")
+FEV_SHIFT = ("transform(mmrm::fev_data, FEV1_CAT = cut(FEV1, c(-Inf, 35, 45, Inf), right = FALSE, "
+             "labels = c('low', 'mid', 'high')))")
 FEV_MARKED = {"id": "fev", "column_roles": {"visit": "AVISIT", "subject_id": "USUBJID"}}
 
 
@@ -73,6 +76,26 @@ CASES = [
     {"name": "cor_spearman_grouped", "data": BIRTHWT,
      "req": req("correlation", {"variable": ["age", "lwt"], "group": "smoke"}, {"method": "spearman", "exact": False})},
     {"name": "cor_one_variable", "data": BIRTHWT, "req": req("correlation", {"variable": "age"})},
+    {"name": "smd_numeric", "data": BIRTHWT,
+     "req": req("standardized_mean_difference", {"variable": ["age", "lwt"], "group": "smoke"})},
+    {"name": "smd_categorical", "data": BIRTHWT,
+     "req": req("standardized_mean_difference", {"variable": ["race", "ht"], "group": "smoke"})},
+    {"name": "smd_mixed", "data": BIRTHWT,
+     "req": req("standardized_mean_difference", {"variable": ["age", "race"], "group": "smoke"})},
+    {"name": "smd_bad_reference", "data": BIRTHWT,
+     "req": req("standardized_mean_difference", {"variable": "age", "group": "smoke"}, {"reference": "maybe"})},
+    {"name": "smd_available", "data": LUNG,
+     "req": req("standardized_mean_difference", {"variable": ["wt.loss", "meal.cal"], "group": "sex"},
+                na_action="available_case")},
+    {"name": "shift_fev", "data": FEV_SHIFT,
+     "req": req("shift_table", {"subject_id": "USUBJID", "visit": "AVISIT", "outcome": "FEV1_CAT", "group": "ARMCD"},
+                {"levels": ["VIS1", "VIS4"]}, na_action="complete_case", dataset=FEV_MARKED)},
+    {"name": "shift_fev_refuse", "data": FEV_SHIFT,
+     "req": req("shift_table", {"subject_id": "USUBJID", "visit": "AVISIT", "outcome": "FEV1_CAT"},
+                {"levels": ["VIS1", "VIS4"]}, dataset=FEV_MARKED)},
+    {"name": "shift_group_changes", "data": ("data.frame(id = c(1, 1, 2, 2), visit = factor(rep(c('a', 'b'), 2)), "
+                                             "arm = c('x', 'y', 'x', 'x'), grade = factor(c('lo', 'hi', 'lo', 'lo')))"),
+     "req": req("shift_table", {"subject_id": "id", "visit": "visit", "outcome": "grade", "group": "arm"})},
 ]
 
 
@@ -102,20 +125,23 @@ def cards() -> dict:
     return {k: v for k, v in load_cards(TOOLKITS_DIR).items() if k.startswith("descriptive.")}
 
 
-def test_m2_cards_ship_as_draft(cards):
-    assert {f"descriptive.{t}" for t in M2} <= set(cards)
-    assert all(cards[f"descriptive.{t}"]["status"] == "draft" for t in M2)
+def test_cards_ship_as_draft(cards):
+    assert {f"descriptive.{t}" for t in M2 + M3} <= set(cards)
+    assert all(cards[f"descriptive.{t}"]["status"] == "draft" for t in M2 + M3)
 
 
-@pytest.mark.parametrize("tool", M2)
-def test_card_takes_variable_and_has_an_independent_golden(cards, tool):
-    card = cards[f"descriptive.{tool}"]
-    assert "variable" in card["data_roles"]["required"]
-    sources = {t.get("source") for t in card["golden_tests"]}
+@pytest.mark.parametrize("tool", M2 + M3)
+def test_card_has_an_independent_golden(cards, tool):
+    sources = {t.get("source") for t in cards[f"descriptive.{tool}"]["golden_tests"]}
     assert sources & {"published", "textbook", "cross_package"}, sources
 
 
-@pytest.mark.parametrize("tool", M2)
+@pytest.mark.parametrize("tool", M2 + ["standardized_mean_difference"])
+def test_card_takes_variable(cards, tool):
+    assert "variable" in cards[f"descriptive.{tool}"]["data_roles"]["required"]
+
+
+@pytest.mark.parametrize("tool", M2 + M3)
 def test_output_columns_are_strings(cards, tool):
     """YAML 1.1 reads a bare n / y as a boolean in R: card names must be quoted."""
     for out in cards[f"descriptive.{tool}"]["outputs"]:
@@ -218,6 +244,67 @@ def test_one_variable_is_refused_by_n_columns(r_results):
     assert resp["status"] == "refused" and resp["check"] == "n_columns", resp
 
 
+# ------------------------------------------------------------------ standardized_mean_difference
+
+def test_numeric_smd_traces_var_not_smd(r_results):
+    """smd::smd divides by n; numeric SMDs use Austin's sample variances (user decision)."""
+    resp = r_results["smd_numeric"]
+    rows = ok(resp)
+    assert calls(resp) == {"stats::var"}
+    assert [r["type"] for r in rows] == ["continuous", "continuous"]
+
+
+def test_categorical_smd_traces_smd_only(r_results):
+    resp = r_results["smd_categorical"]
+    rows = ok(resp)
+    assert calls(resp) == {"smd::smd"}
+    assert all(r["type"] == "categorical" for r in rows)  # ht is numeric 0/1: categorical
+
+
+def test_mixed_variables_trace_both(r_results):
+    assert calls(r_results["smd_mixed"]) == {"stats::var", "smd::smd"}
+
+
+def test_unknown_reference_is_invalid(r_results):
+    resp = r_results["smd_bad_reference"]
+    assert resp["status"] == "error" and resp["reason"] == "invalid_arguments", resp
+
+
+def test_smd_available_case_uses_each_variables_rows(r_results):
+    rows = {r["variable"]: r for r in ok(r_results["smd_available"])}
+    assert rows["wt.loss"]["n_group"] + rows["wt.loss"]["n_reference"] == 228 - 14
+    assert rows["meal.cal"]["n_group"] + rows["meal.cal"]["n_reference"] == 228 - 47
+
+
+# ------------------------------------------------------------------ shift_table
+
+def test_fev_shift_by_arm(r_results):
+    resp = r_results["shift_fev"]
+    rows = ok(resp)
+    assert calls(resp) == {"base::table"}
+    assert {r["group"] for r in rows} == {"PBO", "TRT"}
+    assert len(rows) == 2 * 3 * 3  # every first x second cell, zeros included
+    for g in ("PBO", "TRT"):
+        mine = [r for r in rows if r["group"] == g]
+        assert sum(r["count"] for r in mine) == mine[0]["n_pairs"]
+        for first in ("low", "mid", "high"):
+            pct = [r["percent"] for r in mine if r["first"] == first and r["percent"] is not None]
+            if pct:
+                assert sum(pct) == pytest.approx(100)
+    assert resp["n_dropped"] > 0
+
+
+def test_fev_shift_with_missed_visits_needs_a_decision(r_results):
+    resp = r_results["shift_fev_refuse"]
+    assert resp["status"] == "needs_decision", resp
+
+
+def test_group_changing_between_visits_is_invalid(r_results):
+    resp = r_results["shift_group_changes"]
+    assert resp["status"] == "error" and resp["reason"] == "invalid_data", resp
+    assert "must not change" in resp["message"]
+
+
 # ------------------------------------------------------------------ server validation
 
 @pytest.fixture(scope="module")
@@ -238,3 +325,10 @@ def test_server_accepts_bound_visit_on_fev(cards, fev_meta):
     roles = validate_run(cards["descriptive.summary_continuous"], fev_meta,
                          {"variable": "FEV1", "visit": "AVISIT", "group": "ARMCD"}, {}, "available_case")
     assert roles["visit"] == ["AVISIT"]
+
+
+def test_fev_shift_dataset_marks_visit_and_has_the_category(prepared):
+    meta = prepared["fev_shift"].metadata
+    cols = {c["name"]: c for c in meta["columns"]}
+    assert cols["AVISIT"].get("role") == "visit" and cols["USUBJID"].get("role") == "subject_id"
+    assert cols["FEV1_CAT"].get("levels") == ["low", "mid", "high"]
