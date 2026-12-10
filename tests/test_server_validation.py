@@ -133,7 +133,8 @@ def test_signature_filters_competing_risks_tools_on_lung():
     # Repeated-measures tools (paired, MMRM) need the subject_id and visit marks lung doesn't have.
     repeated = {t for t, c in CARDS.items() if {"subject_id", "visit"} <= set(c["data_roles"]["required"])}
     assert repeated and all("subject_id" in reasons[t] and "visit" in reasons[t] for t in repeated)
-    # Other categorical tools need a factor group; lung has none.
+    # Other categorical tools need typed roles lung can't fill as distinct columns
+    # (a binary or ordinal outcome plus a factor group or exposure).
     categorical = {t for t in reasons if t.startswith("categorical.") and t not in repeated}
-    assert all("group" in reasons[t] for t in categorical), {t: reasons[t] for t in categorical}
+    assert all(r.startswith("needs") for t, r in reasons.items() if t in categorical), reasons
     assert set(reasons) == set(survival) | repeated | categorical

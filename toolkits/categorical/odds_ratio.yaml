@@ -35,11 +35,11 @@ when_to_use:
 
 when_not_to_use:
   - situation: Adjustment for continuous or many covariates
-    redirect: categorical.logistic_or_adjusted  # planned (M4)
+    redirect: categorical.logistic_or_adjusted
   - situation: Risks are estimable and a risk ratio is the target
     redirect: categorical.risk_ratio
   - situation: Zero cells or very small counts in a cell
-    redirect: categorical.logistic_firth  # planned (M4)
+    redirect: categorical.logistic_or_adjusted  # firth = true
   - situation: More than two groups
     redirect: categorical.association_test
 
@@ -139,7 +139,7 @@ interpretation:
     - The OR inverts with the reference level and with outcome_level.
 
 follow_ups:
-  - tool: categorical.logistic_or_adjusted  # planned (M4)
+  - tool: categorical.logistic_or_adjusted
     reason: Adjusting for further covariates.
 
 golden_tests:

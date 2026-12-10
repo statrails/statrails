@@ -66,17 +66,40 @@ assoc_choose_test <- function(test, outcome, group) {
   if (all(expct >= 1) && mean(expct < 5) <= 0.2) "chisq" else "fisher"
 }
 
+# Binary-outcome GLM pieces shared by logistic_or_adjusted and the marginal
+# (g-computation) tools. The model is `.outcome_event ~ exposure + covariates`
+# with .outcome_event = outcome_event(outcome, outcome_level) (TRUE = event).
+cat_logit_data <- function(data, roles, args) {
+  data$.outcome_event <- as.integer(outcome_event(data[[roles$outcome]], args$outcome_level))
+  data
+}
+
+cat_logit_formula <- function(roles) {
+  stats::as.formula(paste(".outcome_event ~", paste0("`", c(roles$exposure, roles$covariate), "`", collapse = " + ")),
+                    env = globalenv())
+}
+
+# TRUE for the model-matrix columns of `X` (intercept dropped) that come
+# from the variable `col` of formula `f`.
+cat_term_is <- function(X, f, col) {
+  labs <- attr(stats::terms(f), "term.labels")
+  idx <- which(labs %in% c(col, paste0("`", col, "`")))
+  (attr(X, "assign") %in% idx)[-1]
+}
+
 # ---------------------------------------------------------------------------
 # Runtime-side helpers (not inlined into scripts).
 
 # A script_<tool>(ctx) function for a tool whose computation is `core`: the
-# exported script relevels the group like the run did (if `relevel` is TRUE),
-# inlines the core and its helpers, and calls it with the run's arguments.
+# exported script relevels the `relevel` role ("group" if TRUE, a role name,
+# or FALSE for none) like the run did, inlines the core and its helpers, and
+# calls it with the run's arguments.
 cat_script <- function(core, helpers, relevel = TRUE) {
-  force(core); force(helpers); force(relevel)
+  force(core); force(helpers)
+  role <- if (isTRUE(relevel)) "group" else if (is.character(relevel)) relevel else NULL
   function(ctx) {
     code <- c(
-      if (relevel) script_relevel(ctx, ctx$roles$group, ctx$args$reference),
+      if (!is.null(role)) script_relevel(ctx, ctx$roles[[role]], ctx$args$reference),
       sprintf("args <- %s", script_lit(ctx$args)),
       sprintf("result <- %s(data, roles, args)", core)
     )
@@ -90,4 +113,35 @@ cat_require_unstratified <- function(roles, method, allowed) {
     stop_runtime("invalid_arguments", sprintf(
       "method = '%s' cannot be stratified; with strata use method %s.", method, paste(sprintf("'%s'", allowed), collapse = " or ")))
   }
+}
+
+# ---------------------------------------------------------------------------
+# g-computation shared by the marginal tools (plain R: inlined into scripts).
+# One row per non-reference exposure level: the average predicted risk with
+# every subject set to that level vs. to the reference, contrasted as a
+# difference or (args$contrast = "ratio") a ratio with a log-scale interval.
+marginal_contrast_core <- function(data, roles, args) {
+  d <- cat_logit_data(data, roles, args)
+  fit <- stats::glm(cat_logit_formula(roles), family = stats::binomial(), data = d)
+  x <- d[[roles$exposure]]
+  ref <- levels(x)[1]
+  risk <- function(l) {
+    cf <- d
+    cf[[roles$exposure]] <- factor(rep(l, nrow(d)), levels = levels(x))
+    mean(stats::predict(fit, newdata = cf, type = "response"))
+  }
+  vc <- if (args$vcov == "model") TRUE else args$vcov
+  ratio <- args$contrast == "ratio"
+  rows <- lapply(levels(x)[-1], function(l) {
+    ac <- marginaleffects::avg_comparisons(
+      fit, newdata = d, variables = stats::setNames(list(c(ref, l)), roles$exposure),
+      comparison = if (ratio) "lnratioavg" else "difference", vcov = vc, conf_level = args$conf_level)
+    ac <- as.data.frame(ac)
+    tr <- if (ratio) exp else identity
+    data.frame(comparison = l, reference = ref, risk_comparison = risk(l), risk_reference = risk(ref),
+               estimate = tr(ac$estimate), se = ac$std.error, lcl = tr(ac$conf.low), ucl = tr(ac$conf.high),
+               p_value = ac$p.value, scale = if (ratio) "log" else "difference", vcov = args$vcov,
+               n_total = nrow(d), events = as.integer(sum(d$.outcome_event)), stringsAsFactors = FALSE)
+  })
+  do.call(rbind, rows)
 }

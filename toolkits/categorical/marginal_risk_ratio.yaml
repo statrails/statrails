@@ -1,0 +1,153 @@
+id: categorical.marginal_risk_ratio
+version: 0.1.0
+status: draft
+title: Covariate-adjusted marginal risk ratio (g-computation)
+toolkit: categorical
+
+estimand:
+  concept: risk_ratio_marginal
+  stato: null  # TODO: map
+  summary: >
+    The population-averaged risk ratio for the exposure: the average
+    predicted risk if everyone had the comparison level divided by if
+    everyone had the reference level, standardizing over the covariates,
+    from a logistic regression.
+
+method:
+  concept: g_computation
+  stato: null  # TODO: map
+  name: G-computation (standardization) from a logistic regression, log-scale delta-method interval
+  package: marginaleffects
+  function: avg_comparisons
+
+description: >
+  Covariate-adjusted relative risk for a binary outcome by g-computation
+  (standardization): fit a logistic regression on exposure plus
+  confounders, standardize each subject's predicted risk under every
+  exposure level, and take the ratio. Population-level (marginal) relative
+  risk with a log-scale delta-method or robust interval.
+
+aliases: [standardized risk ratio, adjusted relative risk, adjusted risk ratio, marginal relative risk, g-formula]
+
+when_to_use:
+  - An adjusted relative effect on a binary outcome when risks are estimable (cohorts, trials)
+  - A common outcome, where an adjusted OR would overstate the relative risk
+
+when_not_to_use:
+  - situation: No adjustment covariates
+    redirect: categorical.risk_ratio
+  - situation: An adjusted absolute effect
+    redirect: categorical.marginal_risk_difference
+  - situation: A conditional odds ratio
+    redirect: categorical.logistic_or_adjusted
+
+data_roles:
+  required: [outcome, exposure, covariate]
+  types:
+    outcome: binary
+    exposure: factor
+
+arguments:
+  - name: outcome_level
+    type: string
+    default: null
+    doc: The outcome level counted as the event. Defaults to the second level of a factor outcome, or 1 for a 0/1 outcome.
+  - name: reference
+    type: string
+    default: null
+    doc: Reference level of the exposure (the denominator). Defaults to the first level.
+  - name: vcov
+    type: string
+    default: model
+    allowed: [model, HC0, HC3]
+    doc: Covariance for the delta method (model = ML, the marginaleffects default; HC0/HC3 = robust sandwich).
+  - name: conf_level
+    type: numeric
+    default: 0.95
+    allowed: "(0, 1)"
+
+na_policy:
+  outcome: [refuse, complete_case]
+  exposure: [refuse, complete_case]
+  covariate: [refuse, complete_case]
+
+preconditions:
+  - check: n_levels
+    params: {role: exposure, min: 2}
+    on_fail: refuse
+    message: The exposure needs at least 2 levels.
+  - check: outcome_both_levels
+    params: {per: exposure}
+    on_fail: refuse
+    message: An exposure level has no events (or only events), so the logistic model is not estimable (separation).
+  - check: events_per_parameter
+    params: {min: 10}
+    on_fail: warn
+    message: Fewer than 10 events (of the rarer outcome level) per coefficient; the working model may be unstable.
+
+assumptions:
+  - concept: independent_observations
+    checked_by: null  # design property; must be argued
+  - concept: no_unmeasured_confounding
+    checked_by: null  # observational data; must be argued
+
+call: |
+  fit <- stats::glm(.outcome_event ~ {exposure} + {covariate...}, family = binomial, data = data)
+  marginaleffects::avg_comparisons(fit, variables = list({exposure} = c("{reference}", "<level>")),
+                                   comparison = "lnratioavg", vcov = {vcov}, conf_level = {conf_level})
+  # estimate and limits are exponentiated
+
+outputs:
+  - {name: comparison, type: string}
+  - {name: reference, type: string}
+  - {name: risk_comparison, type: numeric}
+  - {name: risk_reference, type: numeric}
+  - {name: estimate, type: numeric, doc: risk_comparison / risk_reference.}
+  - {name: se, type: numeric, doc: Delta-method standard error of the log ratio.}
+  - {name: lcl, type: numeric}
+  - {name: ucl, type: numeric}
+  - {name: p_value, type: numeric, doc: Test of log ratio = 0.}
+  - {name: scale, type: string, doc: '"log" (se and test are on the log scale).'}
+  - {name: vcov, type: string}
+  - {name: n_total, type: integer}
+  - {name: events, type: integer}
+
+interpretation:
+  guide: >
+    Report the standardized risks, the ratio and its interval, naming the
+    covariates, e.g. "Standardized over age, weight and race, smoking was
+    associated with a 1.9-fold risk of low birth weight (RR 1.90, 95% CI
+    1.24 to 2.91)."
+  pitfalls:
+    - "A marginal RR, not the exp(coef) of any model and not the conditional OR."
+    - The se is for log(RR); do not exponentiate it.
+    - Causal reading needs no unmeasured confounding and positivity.
+
+follow_ups:
+  - tool: categorical.marginal_risk_difference
+    reason: Report the absolute effect alongside the relative one.
+
+golden_tests:
+  - name: birthwt smoking, standardized over age, lwt, race
+    dataset: MASS::birthwt
+    derive: {race: "factor(race, 1:3, c('white', 'black', 'other'))", smoke: "factor(smoke, 0:1, c('nonsmoker', 'smoker'))"}
+    roles: {outcome: low, exposure: smoke, covariate: [age, lwt, race]}
+    expected:
+      - {comparison: smoker, estimate: 1.8978476085, se: 0.2185120642, lcl: 1.236697636, ucl: 2.912454459}
+    tolerance: 1.0e-6
+    source: cross_package
+    cross_check: "Base-R g-computation with analytic log-scale delta-method SE (references script); bootstrap SE of log RR 0.2214 (B = 2000)"
+  - name: birthwt smoking, HC0 sandwich
+    dataset: MASS::birthwt
+    derive: {race: "factor(race, 1:3, c('white', 'black', 'other'))", smoke: "factor(smoke, 0:1, c('nonsmoker', 'smoker'))"}
+    roles: {outcome: low, exposure: smoke, covariate: [age, lwt, race]}
+    args: {vcov: HC0}
+    expected:
+      - {estimate: 1.8978476085, se: 0.2140749633}
+    tolerance: 1.0e-6
+    source: cross_package
+    cross_check: "HC0 sandwich by hand in the references script"
+
+environment:
+  R: 4.5.1
+  marginaleffects: 1.0.0

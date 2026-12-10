@@ -35,9 +35,9 @@ when_not_to_use:
   - situation: The categories are not ordered
     redirect: categorical.association_test
   - situation: The outcome is ordinal, not binary
-    redirect: categorical.ordinal_logistic  # planned (M5)
+    redirect: categorical.proportional_odds_or_unadjusted  # planned (M5)
   - situation: The exposure is continuous
-    redirect: categorical.logistic_or_adjusted  # planned (M4)
+    redirect: categorical.logistic_or_adjusted
 
 data_roles:
   required: [outcome, group]

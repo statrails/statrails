@@ -1,4 +1,4 @@
-"""Categorical toolkit M2 tools: behaviour the golden tests cannot express.
+"""Categorical toolkit M2-M3 tools: behaviour the golden tests cannot express.
 
 The golden tests (runtime/R/tests/run_golden.R) carry the published,
 textbook and cross-package values; test_export_scripts.py checks that each
@@ -16,7 +16,7 @@ from statrails.paths import RUNTIME_R_DIR, TOOLKITS_DIR, load_cards
 from conftest import run_r
 
 M2 = ["proportion_ci", "risk_difference", "risk_ratio", "odds_ratio", "association_test", "trend_test",
-      "paired_proportions"]
+      "paired_proportions", "logistic_or_adjusted", "marginal_risk_difference", "marginal_risk_ratio"]
 
 DRIVER = r"""
 args <- commandArgs(trailingOnly = TRUE)
@@ -55,8 +55,28 @@ def req(tool, roles, args=None, na_action="refuse"):
     return {"tool_id": f"categorical.{tool}", "roles": roles, "args": args or {}, "na_action": na_action}
 
 
+BIRTHWT = ("local({d <- MASS::birthwt; d$race <- factor(d$race, 1:3, c('white', 'black', 'other')); "
+           "d$smoke <- factor(d$smoke, 0:1, c('nonsmoker', 'smoker')); d})")
+# Separation: no events at all in level 'b' of x.
+SEPARATED = ("data.frame(y = c(rep(0:1, 20), rep(0, 20)), x = factor(rep(c('a', 'b'), c(40, 20))), "
+             "z = c(seq_len(40) %% 7, seq_len(20) %% 5))")
+ADJ = {"outcome": "low", "exposure": "smoke", "covariate": ["age", "lwt", "race"]}
+
 RD = {"outcome": "resp", "group": "arm"}
 CASES = [
+    {"name": "logit_no_covariate", "data": BIRTHWT,
+     "req": req("logistic_or_adjusted", {"outcome": "low", "exposure": "smoke"})},
+    {"name": "logit_ml", "data": BIRTHWT, "req": req("logistic_or_adjusted", ADJ)},
+    {"name": "logit_firth", "data": BIRTHWT, "req": req("logistic_or_adjusted", ADJ, {"firth": True})},
+    {"name": "logit_separated", "data": SEPARATED,
+     "req": req("logistic_or_adjusted", {"outcome": "y", "exposure": "x", "covariate": "z"})},
+    {"name": "logit_separated_firth", "data": SEPARATED,
+     "req": req("logistic_or_adjusted", {"outcome": "y", "exposure": "x", "covariate": "z"}, {"firth": True})},
+    {"name": "mrd", "data": BIRTHWT, "req": req("marginal_risk_difference", ADJ)},
+    {"name": "mrd_ref", "data": BIRTHWT, "req": req("marginal_risk_difference", ADJ, {"reference": "smoker"})},
+    {"name": "mrr", "data": BIRTHWT, "req": req("marginal_risk_ratio", ADJ)},
+    {"name": "mrd_race", "data": BIRTHWT,
+     "req": req("marginal_risk_difference", {"outcome": "low", "exposure": "race", "covariate": ["age", "smoke"]})},
     {"name": "rd_default", "data": NEWCOMBE_A, "req": req("risk_difference", RD)},
     {"name": "rd_strat", "data": TWO_STRATA, "req": req("risk_difference", {**RD, "strata": "site"})},
     {"name": "rd_wald", "data": NEWCOMBE_A, "req": req("risk_difference", RD, {"method": "wald"})},
@@ -255,3 +275,69 @@ def test_incomplete_pairs_complete_case_drops_the_subject(r_results):
     resp = r_results["paired_incomplete_cc"]
     assert ok(resp)["n_pairs"] == 1599
     assert resp["n_dropped"] == 1
+
+
+# ---------------------------------------------------------- binary models
+
+def test_adjusted_logistic_requires_a_covariate(r_results):
+    resp = r_results["logit_no_covariate"]
+    assert resp["status"] == "error" and resp["reason"] == "invalid_roles", resp
+
+
+def test_logistic_ml_traces_glm_not_logistf(r_results):
+    resp = r_results["logit_ml"]
+    rows = resp["outputs"]
+    assert resp["status"] == "ok", resp
+    assert resp["implementation"]["calls"] == ["stats::glm"]
+    assert resp["implementation"]["not_applicable"] == ["logistf::logistf"]
+    exp_rows = [r for r in rows if r["is_exposure"]]
+    assert [r["term"] for r in exp_rows] == ["smokesmoker"] and all(r["method"] == "ml" for r in rows)
+    assert "(Intercept)" not in {r["term"] for r in rows}
+
+
+def test_logistic_firth_traces_logistf(r_results):
+    resp = r_results["logit_firth"]
+    assert resp["status"] == "ok", resp
+    assert resp["implementation"]["calls"] == ["logistf::logistf"]
+    ml = {r["term"]: r["coef"] for r in r_results["logit_ml"]["outputs"]}
+    firth = {r["term"]: r["coef"] for r in resp["outputs"]}
+    # Firth shrinks toward 0, slightly, with 189 rows.
+    assert abs(firth["smokesmoker"]) < abs(ml["smokesmoker"]) and firth["smokesmoker"] == pytest.approx(ml["smokesmoker"], rel=0.1)
+
+
+def test_separation_refused_under_ml_but_fitted_by_firth(r_results):
+    resp = r_results["logit_separated"]
+    assert resp["status"] == "refused" and resp["reason"] == "precondition_failed", resp
+    assert check(resp, "outcome_both_levels")["status"] == "failed" and "firth" in resp["message"]
+    ok_resp = r_results["logit_separated_firth"]
+    assert ok_resp["status"] == "ok", ok_resp
+    assert check(ok_resp, "outcome_both_levels")["status"] == "skipped"
+    xb = next(r for r in ok_resp["outputs"] if r["term"] == "xb")
+    assert xb["or"] < 0.1 and xb["lcl"] > 0
+
+
+def test_marginal_difference_traces_glm_and_avg_comparisons(r_results):
+    resp = r_results["mrd"]
+    out = ok(resp)
+    assert resp["implementation"]["calls"] == ["stats::glm", "marginaleffects::avg_comparisons"]
+    assert out["estimate"] == pytest.approx(out["risk_comparison"] - out["risk_reference"], abs=1e-9)
+    assert (out["comparison"], out["reference"], out["scale"]) == ("smoker", "nonsmoker", "difference")
+
+
+def test_marginal_reference_flips_the_sign(r_results):
+    a, b = ok(r_results["mrd"]), ok(r_results["mrd_ref"])
+    assert (b["comparison"], b["reference"]) == ("nonsmoker", "smoker")
+    assert b["estimate"] == pytest.approx(-a["estimate"], abs=1e-9)
+    assert b["se"] == pytest.approx(a["se"], rel=1e-6)
+
+
+def test_marginal_ratio_matches_the_difference_risks(r_results):
+    d, r = ok(r_results["mrd"]), ok(r_results["mrr"])
+    assert r["estimate"] == pytest.approx(d["risk_comparison"] / d["risk_reference"], rel=1e-9)
+    assert r["scale"] == "log" and r["lcl"] < r["estimate"] < r["ucl"]
+
+
+def test_marginal_multilevel_exposure_gives_one_row_per_level(r_results):
+    resp = r_results["mrd_race"]
+    assert resp["status"] == "ok", resp
+    assert [(o["comparison"], o["reference"]) for o in resp["outputs"]] == [("black", "white"), ("other", "white")]

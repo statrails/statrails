@@ -1,0 +1,189 @@
+id: categorical.logistic_or_adjusted
+version: 0.1.0
+status: draft
+title: Covariate-adjusted odds ratio (logistic regression)
+toolkit: categorical
+
+estimand:
+  concept: odds_ratio_conditional
+  stato: null  # TODO: map
+  summary: >
+    The odds ratio for the exposure, holding the adjustment covariates
+    fixed, with a confidence interval, from a multivariable logistic
+    regression of a binary outcome. Optionally Firth's penalized likelihood.
+
+method:
+  concept: logistic_regression
+  stato: null  # TODO: map
+  name: Multivariable logistic regression (maximum likelihood, or Firth's penalized likelihood)
+  package: stats
+  function: glm
+
+description: >
+  Estimate an adjusted odds ratio for a binary outcome (response, disease
+  yes/no, complication) with a multivariable logistic regression on an
+  exposure plus confounders (demographics, baseline severity, site).
+  Firth's bias-reduced logistic regression handles small samples and
+  separation (zero cells). Reports the exposure OR and the covariate ORs.
+
+aliases: [logistic regression, adjusted odds ratio, multivariable logistic, binary regression, Firth logistic regression, penalized logistic, separation, logit model]
+
+when_to_use:
+  - An exposure effect on a binary outcome, adjusted for confounders (observational data)
+  - Prespecified covariate adjustment of a binary endpoint in a trial
+  - Small samples or zero cells (firth = true)
+
+when_not_to_use:
+  - situation: No adjustment covariates
+    redirect: categorical.odds_ratio
+  - situation: An adjusted effect on the risk scale (marginal, population-averaged)
+    redirect: categorical.marginal_risk_difference
+  - situation: An adjusted risk ratio
+    redirect: categorical.marginal_risk_ratio
+  - situation: Ordered outcome with 3 or more categories
+    redirect: categorical.proportional_odds_or_adjusted  # planned (M5)
+
+data_roles:
+  required: [outcome, exposure, covariate]
+  types:
+    outcome: binary
+
+arguments:
+  - name: outcome_level
+    type: string
+    default: null
+    doc: The outcome level counted as the event. Defaults to the second level of a factor outcome, or 1 for a 0/1 outcome.
+  - name: reference
+    type: string
+    default: null
+    doc: Reference level when exposure is a factor (ignored for numeric). Defaults to the first level.
+  - name: firth
+    type: boolean
+    default: false
+    allowed: [true, false]
+    doc: >
+      Fit by Firth's penalized likelihood (logistf::logistf; SAS PROC
+      LOGISTIC MODEL / FIRTH) instead of maximum likelihood (stats::glm).
+      Finite estimates under separation; less small-sample bias.
+  - name: ci
+    type: string
+    default: profile
+    allowed: [profile, wald]
+    doc: >
+      profile: profile (penalized) likelihood interval, the R default for
+      glm and logistf. wald: coefficient +/- z * SE, the SAS PROC LOGISTIC
+      default (CLODDS=WALD).
+  - name: conf_level
+    type: numeric
+    default: 0.95
+    allowed: "(0, 1)"
+
+na_policy:
+  outcome: [refuse, complete_case]
+  exposure: [refuse, complete_case]
+  covariate: [refuse, complete_case]
+
+preconditions:
+  - check: n_levels
+    params: {role: exposure, min: 2}
+    applies_when: "is.factor(exposure)"
+    on_fail: refuse
+    message: A factor exposure needs at least 2 levels.
+  - check: outcome_both_levels
+    params: {per: exposure}
+    applies_when: "is.factor(exposure) && !isTRUE(firth)"
+    on_fail: refuse
+    message: >
+      An exposure level has no events (or only events), so the ML odds ratio
+      is infinite (separation). Use firth = true.
+  - check: events_per_parameter
+    params: {min: 10}
+    on_fail: warn
+    message: Fewer than 10 events (of the rarer outcome level) per coefficient; ORs may be biased. Consider fewer covariates or firth = true.
+
+assumptions:
+  - concept: independent_observations
+    checked_by: null  # design property; must be argued
+  - concept: linear_logit_in_numeric_covariates
+    checked_by: null  # not checked; possible future card
+
+call: |
+  data$.outcome_event <- as.integer(data${outcome} == "{outcome_level}")
+  fit <- stats::glm(.outcome_event ~ {exposure} + {covariate...}, family = binomial, data = data)
+  exp(cbind(coef(fit), confint(fit, level = {conf_level})))       # ci = profile
+  # firth = true:
+  fit <- logistf::logistf(.outcome_event ~ {exposure} + {covariate...}, data = data, alpha = 1 - {conf_level})
+
+outputs:
+  - {name: term, type: string, doc: Model term (the intercept is not reported).}
+  - {name: is_exposure, type: logical, doc: TRUE for the exposure term(s); FALSE for covariates.}
+  - {name: or, type: numeric, doc: Odds ratio exp(coef).}
+  - {name: lcl, type: numeric}
+  - {name: ucl, type: numeric}
+  - {name: coef, type: numeric, doc: Log odds ratio.}
+  - {name: se, type: numeric}
+  - {name: p_value, type: numeric, doc: "Wald z (ML) or penalized likelihood-ratio (Firth, logistf's default)."}
+  - {name: n_total, type: integer}
+  - {name: events, type: integer, doc: Rows at outcome_level.}
+  - {name: method, type: string, doc: ml or firth.}
+  - {name: ci, type: string}
+
+interpretation:
+  guide: >
+    Report the exposure OR with its interval, naming the reference level and
+    the covariates, e.g. "Adjusted for age and weight, the odds of low birth
+    weight were 2.7 times higher for black than white mothers (OR 2.73, 95%
+    CI 1.03 to 7.25)." This is a conditional OR: the effect for subjects
+    with the same covariate values.
+  pitfalls:
+    - "The OR is non-collapsible: adjusted and unadjusted ORs differ even without confounding, and the conditional OR is not the population-averaged effect. For an effect on the risk scale use marginal_risk_difference or marginal_risk_ratio."
+    - An OR approximates a risk ratio only when the outcome is rare.
+    - Covariate ORs are not causal effects of those covariates (the "Table 2 fallacy").
+    - With separation the ML estimate is infinite; use firth = true.
+
+follow_ups:
+  - tool: categorical.marginal_risk_difference
+    reason: The adjusted effect on the absolute risk scale.
+
+golden_tests:
+  - name: Hosmer-Lemeshow low birth weight model (Table 2.2)
+    dataset: MASS::birthwt
+    derive: {race: "factor(race, 1:3, c('white', 'black', 'other'))"}
+    roles: {outcome: low, exposure: race, covariate: [age, lwt, ftv]}
+    expected:
+      - {term: raceblack, is_exposure: true, coef: 1.004, se: 0.4979}
+      - {term: raceother, is_exposure: true, coef: 0.433, se: 0.3622}
+      - {term: age, is_exposure: false, coef: -0.024, se: 0.0337}
+      - {term: lwt, is_exposure: false, coef: -0.014, se: 0.0065}
+      - {term: ftv, is_exposure: false, coef: -0.049, se: 0.1672}
+    tolerance: 0.0005
+    source: textbook
+    cross_check: "Hosmer & Lemeshow (2000) Applied Logistic Regression 2nd ed., Table 2.2 (AGE, LWT, RACE, FTV)"
+  - name: Hosmer-Lemeshow model, Wald interval
+    dataset: MASS::birthwt
+    derive: {race: "factor(race, 1:3, c('white', 'black', 'other'))"}
+    roles: {outcome: low, exposure: race, covariate: [age, lwt, ftv]}
+    args: {ci: wald}
+    expected:
+      - {term: raceblack, or: 2.728897888, lcl: 1.028511073, ucl: 7.240450664}
+    tolerance: 1.0e-6
+    source: self
+    cross_check: "exp(1.00389782350 +/- qnorm(0.975) * 0.497858958181) from the base-R fit in the references script"
+  - name: Firth on sex2 (Heinze & Schemper 2002)
+    dataset: logistf::sex2
+    roles: {outcome: case, exposure: oc, covariate: [age, vic, vicl, vis, dia]}
+    args: {firth: true}
+    expected:
+      - {term: oc, coef: -0.06881672706}
+      - {term: age, coef: -1.10598133138}
+      - {term: vic, coef: 2.26887465224}
+      - {term: vicl, coef: -2.11140818530}
+      - {term: vis, coef: -0.78831695140}
+      - {term: dia, coef: 3.09601182735}
+    tolerance: 1.0e-6
+    source: cross_package
+    cross_check: "Firth penalized IRLS written in base R (.artifacts/scripts/categorical_20261209_230000_golden_references.R), not logistf. Coefficients only: logistf's covariance is not the inverse Fisher information the IRLS reports (SEs differ by 2-10%)"
+
+environment:
+  R: 4.5.1
+  logistf: 1.26.1

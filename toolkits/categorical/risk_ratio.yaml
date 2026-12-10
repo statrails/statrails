@@ -37,7 +37,7 @@ when_not_to_use:
   - situation: Case-control sampling (risks are not estimable)
     redirect: categorical.odds_ratio
   - situation: Counts over person-time
-    redirect: categorical.rate_ratio  # planned (M3)
+    redirect: categorical.poisson_rate_ratio_unadjusted  # planned (M4)
   - situation: More than two groups
     redirect: categorical.association_test
 
