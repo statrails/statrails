@@ -9,6 +9,7 @@ import asyncio
 import csv
 import json
 import os
+import random
 import re
 import socket
 import subprocess
@@ -155,6 +156,14 @@ def test_na_time_complete_case_refused(e2e):
 # Verification #14 -------------------------------------------------------------------
 
 
+class TextTokens(list):
+    """The numbers and quoted strings of a long text (an exported script, prep.py), in order."""
+
+    @property
+    def n_numeric(self) -> int:
+        return sum(isinstance(x, float) for x in self)
+
+
 def _lists(obj):
     if isinstance(obj, list):
         yield obj
@@ -164,8 +173,8 @@ def _lists(obj):
         for v in obj.values():
             yield from _lists(v)
     elif isinstance(obj, str) and len(obj) > 200:
-        # Long text (an exported script): its numbers and quoted strings, in order.
-        yield [float(n) if n else s for n, s in re.findall(r"(?<![\w.])(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)(?![\w.])|['\"]([^'\"]*)['\"]", obj)]
+        # Long text (an exported script, prep.py): its numbers and quoted strings, in order.
+        yield TextTokens(float(n) if n else s for n, s in re.findall(r"(?<![\w.])(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)(?![\w.])|['\"]([^'\"]*)['\"]", obj))
 
 
 def _contains_run(haystack: list, needle: list) -> bool:
@@ -219,14 +228,32 @@ def test_websocket_messages_carry_no_row_level_data(e2e, tmp_path):
     assert find_leaks(planted_script, columns, min_rows)
     assert find_leaks(planted, columns, min_rows)
     assert find_leaks({"type": "result", "v": list(range(min_rows))}, columns, min_rows)
+    # Shuffled and sorted copies of a whole column inside a script: no 5 consecutive values match, so only the
+    # length check on the text's numeric tokens can flag them (the template's quoted strings are not counted).
+    rng = random.Random(0)
+    for name, order in (("shuffled", rng.sample(columns["time"], len(columns["time"]))), ("sorted", sorted(columns["time"]))):
+        text = "# exported\n" + "y <- 1\n" * 40 + "x <- c(" + ", ".join(f"{v:g}" for v in order) + ")\n"
+        flagged = find_leaks({"type": "result", "response": {"script": text}}, columns, min_rows)
+        assert any("numeric tokens" in p for p in flagged), (name, flagged)
+    # Template-like text with many quoted strings and few numbers is not an array of rows.
+    template = "# exported\n" + "y <- 1\n" * 40 + "".join(f"f{i} <- g('a{i}', 'b{i}')\n" for i in range(min_rows))
+    assert not find_leaks({"type": "result", "response": {"prep_script": template}}, columns, min_rows)
 
 
 def find_leaks(message: dict, columns: dict[str, list], min_rows: int) -> list[str]:
-    """Arrays as long as a dataset, or runs of 5 consecutive per-row values of a column."""
+    """Arrays as long as a dataset, or runs of 5 consecutive per-row values of a column.
+
+    JSON arrays count every element. For the tokens of a long text (exported script.R / prep.py, which are
+    template code with many quoted strings) only numeric tokens count towards the dataset-length check; the
+    5-consecutive-values check still sees all tokens.
+    """
     problems = []
     kind = message.get("type")
     for lst in _lists(message):
-        if len(lst) >= min_rows:
+        if isinstance(lst, TextTokens):
+            if lst.n_numeric >= min_rows:
+                problems.append(f"{lst.n_numeric} numeric tokens in a text in a {kind} message")
+        elif len(lst) >= min_rows:
             problems.append(f"array of length {len(lst)} in a {kind} message")
         values = [float(x) if isinstance(x, (int, float)) and not isinstance(x, bool) else x for x in lst]
         for name, col in columns.items():
