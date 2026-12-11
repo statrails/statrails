@@ -24,7 +24,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "httpx"]
+dev = ["pytest", "pytest-xdist", "httpx"]
 
 [project.scripts]
 statrails = "statrails.cli:main"
@@ -37,3 +37,4 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "evals/retrieval"]
+markers = ["slow: >= 10 s on the 4-CPU test VM (listed in tests/slow_tests.txt); skipped by the CI fast tier, run in the full tier"]
