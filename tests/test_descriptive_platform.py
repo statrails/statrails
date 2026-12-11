@@ -13,6 +13,7 @@ Every rule has a failing and a passing case. R-side cases run in one R process
 
 import asyncio
 import json
+from pathlib import Path
 
 import pytest
 
@@ -25,9 +26,9 @@ from statrails.server.registry import WorkerConn
 from statrails.server.runs import build_audit_card
 from statrails.server.validation import ValidationError, validate_run
 
-from conftest import run_r
+from conftest import R_WRITE_PREPARED, run_r
 from test_categorical_platform import tcard
-from test_export_scripts import compare, run_script
+from test_export_scripts import compare, copy_data, run_script
 from test_roletypes import paired_card, write_cards
 
 SUMM_NA = {"variable": ["refuse", "complete_case", "available_case"], "group": ["refuse", "complete_case"]}
@@ -57,13 +58,14 @@ CARDS = [
     paired_group_card(),
 ]
 
-DRIVER = r"""
+DRIVER = R_WRITE_PREPARED + r"""
 args <- commandArgs(trailingOnly = TRUE)
 STATRAILS_RUNTIME_DIR <- args[1]
 source(file.path(STATRAILS_RUNTIME_DIR, "run_tool.R"))
 source(file.path(STATRAILS_RUNTIME_DIR, "canonical.R"))
 cards_dir <- args[2]
 cases <- jsonlite::fromJSON(args[3], simplifyVector = FALSE)
+prepared_dir <- args[4]
 
 # Per variable: n (non-missing), n_missing, mean of the non-missing values.
 run_summ <- function(data, roles, args) {
@@ -110,7 +112,8 @@ for (case in cases) {
     if (case$kind == "request") {
       data <- eval(parse(text = case$data), envir = globalenv())
       req <- case$req
-      if (!is.null(req$dataset)) req$dataset$hash <- dataset_hash(as.data.frame(data))
+      if (!is.null(req$dataset)) req$dataset$hash <- dataset_hash_v2(as.data.frame(data))
+      if (!is.null(req$dataset$source)) write_prepared(as.data.frame(data), file.path(prepared_dir, case$name), req$dataset$hash)
       r <- run_request(req, data, cards_dir)
       r$loaded_namespaces <- NULL
       r
@@ -192,9 +195,11 @@ def r_results(tmp_path_factory, cards_dir) -> dict:
     tmp = tmp_path_factory.mktemp("desc")
     script = tmp / "desc.R"
     script.write_text(DRIVER, encoding="utf-8")
-    proc = run_r(script, [str(RUNTIME_R_DIR), str(cards_dir), json.dumps(CASES)], home=tmp, timeout=300)
+    proc = run_r(script, [str(RUNTIME_R_DIR), str(cards_dir), json.dumps(CASES), str(tmp / "prepared")], home=tmp, timeout=300)
     assert proc.returncode == 0, proc.stderr[-3000:]
-    return json.loads(proc.stdout)
+    results = json.loads(proc.stdout)
+    results["_prepared"] = str(tmp / "prepared")
+    return results
 
 
 def rows(resp) -> dict:
@@ -379,6 +384,7 @@ def test_available_case_script_reproduces_outputs(r_results, tmp_path):
     assert "na_action = available_case" in script
     path = tmp_path / "script.R"
     path.write_text(script, encoding="utf-8")
+    copy_data(Path(r_results["_prepared"]) / "ac_script", tmp_path)
     proc = run_script(path, tmp_path / "result.json")
     assert proc.returncode == 0, proc.stderr[-2000:]
     assert not compare(json.loads((tmp_path / "result.json").read_text(encoding="utf-8")), resp["outputs"])
@@ -427,6 +433,7 @@ def test_paired_group_script_reproduces_outputs(r_results, tmp_path):
     assert resp["status"] == "ok", resp
     path = tmp_path / "script.R"
     path.write_text(resp["script"], encoding="utf-8")
+    copy_data(Path(r_results["_prepared"]) / "paired_group_script", tmp_path)
     proc = run_script(path, tmp_path / "result.json")
     assert proc.returncode == 0, proc.stderr[-2000:]
     assert not compare(json.loads((tmp_path / "result.json").read_text(encoding="utf-8")), resp["outputs"])
