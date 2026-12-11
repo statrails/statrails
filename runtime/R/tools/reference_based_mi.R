@@ -92,7 +92,12 @@ script_reference_based_mi <- function(ctx) {
     "an <- rbmi::analyse(im$imputations, fun = owner_fun, ncores = 1)",
     sprintf("pooled <- rbmi::pool(an, conf.level = %s)", script_lit(a$conf_level)),
     sprintf("result <- rbmi_rows(pooled, %s, %s, %s)", script_lit(reference),
-            script_lit(setdiff(data_lvls[[r$group]], reference)), script_lit(target))
+            script_lit(setdiff(data_lvls[[r$group]], reference)), script_lit(target)),
+    "# The run's extra columns, in its order.",
+    sprintf("result$strategy <- %s", script_lit(a$strategy)),
+    sprintf("result$method <- %s", script_lit(a$method)),
+    sprintf("result$n_subjects <- nlevels(im$data[[%s]])", script_lit(r$subject_id)),
+    "result$n_ice <- nrow(im$ice)"
   )
   list(helpers = c("expand_visit_grid", "rbmi_ice", "rbmi_impute", "rbmi_ancova_pars", "rbmi_rows", sub$helpers),
        code = paste(code, collapse = "\n"))

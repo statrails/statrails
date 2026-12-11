@@ -97,5 +97,5 @@ def test_refusals(r_results, name, reason):
 
 def test_exported_script_reproduces_the_run(tmp_path):
     resp, got = export_round_trip(tmp_path, RBMI, SUBSET, ROLES)
-    want = [{k: r[k] for k in ("type", "term", "visit", "estimate", "se", "lcl", "ucl", "p_value")} for r in resp["outputs"]]
-    assert not compare(got, want)
+    # Every column of the run, including strategy/method/n_subjects/n_ice, in the run's order.
+    assert not compare(got, resp["outputs"])

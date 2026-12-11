@@ -76,6 +76,7 @@ script_tipping_point <- function(ctx) {
   target <- if (is.null(a$target_visit)) utils::tail(lv[[r$visit]], 1) else as.character(a$target_visit)
   sub <- script_subtool(ANCOVA_ID, ctx, list(outcome = r$outcome, group = r$group, covariate = r$covariate),
                         list(reference = reference, conf_level = a$conf_level), "refuse")
+  delta_arm <- a$delta_arm %||% other
   code <- c(
     "# Full subject x visit grid: absent visits become missing outcomes.",
     sprintf("data <- expand_visit_grid(data, %s, %s, %s)", script_lit(r$outcome), script_lit(r$subject_id), script_lit(r$visit)),
@@ -95,7 +96,11 @@ script_tipping_point <- function(ctx) {
     "}",
     sprintf("result <- tipping_table(im, owner_fun, list(group = %s), %s, %s, %s, %s, %s, %s)",
             script_lit(r$group), script_lit(reference), script_lit(other), script_lit(target),
-            script_lit(a$delta_arm %||% other), script_lit(as.numeric(unlist(a$delta_grid))), script_lit(a$conf_level))
+            script_lit(delta_arm), script_lit(as.numeric(unlist(a$delta_grid))), script_lit(a$conf_level)),
+    "# The run's extra columns, in its order.",
+    sprintf("result$delta_arm <- %s", script_lit(delta_arm)),
+    sprintf("result$strategy <- %s", script_lit(a$strategy)),
+    sprintf("result$method <- %s", script_lit(a$method))
   )
   list(helpers = c("expand_visit_grid", "rbmi_ice", "rbmi_impute", "rbmi_ancova_pars", "rbmi_rows",
                    "tipping_delta_frame", "tipping_row", "tipping_table", sub$helpers),
