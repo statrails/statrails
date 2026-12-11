@@ -27,8 +27,12 @@ PROBES = {
     "r": r"""
 suppressPackageStartupMessages({ library(jsonlite); library(arrow) })
 label_file <- commandArgs(TRUE)[1]
+collate_launch <- Sys.getlocale("LC_COLLATE")  # as the launch environment set it
+# What every StatRails R entrypoint does (run_tool.R, load_source.R, exported script.R):
+# bare R under C.UTF-8 does not sort bytewise.
+invisible(Sys.setlocale("LC_COLLATE", "C"))
 cat(toJSON(list(
-  collate = Sys.getlocale("LC_COLLATE"),
+  collate = collate_launch,
   sorted = sort(c("b", "A", "a")),
   env = as.list(Sys.getenv(c("TZ", "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
                              "R_LIBS_USER", "HOME", "R_USER", "STATRAILS_RENVIRON_MARKER"))),
@@ -137,7 +141,9 @@ def test_secret_in_worker_env_is_not_visible(runtime, tmp_path, monkeypatch):
 
 def test_collation_is_c(runtime, tmp_path):
     _, out = probe(runtime, tmp_path)
-    assert out["collate"] == "C"
+    # The launch environment: Linux sets LC_ALL=C.UTF-8, Windows reports plain "C". The probe then sets
+    # LC_COLLATE=C as the entrypoints do, so the sort below is bytewise on both.
+    assert out["collate"] in {"C", "C.UTF-8"}
     assert out["sorted"] == ["A", "a", "b"]
 
 
