@@ -23,9 +23,9 @@ import yaml
 
 from statrails.paths import RUNTIME_R_DIR, TOOLKITS_DIR, load_cards
 
-from conftest import run_r
+from conftest import R_WRITE_PREPARED, run_r
 from test_categorical_platform import tcard
-from test_export_scripts import compare, run_script
+from test_export_scripts import compare, copy_data, run_script
 from test_roletypes import write_cards
 
 NUM = {"variable": "numeric"}
@@ -55,13 +55,14 @@ CARDS = [
     comp("comp_rogue", ["testkit.leaf_mean"]),
 ]
 
-DRIVER = r"""
+DRIVER = R_WRITE_PREPARED + r"""
 args <- commandArgs(trailingOnly = TRUE)
 STATRAILS_RUNTIME_DIR <- args[1]
 source(file.path(STATRAILS_RUNTIME_DIR, "run_tool.R"))
 source(file.path(STATRAILS_RUNTIME_DIR, "canonical.R"))
 cards_dir <- args[2]
 cases <- jsonlite::fromJSON(args[3], simplifyVector = FALSE)
+prepared_dir <- args[4]
 
 leaf_mean <- function(data, roles, args) {
   y <- data[[roles$outcome]]
@@ -141,7 +142,8 @@ for (case in cases) {
     if (case$kind == "request") {
       data <- eval(parse(text = case$data), envir = globalenv())
       req <- case$req
-      if (!is.null(req$dataset)) req$dataset$hash <- dataset_hash(as.data.frame(data))
+      if (!is.null(req$dataset)) req$dataset$hash <- dataset_hash_v2(as.data.frame(data))
+      if (!is.null(req$dataset$source)) write_prepared(as.data.frame(data), file.path(prepared_dir, case$name), req$dataset$hash)
       r <- run_request(req, data, cards_dir)
       r$loaded_namespaces <- NULL
       r
@@ -212,9 +214,11 @@ def r_results(tmp_path_factory, cards_dir) -> dict:
                             "data <- eval(parse(text = case$data), envir = globalenv())\n"
                             "      if (case$name == 'comp_five') { data$x1b <- data$x1; data$x2b <- data$x2; data$x2c <- data$x2 }")
     script.write_text(driver, encoding="utf-8")
-    proc = run_r(script, [str(RUNTIME_R_DIR), str(cards_dir), json.dumps(CASES)], home=tmp, timeout=300)
+    proc = run_r(script, [str(RUNTIME_R_DIR), str(cards_dir), json.dumps(CASES), str(tmp / "prepared")], home=tmp, timeout=300)
     assert proc.returncode == 0, proc.stderr[-3000:]
-    return json.loads(proc.stdout)
+    results = json.loads(proc.stdout)
+    results["_prepared"] = str(tmp / "prepared")
+    return results
 
 
 def subtools(resp) -> dict:
@@ -318,6 +322,7 @@ def test_composed_script_reproduces_outputs(r_results, tmp_path):
     assert "available_case" in script
     path = tmp_path / "script.R"
     path.write_text(script, encoding="utf-8")
+    copy_data(Path(r_results["_prepared"]) / "comp_script", tmp_path)
     proc = run_script(path, tmp_path / "result.json")
     assert proc.returncode == 0, proc.stderr[-2000:]
     got = json.loads((tmp_path / "result.json").read_text(encoding="utf-8"))

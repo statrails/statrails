@@ -50,3 +50,24 @@ def bump_card_version(cards_dir: Path, tool: str = "km_median", new: str = "0.1.
     path = cards_dir / "survival" / f"{tool}.yaml"
     text = path.read_text(encoding="utf-8")
     path.write_text(text.replace("version: 0.1.0", f"version: {new}", 1), encoding="utf-8")
+
+
+# R helper for drivers that build their data in R: writes the data.parquet +
+# contract.json an exported script reads (factors stored as text, as the data
+# contract requires). Needs column_type() from runtime/R/canonical.R.
+R_WRITE_PREPARED = r"""
+write_prepared <- function(data, dir, hash = NULL) {
+  dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+  cols <- lapply(names(data), function(n) {
+    type <- column_type(data[[n]])
+    col <- list(name = n, type = type)
+    if (type == "factor") col$levels <- as.list(levels(data[[n]]))
+    col
+  })
+  out <- data
+  for (n in names(out)) if (is.factor(out[[n]])) out[[n]] <- as.character(out[[n]])
+  arrow::write_parquet(out, file.path(dir, "data.parquet"))
+  contract <- list(contract_version = 1L, n_rows = nrow(data), hash = hash, columns = cols)
+  writeLines(jsonlite::toJSON(contract, auto_unbox = TRUE), file.path(dir, "contract.json"))
+}
+"""
