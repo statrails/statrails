@@ -1,0 +1,43 @@
+name: CI
+
+# Fast tier on every pull request; full tier on a push to dev and nightly.
+#   fast: pytest -m "not slow" (tests >= 10 s are marked `slow`, see tests/slow_tests.txt)
+#   full: every test (slow ones included) plus the golden reference tests
+# evals/retrieval is in pytest's testpaths but holds only YAML/R data; its check runs through
+# tests/test_retrieval_eval.py, which is part of the fast tier.
+on:
+  pull_request:
+  push:
+    branches: [dev]
+  schedule:
+    - cron: "17 6 * * *"   # nightly, 06:17 UTC
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  fast:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest   # 4 vCPU / 16 GB on public repos, like the test VM
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Fast tier
+        run: python -m pytest -n 4 -m "not slow" -p no:cacheprovider -q --durations=15
+
+  full:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Goldens
+        run: pixi run Rscript runtime/R/tests/run_golden.R
+      - name: Full tier
+        run: python -m pytest -n 4 -p no:cacheprovider -q --durations=25

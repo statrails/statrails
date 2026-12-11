@@ -9,6 +9,39 @@ from statrails.paths import TOOLKITS_DIR
 from statrails.worker.runtimes import r_runtime
 
 
+def _slow_ids() -> list[str]:
+    lines = (Path(__file__).parent / "slow_tests.txt").read_text(encoding="utf-8").splitlines()
+    return [ln.strip() for ln in lines if ln.strip() and not ln.startswith("#")]
+
+
+# Module-scoped fixtures that cost >= 30 s once (the cost lands on the first test that uses them, so marking
+# only that test would just move it): every test of the module using one is `slow`.
+SLOW_FIXTURES = {
+    "tests/test_export_scripts.py": {"exported"},         # 714 s: every ok golden run through the worker
+    "tests/test_e2e_descriptive.py": {"stack", "runs"},   # ~200 s
+    "tests/test_missing_data_rbmi.py": {"r_results"},     # ~110 s: rbmi imputations
+    "tests/test_e2e_registration.py": {"registered"},     # ~37 s
+}
+
+
+# Whole modules that are many small R / subprocess runs (78, 57 and 48 test-seconds on the 4-CPU test VM):
+# moved to the full tier to keep the fast tier within its time budget.
+SLOW_MODULES = {"tests/test_pairing.py", "tests/test_oauth.py", "tests/test_isolation.py"}
+
+
+def pytest_collection_modifyitems(config, items):
+    """Mark the tests listed in slow_tests.txt, in a SLOW_MODULES module or using a SLOW_FIXTURES fixture
+    `slow` (tiered, never skipped: the full tier runs them)."""
+    slow = _slow_ids()
+    marker = pytest.mark.slow
+    for item in items:
+        nid = item.nodeid.replace("\\", "/")
+        if nid.split("::")[0] in SLOW_MODULES or SLOW_FIXTURES.get(nid.split("::")[0], set()) & set(item.fixturenames):
+            item.add_marker(marker)
+        elif any(nid == s or nid.startswith(s + "[") or ("[" in s and not s.endswith("]") and nid.startswith(s)) for s in slow):
+            item.add_marker(marker)
+
+
 @pytest.fixture(scope="session")
 def statrails_home(tmp_path_factory) -> Path:
     """An isolated STATRAILS_HOME for the whole test session."""

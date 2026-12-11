@@ -1,0 +1,39 @@
+# Tests marked `slow` (see conftest.py): the ones that took >= 10 s on the 4-CPU GCP test VM with
+# `pytest -n 4` (--durations, 2026-12-11; phases summed). The fast tier (`pytest -m "not slow"`) skips them;
+# the full tier runs everything. One node id per line; an id without a closing `]` also matches a longer
+# parametrized id with that prefix.
+tests/test_categorical_tools.py::test_marginal_difference_traces_glm_and_avg_comparisons
+tests/test_categorical_tools.py::test_risk_difference_default_is_scas_and_traces_scoreci
+tests/test_data_engine.py::test_golden_r_sources_keep_level_order
+tests/test_dataset_status.py::test_shipped_datasets_are_confirmed
+tests/test_descriptive_tools.py::test_plain_summary_traces_sd_and_quantile_only
+tests/test_descriptive_tools.py::test_server_refuses_unbound_visit_on_fev[summary_continuous]
+tests/test_e2e.py::test_km_median_by_sex_across_processes
+tests/test_e2e.py::test_websocket_messages_carry_no_row_level_data
+tests/test_e2e_categorical.py::test_search_with_endpoint_finds_the_tool[binary]
+tests/test_e2e_descriptive.py::test_run_ok_with_audit_card_and_script[summary_categorical]
+tests/test_e2e_descriptive.py::test_run_ok_with_audit_card_and_script[summary_continuous]
+tests/test_e2e_registration.py::test_profile_through_server_and_worker_leaks_no_rows
+tests/test_e2e_registration.py::test_registered_views_run_and_export
+tests/test_export_scripts.py::test_altered_derive_line_stops_on_hash
+tests/test_export_scripts.py::test_every_ok_golden_script_reproduces_its_outputs
+tests/test_golden.py::test_golden_detects_one_percent_change
+tests/test_golden.py::test_golden_tests_pass
+tests/test_metadata_scaling.py::test_level_cap
+tests/test_missing_data_cards.py::test_ancova_needs_decision_lists_multiple_imputation
+tests/test_missing_data_platform.py::test_exported_script_reproduces_the_pooled_result
+tests/test_missing_data_platform.py::test_refuse_lists_multiple_imputation_and_names_every_action
+tests/test_missing_data_platform.py::test_same_seed_and_m_give_identical_outputs
+tests/test_missing_data_rbmi.py::test_exported_script_reproduces_the_run
+tests/test_missing_data_rbmi.py::test_grid_is_completed_and_n_used_is_subjects_by_visits
+tests/test_missing_data_tools.py::test_summary_counts_absent_subject_visit_rows
+tests/test_missing_data_tools.py::test_summary_counts_by_arm_and_visit_match_base_r
+tests/test_pairing.py::test_missing_outcome_then_pairing_counts_one_subject
+tests/test_pairing.py::test_missing_visit_is_refused_before_level_selection[ID
+tests/test_roletypes.py::test_r_and_python_predicates_agree[double_whole]
+tests/test_roletypes.py::test_r_and_python_predicates_agree[logical]
+tests/test_runs.py::test_every_dispatched_run_has_one_audit_card
+tests/test_runs.py::test_ok_audit_card_fields_hash_and_environment
+tests/test_runs.py::test_unmanaged_runtime_is_recorded
+tests/test_server_inprocess.py::test_flow_with_worker
+tests/test_worker.py::test_websocket_round_trip
